@@ -48,9 +48,7 @@ function download(url, file) {
   await download(URL, zipPath);
   console.log(`fetch-python: ${(fs.statSync(zipPath).size / 1048576).toFixed(1)} MB, extracting…`);
   if (process.platform === 'win32') {
-    execFileSync('powershell', ['-NoProfile', '-Command',
-      `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${destDir}' -Force`],
-      { stdio: 'inherit' });
+    execFileSync('tar', ['-xf', zipPath, '-C', destDir], { stdio: 'inherit' });
   } else {
     try {
       execFileSync('unzip', ['-o', '-q', zipPath, '-d', destDir], { stdio: 'inherit' });
