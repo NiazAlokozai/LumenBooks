@@ -133,6 +133,15 @@ def main():
         req(f"/api/books/{bid}/notes", {"kind": "highlight", "chapter": 0, "quote": "Focus matters.", "text": ""})
         req(f"/api/books/{bid}/notes", {"kind": "bookmark", "chapter": 1, "text": "Bookmark"})
         notes = req(f"/api/books/{bid}/notes")["notes"]; check("notes saved", len(notes) == 2)
+        # Save to Notebook: vocabulary in book + without book + dedupe + list
+        req(f"/api/books/{bid}/notes", {"kind": "vocabulary", "chapter": 0, "quote": "purpose", "text": "reason · موخه"})
+        req("/api/notes/vocabulary", {"quote": "courage", "text": "bravery · زړورتیا"})
+        dup = req("/api/notes/vocabulary", {"quote": "Purpose", "text": "x"})
+        alln = req("/api/notes/all")["notes"]
+        voc = [n for n in alln if n["kind"] == "vocabulary"]
+        check("notebook vocabulary listed", {n["quote"].lower() for n in voc} == {"purpose", "courage"}, str(voc))
+        check("notebook vocab dedupe", dup.get("already") is True and len(voc) == 2)
+        check("notebook orphan word title", any(n["book_title"] == "Saved words" for n in voc))
         code, raw, _ = req(f"/api/books/{bid}/export_notes?format=md", raw=True)
         check("notes export md", b"Focus matters" in raw)
         req(f"/api/books/{bid}/update", {"status": "reading", "progress": 50, "favorite": 1,

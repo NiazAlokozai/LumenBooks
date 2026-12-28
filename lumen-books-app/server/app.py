@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.4"
+VERSION = "1.5.5"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -1724,6 +1724,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"notes": [dict(x) for x in c.execute(
                     "SELECT * FROM notes WHERE book_id=? ORDER BY page, chapter, id", (bid,))]})
             if action == "notes" and method == "POST":
+                if data.get("kind") == "vocabulary" and (data.get("quote") or "").strip():
+                    old = c.execute("SELECT id FROM notes WHERE kind='vocabulary' AND lower(quote)=lower(?)",
+                                    (data["quote"].strip(),)).fetchone()
+                    if old: return self.send_json({"id": old["id"], "already": True})
                 cur = c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at) VALUES(?,?,?,?,?,?,?,?)",
                     (bid, data.get("kind","note"), int(data.get("page") or 0), int(data.get("chapter") or 0),
                      data.get("quote",""), data.get("text",""), data.get("color","yellow"), now_iso()))
@@ -1746,8 +1750,18 @@ class Handler(BaseHTTPRequestHandler):
             c.execute("DELETE FROM notes WHERE id=?", (int(m.group(1)),)); return self.send_json({"ok": True})
         if path == "/api/dictionary":
             return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
+        if path == "/api/notes/vocabulary" and method == "POST":
+            # Save a word even when no book is open (daily word / search).
+            # book_id stays NULL; notes/all must LEFT JOIN so it still shows.
+            quote = (data.get("quote") or "").strip()
+            if not quote: raise ApiError(400, "No word to save.")
+            old = c.execute("SELECT id FROM notes WHERE kind='vocabulary' AND lower(quote)=lower(?)", (quote,)).fetchone()
+            if old: return self.send_json({"id": old["id"], "already": True})
+            cur = c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at) VALUES(NULL,'vocabulary',0,0,?,?,'yellow',?)",
+                            (quote, data.get("text",""), now_iso()))
+            return self.send_json({"id": cur.lastrowid})
         if path == "/api/notes/all":
-            rows = c.execute("""SELECT n.*, b.title AS book_title FROM notes n JOIN books b ON b.id=n.book_id
+            rows = c.execute("""SELECT n.*, COALESCE(b.title,'Saved words') AS book_title FROM notes n LEFT JOIN books b ON b.id=n.book_id
               ORDER BY n.id DESC""").fetchall()
             return self.send_json({"notes": [dict(r) for r in rows]})
         if path == "/api/shelves" and method == "POST":

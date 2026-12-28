@@ -28,7 +28,7 @@ if (!src) {
   process.exit(1);
 }
 
-for (const part of ['server', 'static']) {
+for (const part of ['server', 'static', 'starter-books']) {
   fs.rmSync(path.join(dest, part), { recursive: true, force: true });
   fs.cpSync(path.join(src, part), path.join(dest, part), {
     recursive: true,

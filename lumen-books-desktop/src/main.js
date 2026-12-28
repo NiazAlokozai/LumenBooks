@@ -78,7 +78,7 @@ function stagePayload(src) {
   fs.mkdirSync(path.join(dest, 'data', 'files'), { recursive: true });
   fs.mkdirSync(path.join(dest, 'backups'), { recursive: true });
   // Refresh code + frontend every launch (tiny); never touch data/backups.
-  for (const part of ['server', 'static']) {
+  for (const part of ['server', 'static', 'starter-books']) {
     // Replace wholesale so files removed in a redesign don't linger.
     fs.rmSync(path.join(dest, part), { recursive: true, force: true });
     fs.cpSync(path.join(src, part), path.join(dest, part), {

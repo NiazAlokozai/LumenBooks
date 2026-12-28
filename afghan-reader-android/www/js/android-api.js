@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.1.1", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.1.2", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
@@ -654,6 +654,9 @@ async function handleApi(path,method,body,headers,query){
         .sort((a,b)=>(a.page-b.page)||(a.chapter-b.chapter)||(a.id-b.id));
       return {notes}}
     if(action==="notes"&&method==="POST"){
+      if(body.kind==="vocabulary"&&(body.quote||"").trim()){
+        const old=(await all("notes")).find(n=>n.kind==="vocabulary"&&(n.quote||"").toLowerCase()===body.quote.trim().toLowerCase());
+        if(old)return {id:old.id,already:true}}
       const id=await put("notes",{book_id:bid,kind:body.kind||"note",page:+body.page||0,
         chapter:+body.chapter||0,quote:body.quote||"",text:body.text||"",
         color:body.color||"yellow",created_at:nowIso()});
@@ -670,10 +673,18 @@ async function handleApi(path,method,body,headers,query){
   m=path.match(/^\/api\/notes\/(\d+)\/delete$/);
   if(m&&method==="POST"){await del("notes",+m[1]);return {ok:true}}
   if(path==="/api/dictionary")return {entry:await dictionaryLookup(query.get("word")||"")};
+  if(path==="/api/notes/vocabulary"&&method==="POST"){
+    const quote=(body.quote||"").trim();
+    if(!quote)throw new ApiError(400,"No word to save.");
+    const old=(await all("notes")).find(n=>n.kind==="vocabulary"&&(n.quote||"").toLowerCase()===quote.toLowerCase());
+    if(old)return {id:old.id,already:true};
+    const id=await put("notes",{book_id:null,kind:"vocabulary",page:0,chapter:0,quote,
+      text:body.text||"",color:"yellow",created_at:nowIso()});
+    return {id}}
   if(path==="/api/notes/all"){
     const books=await all("books");
     const notes=(await all("notes")).sort((a,b)=>b.id-a.id)
-      .map(n=>({...n,book_title:(books.find(b=>b.id===n.book_id)||{}).title||""}));
+      .map(n=>({...n,book_title:(books.find(b=>b.id===n.book_id)||{}).title||"Saved words"}));
     return {notes}}
   if(path==="/api/shelves"&&method==="POST"){
     const name=(body.name||"").trim();if(!name)throw new ApiError(400,"Shelf name is empty.");

@@ -1121,7 +1121,15 @@ async function vNotes(){
   shell(`<div class="card">Loading notes…</div>`,"Notebook");
   const d=await api("/api/notes/all");const body=$("#viewBody");if(!body||view!=="notes")return;
   window._allNotes=d.notes;
-  body.innerHTML=`<div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
+  const vocab=d.notes.filter(n=>n.kind==="vocabulary");
+  body.innerHTML=`${vocab.length?`<div class="sec-title"><h3>📓 Saved words (${vocab.length})</h3><div class="rule"></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:22px">
+    ${vocab.map(n=>`<div class="card" style="padding:16px"><b class="serif" style="font-size:20px">${esc(n.quote)}</b>
+      <div class="muted small" style="margin-top:6px;line-height:1.6">${esc(n.text)}</div>
+      <div class="muted small" style="margin-top:8px">${esc(n.book_title||"Saved words")}</div></div>`).join("")}</div>`
+    :`<div class="card" style="margin-bottom:18px"><h3 style="margin-top:0">📓 Saved words</h3>
+      <p class="muted">No saved words yet. Open a book, tap a difficult word, press <b>Save to Notebook</b> — it will appear here.</p></div>`}
+    <div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
     oninput="filterNotes(this.value)"><span class="muted small">${d.notes.length} ${d.notes.length===1?"note":"notes"}</span></div>
     <div id="notesList">${notesListHtml(d.notes)}</div>`;
   applyLanguage();
@@ -1409,21 +1417,31 @@ async function lookupWord(word,x,y){
       ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
       ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
       <div class="dict-foot"><span class="small muted">${e.source==="ai"?"Your API — saved offline":e.source==="glossary"?"Offline glossary":e.cached?"Saved on this computer":"Online — now saved offline"}</span>
-      <button class="btn small" onclick="saveVocab()">Save to Notebook</button></div>`;
+      <button class="btn small" onclick="saveVocab(this)">Save to Notebook</button></div>`;
   }catch(err){
     pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
   }
 }
 function closeDict(){$("#dictPop")?.remove();dictEntry=null}
-async function saveVocab(){
-  if(!dictEntry||!readerState)return;
+async function saveVocab(btn){
+  if(!dictEntry){toast("Open a word meaning first, then save it.");return}
   const e=dictEntry;
-  await api(`/api/books/${readerState.book.id}/notes`,{method:"POST",body:{kind:"vocabulary",
-    page:readerState.content.kind==="pdf"?readerState.page:0,chapter:readerState.chapter,
-    quote:e.word,text:[e.en,e.ps&&"پښتو: "+e.ps,e.ur&&"اردو: "+e.ur].filter(Boolean).join(" · ")}});
-  toast(`Saved “${e.word}” to Notebook`);
-  readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
-  closeDict();
+  const text=[e.en,e.ps&&"پښتو: "+e.ps,e.ur&&"اردو: "+e.ur].filter(Boolean).join(" · ");
+  try{
+    if(btn){btn.disabled=true;btn.textContent="Saving…"}
+    const d=readerState
+      ? await api(`/api/books/${readerState.book.id}/notes`,{method:"POST",body:{kind:"vocabulary",
+          page:readerState.content.kind==="pdf"?readerState.page:0,chapter:readerState.chapter,
+          quote:e.word,text}})
+      : await api("/api/notes/vocabulary",{method:"POST",body:{quote:e.word,text}});
+    toast(d.already?`“${e.word}” is already in your Notebook`:`Saved “${e.word}” to Notebook ✓`);
+    if(readerState)readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
+    await loadAll();
+    closeDict();
+  }catch(err){
+    if(btn){btn.disabled=false;btn.textContent="Save to Notebook"}
+    toast("Could not save: "+err.message);
+  }
 }
 document.addEventListener("dblclick",e=>{
   if(!readerState)return;

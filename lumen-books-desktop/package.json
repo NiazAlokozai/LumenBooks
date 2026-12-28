@@ -11,7 +11,8 @@
       {
         "filter": [
           "server/**",
-          "static/**"
+          "static/**",
+          "starter-books/**"
         ],
         "from": "app-payload",
         "to": "app"
@@ -116,5 +117,5 @@
     "start": "electron .",
     "sync-app": "node scripts/sync-app.js"
   },
-  "version": "1.5.4"
+  "version": "1.5.5"
 }
