@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.1"
+VERSION = "1.6.2"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -93,7 +93,7 @@ def init_db():
             c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
         for name, color in [("Computer Science","#38bdf8"),("English Learning","#34d399"),
                 ("Psychology","#f472b6"),("Philosophy","#a78bfa"),("Business","#fbbf24"),
-                ("Science","#22d3ee"),("Free Books","#f2b04e"),("Personal Development","#fb923c"),("Fiction","#f87171"),("History","#d4a373")]:
+                ("Science","#22d3ee"),("Free Books","#f2b04e"),("Personal Development","#fb923c"),("Fiction","#f87171"),("History","#d4a373"),("Design","#e879f9")]:
             c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)", (name, color, now_iso()))
         c.commit(); c.close()
 def get_settings(c): return {r["key"]: r["value"] for r in c.execute("SELECT * FROM settings")}
@@ -1164,6 +1164,41 @@ def book_dict(c, r):
     try: d["position"] = json.loads(d.get("position") or "{}")
     except Exception: d["position"] = {}
     return d
+
+SHELF_RULES = [
+    ("Design", r"thinking with type|design|typograph|typeface|graphic|branding|logo|illustration|photoshop|figma|ux design|ui design|layout"),
+    ("Computer Science", r"programming|python|javascript|computer|coding|software|algorithm|data science|machine learning|artificial intelligence|web development|java|c\+\+|developer|hacking|database"),
+    ("Personal Development", r"habit|ikigai|self-help|self help|productivity|motivation|mindset|discipline|atomic habits|deep work|success|focus|happiness|longevity|purpose"),
+    ("Business", r"business|marketing|entrepreneur|startup|management|finance|investing|investment|sales|leadership|economics|money|rich dad"),
+    ("Psychology", r"psychology|cognitive|behaviour|behavior|therapy|brain|mental health|emotional intelligence"),
+    ("Philosophy", r"philosophy|stoic|ethics|plato|aristotle|existential|meditations"),
+    ("Science", r"science|physics|chemistry|biology|astronomy|mathematics|evolution|universe|quantum|cosmos"),
+    ("History", r"history|historical|ancient|empire|civilization|civilisation|world war"),
+    ("English Learning", r"english grammar|vocabulary|language learning|learn english|dictionary|essential english"),
+    ("Religion", r"islam|quran|qur'an|religion|spiritual|prophet|hadith"),
+    ("Health", r"health|fitness|nutrition|medicine|medical|yoga|diet"),
+    ("Poetry", r"poetry|poems|poet|ghazal|verses|divan"),
+    ("Children", r"children|kids|picture book|fairy tale"),
+    ("Biography", r"biography|memoir|autobiography"),
+    ("Audiobooks", r"audiobook"),
+    ("Fiction", r"novel|fiction|fantasy|mystery|romance|thriller|adventure|stories|tale"),
+]
+def suggest_shelf(*texts):
+    """Guess a shelf from genre/title/author keywords. None if unsure."""
+    hay = " ".join(str(t or "") for t in texts).lower()
+    for name, pat in SHELF_RULES:
+        if re.search(r"(?<![a-z])(" + pat + r")", hay):
+            return name
+    return None
+def assign_suggested_shelf(c, book_id, *texts):
+    name = suggest_shelf(*texts)
+    if not name: return None
+    c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)",
+              (name, "#e879f9" if name == "Design" else "#7c5cff", now_iso()))
+    s = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
+    if s: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (book_id, s["id"]))
+    return name
+
 def import_book(c, user, item, fast=False):
     bid, _dup = import_book_result(c, user, item, fast=fast)
     return bid
@@ -1228,6 +1263,7 @@ def import_book_result(c, user, item, fast=False):
       (title, meta.get("author",""), meta.get("publisher",""), meta.get("year",""), meta.get("isbn",""),
        meta.get("language",""), item.get("genre",""), meta.get("description",""), ext, name, stored,
        cover_name, cover_source, len(raw), pages, content, now_iso(), file_hash))
+    assign_suggested_shelf(c, cur.lastrowid, item.get("genre",""), title, meta.get("author",""), name)
     log_activity(c, f"Imported “{title}”")
     return cur.lastrowid, False
 def book_file_path(r): return os.path.join(FILES_DIR, r["stored_name"])
@@ -1402,6 +1438,8 @@ def _pick_isbn(isbns):
         if len(i) in (10, 13): return i
     return clean[0] if clean else ""
 def _clean_genre(subjects):
+    shelf = suggest_shelf(" ".join(str(x) for x in (subjects or [])))
+    if shelf: return shelf
     for s in subjects or []:
         s = str(s).strip()
         if 2 < len(s) <= 40 and not re.search(r"\d{4}|accessible|protected|in library|large type", s, re.I):
@@ -1448,7 +1486,7 @@ def _openlibrary_candidates(title, author, isbn):
         if "eng" in langs: lang = "English"
         fs = d.get("first_sentence") or []
         cand = {"title": d.get("title",""), "author": ", ".join(d.get("author_name") or []),
-          "genre": _clean_genre(d.get("subject")), "language": lang,
+          "genre": _clean_genre(d.get("subject")), "subjects": [str(x) for x in (d.get("subject") or [])][:12], "language": lang,
           "publisher": (d.get("publisher") or [""])[0],
           "year": str(d.get("first_publish_year") or (d.get("publish_year") or [""])[0] or ""),
           "isbn": _pick_isbn(d.get("isbn")), "description": (fs[0] if fs else ""),
@@ -1463,7 +1501,8 @@ def _openlibrary_candidates(title, author, isbn):
             desc = w.get("description") or ""
             if isinstance(desc, dict): desc = desc.get("value","")
             if desc: cand["description"] = re.sub(r"\s+", " ", str(desc)).strip()[:1500]
-            if not cand["genre"]: cand["genre"] = _clean_genre(w.get("subjects"))
+            if w.get("subjects"): cand["subjects"] = [str(x) for x in w["subjects"]][:12]
+            cand["genre"] = _clean_genre(cand.get("subjects")) or cand["genre"]
         except Exception:
             pass
     for cand in out: cand.pop("_key", None)
@@ -1481,7 +1520,7 @@ def _googlebooks_candidates(title, author, isbn):
         ids = [x.get("identifier","") for x in (v.get("industryIdentifiers") or [])]
         img = ((v.get("imageLinks") or {}).get("thumbnail") or "").replace("http://", "https://")
         cand = {"title": v.get("title",""), "author": ", ".join(v.get("authors") or []),
-          "genre": _clean_genre(v.get("categories")),
+          "genre": _clean_genre(v.get("categories")), "subjects": [str(x) for x in (v.get("categories") or [])][:12],
           "language": _LANG_NAMES.get(v.get("language",""), v.get("language","") or ""),
           "publisher": v.get("publisher",""),
           "year": (v.get("publishedDate") or "")[:4],
@@ -1520,7 +1559,7 @@ def metadata_search(c, title, author, isbn):
                                    " ".join(_norm_title(cand.get("author"))[:2]))
         if key in merged:
             keep = merged[key]
-            for f in ("author","genre","language","publisher","year","isbn","description","cover_url"):
+            for f in ("author","genre","subjects","language","publisher","year","isbn","description","cover_url"):
                 if not keep.get(f) and cand.get(f): keep[f] = cand[f]
             keep["score"] = max(keep["score"], cand["score"])
             if cand["source"] not in keep["source"]: keep["source"] += " + " + cand["source"]

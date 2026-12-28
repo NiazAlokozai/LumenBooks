@@ -14,7 +14,31 @@ const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled
   update_last_checked:"",update_snooze_until:"",update_skip_version:""};
 const DEFAULT_SHELVES=[["Computer Science","#38bdf8"],["English Learning","#34d399"],["Psychology","#f472b6"],
   ["Philosophy","#a78bfa"],["Business","#fbbf24"],["Science","#22d3ee"],["Personal Development","#fb923c"],
-  ["Fiction","#f87171"],["History","#d4a373"],["Free Books","#f2b04e"]];
+  ["Fiction","#f87171"],["History","#d4a373"],["Design","#e879f9"],["Free Books","#f2b04e"]];
+
+const SHELF_RULES=[
+ ["Design",/thinking with type|design|typograph|typeface|graphic|branding|logo|illustration|photoshop|figma|ux design|ui design|layout/],
+ ["Computer Science",/programming|python|javascript|computer|coding|software|algorithm|data science|machine learning|artificial intelligence|web development|java|c\+\+|developer|hacking|database/],
+ ["Personal Development",/habit|ikigai|self-help|self help|productivity|motivation|mindset|discipline|atomic habits|deep work|success|focus|happiness|longevity|purpose/],
+ ["Business",/business|marketing|entrepreneur|startup|management|finance|investing|investment|sales|leadership|economics|money|rich dad/],
+ ["Psychology",/psychology|cognitive|behaviour|behavior|therapy|brain|mental health|emotional intelligence/],
+ ["Philosophy",/philosophy|stoic|ethics|plato|aristotle|existential|meditations/],
+ ["Science",/science|physics|chemistry|biology|astronomy|mathematics|evolution|universe|quantum|cosmos/],
+ ["History",/history|historical|ancient|empire|civilization|civilisation|world war/],
+ ["English Learning",/english grammar|vocabulary|language learning|learn english|dictionary|essential english/],
+ ["Religion",/islam|quran|qur'an|religion|spiritual|prophet|hadith/],
+ ["Health",/health|fitness|nutrition|medicine|medical|yoga|diet/],
+ ["Poetry",/poetry|poems|poet|ghazal|verses|divan/],
+ ["Children",/children|kids|picture book|fairy tale/],
+ ["Biography",/biography|memoir|autobiography/],
+ ["Audiobooks",/audiobook/],
+ ["Fiction",/novel|fiction|fantasy|mystery|romance|thriller|adventure|stories|tale/]];
+function suggestShelfName(...texts){
+  const hay=texts.map(t=>String(t||"")).join(" ").toLowerCase();
+  for(const [name,pat] of SHELF_RULES)if(pat.test(hay))return name;
+  return null;
+}
+
 const DEMO_BOOKS=[
  ["The Art of Focus (DEMO)","Demo Author","Personal Development",
   "Chapter 1\nAttention is a skill. Like a muscle, it grows when you use it every day in small, honest steps.\nPut the phone in another room. Open one book. Read ten pages. That is enough for today.\nChapter 2\nSmall steps compound. Ten pages a day is more than three thousand pages in a year.\nDo not wait for a perfect day. Begin with the page in front of you.\nChapter 3\nWhen your mind wanders, notice it kindly and return to the sentence. Returning is the exercise.\nFocus is not force. Focus is returning, again and again."],
@@ -255,6 +279,12 @@ async function importBookResult(item,fast){
     format:ext,file_name:name,stored_name:name,cover_name:cover?"cover":"",cover_source:cover?"epub":"",
     file_size:raw.length,pages,progress:0,position:{},status:"want",favorite:0,rating:0,
     content_text:content,demo:0,added_at:nowIso(),last_opened:"",file_hash:hash,shelf_ids:[]};
+  const _sug=suggestShelfName(book.genre,book.title,book.author,name);
+  if(_sug){
+    let _sh=(await all("shelves")).find(x=>x.name===_sug);
+    if(!_sh){const _id=await put("shelves",{name:_sug,color:_sug==="Design"?"#e879f9":"#7c5cff",created_at:nowIso()});_sh={id:_id,name:_sug}}
+    book.shelf_ids=[_sh.id];
+  }
   const id=await put("books",book);
   await put("files",{id,bytes:raw,mime:ext==="pdf"?"application/pdf":
     ext==="epub"?"application/epub+zip":"application/octet-stream"});
@@ -693,6 +723,7 @@ function pickIsbn(list){
   const clean=(list||[]).map(i=>String(i).replace(/[^0-9Xx]/g,""));
   return clean.find(i=>i.length===13&&i.startsWith("978"))||clean.find(i=>[10,13].includes(i.length))||clean[0]||""}
 function cleanGenre(subjects){
+  const shelf=suggestShelfName((subjects||[]).join(" "));if(shelf)return shelf;
   for(const raw of subjects||[]){const s=String(raw).trim();
     if(s.length>2&&s.length<=40&&!/\d{4}|accessible|protected|in library|large type/i.test(s))
       return s===s.toLowerCase()||s===s.toUpperCase()?s.replace(/\b\w/g,ch=>ch.toUpperCase()):s}
@@ -729,7 +760,7 @@ async function openLibraryCandidates(title,author,isbn){
   for(const d of (data.docs||[]).slice(0,8)){
     const langs=d.language||[];
     const cand={title:d.title||"",author:(d.author_name||[]).join(", "),
-      genre:cleanGenre(d.subject),language:langs.includes("eng")?"English":(LANG_NAMES[langs[0]]||""),
+      genre:cleanGenre(d.subject),subjects:(d.subject||[]).map(String).slice(0,12),language:langs.includes("eng")?"English":(LANG_NAMES[langs[0]]||""),
       publisher:(d.publisher||[""])[0],
       year:String(d.first_publish_year||(d.publish_year||[""])[0]||""),
       isbn:pickIsbn(d.isbn),description:(d.first_sentence||[])[0]||"",
@@ -742,7 +773,7 @@ async function openLibraryCandidates(title,author,isbn){
       const w=await fetchJsonTimeout("https://openlibrary.org"+cand._key+".json",5000);
       let desc=w.description||"";if(typeof desc==="object")desc=desc.value||"";
       if(desc)cand.description=String(desc).replace(/\s+/g," ").trim().slice(0,1500);
-      if(!cand.genre)cand.genre=cleanGenre(w.subjects);
+      if(w.subjects)cand.subjects=w.subjects.map(String).slice(0,12);cand.genre=cleanGenre(cand.subjects)||cand.genre;
     }catch(e){}}
   out.forEach(c=>delete c._key);return out}
 async function googleBooksCandidates(title,author,isbn){
@@ -753,7 +784,7 @@ async function googleBooksCandidates(title,author,isbn){
   for(const item of (data.items||[]).slice(0,8)){
     const v=item.volumeInfo||{};
     const cand={title:v.title||"",author:(v.authors||[]).join(", "),
-      genre:cleanGenre(v.categories),language:LANG_NAMES[v.language]||v.language||"",
+      genre:cleanGenre(v.categories),subjects:(v.categories||[]).map(String).slice(0,12),language:LANG_NAMES[v.language]||v.language||"",
       publisher:v.publisher||"",year:String(v.publishedDate||"").slice(0,4),
       isbn:pickIsbn((v.industryIdentifiers||[]).map(x=>x.identifier)),
       description:String(v.description||"").replace(/<[^>]+>/g,"").trim().slice(0,1500),
@@ -775,7 +806,7 @@ async function metadataSearch(title,author,isbn){
     const key=cand.isbn||(normTitle(cand.title).join(" ")+"|"+normTitle(cand.author).slice(0,2).join(" "));
     if(merged[key]){
       const keep=merged[key];
-      for(const f of ["author","genre","language","publisher","year","isbn","description","cover_url"])
+      for(const f of ["author","genre","subjects","language","publisher","year","isbn","description","cover_url"])
         if(!keep[f]&&cand[f])keep[f]=cand[f];
       keep.score=Math.max(keep.score,cand.score);
       if(!keep.source.includes(cand.source))keep.source+=" + "+cand.source;

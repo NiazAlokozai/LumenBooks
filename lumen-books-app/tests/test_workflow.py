@@ -438,6 +438,31 @@ def main():
         check("sentence help removed", "Sentence help" not in _appjs and "sentenceHelp" not in _appjs)
         _dash = _appjs[_appjs.index("function vDashboard()"):_appjs.index("function vAuthors()")]
         check("free books card off dashboard", "freeBannerHtml" not in _dash)
+        # --- Shelves: create new shelf (prompt() is unsupported in Electron/WebView) ---
+        check("no prompt() for shelf creation", "prompt(" not in _appjs and "createShelf" in _appjs
+              and "createShelfInline" in _appjs)
+        _shelves = req("/api/books")["shelves"]
+        check("Design is a default shelf", any(x["name"] == "Design" for x in _shelves), str(_shelves))
+        _sh = req("/api/shelves", {"name": "Typography"})
+        check("create new shelf Typography", any(x["name"] == "Typography" for x in _sh["shelves"]))
+        _bid = req("/api/books")["books"][0]["id"]
+        req(f"/api/books/{_bid}/update", {"shelves": ["Design", "Typography"]})
+        _all = req("/api/books")["books"]
+        check("book assigned to Design shelf",
+              [b for b in _all if b["id"] == _bid][0]["shelves"] == ["Design", "Typography"]
+              or set([b for b in _all if b["id"] == _bid][0]["shelves"]) == {"Design", "Typography"})
+        check("Design shelf count updates",
+              len([b for b in _all if "Design" in b["shelves"]]) == 1)
+        check("suggest shelf thinking with type", mod.suggest_shelf("", "Thinking with Type", "Ellen Lupton") == "Design")
+        check("suggest shelf programming", mod.suggest_shelf("", "Python Programming Basics", "") == "Computer Science")
+        check("suggest shelf ikigai", mod.suggest_shelf("", "Ikigai", "") == "Personal Development")
+        check("suggest shelf novel", mod.suggest_shelf("Novel", "Some Story", "") == "Fiction")
+        check("autofill subjects tick Design shelf", mod._clean_genre(["Art", "Design / Typography", "Graphic arts"]) == "Design")
+        check("autofill subjects tick CS shelf", mod._clean_genre(["Computers / Programming / Python"]) == "Computer Science")
+        _imp = req("/api/books/import", {"files": [{"name": "Thinking with Type.txt",
+            "data": base64.b64encode(b"Typography chapter one. Letters have shape and rhythm.").decode()}]})
+        _tb = [b for b in req("/api/books")["books"] if b["title"].startswith("Thinking with Type")]
+        check("import auto-assigns Design shelf", bool(_tb) and "Design" in _tb[0]["shelves"], str(_tb))
         check("id3 meta parser", mod.id3_meta(b"not mp3") == {})
         # --- Edit Book auto-fill: metadata search (mocked online + offline) ---
         import sqlite3 as _sq2

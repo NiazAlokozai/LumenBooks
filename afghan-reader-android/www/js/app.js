@@ -547,10 +547,11 @@ function shelfPicker(id){
   const b=books.find(x=>x.id===id);if(!b)return;
   modal(`<h3 style="margin-top:0">Add to shelf</h3>
   <p class="muted">${esc(b.title)}</p>
-  <div style="display:flex;flex-direction:column;gap:8px;margin:14px 0">
+  <div id="sp_shelves_box" style="display:flex;flex-direction:column;gap:8px;margin:14px 0">
   ${shelves.map(s=>`<label class="chip" style="justify-content:flex-start;padding:11px 14px">
     <input type="checkbox" class="sp_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")||'<p class="muted">No shelves yet.</p>'}
   </div>
+  ${newShelfRow("sp")}
   <div style="display:flex;gap:10px"><button class="btn" onclick="saveShelves(${id})">Save</button>
   <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
 }
@@ -1423,9 +1424,92 @@ function openImport(){
 }
 
 async function loadDemo(){try{await api("/api/demo/load",{method:"POST",body:{}});await loadAll();render();toast("Demonstration books loaded")}catch(e){toast(e.message)}}
-async function addShelf(){
-  const name=prompt("New shelf name (for example: Business)");if(!name)return;
-  await api("/api/shelves",{method:"POST",body:{name}});await loadBooks();render();toast("Shelf created");
+
+const SHELF_RULES=[
+ ["Design",/thinking with type|design|typograph|typeface|graphic|branding|logo|illustration|photoshop|figma|ux design|ui design|layout/],
+ ["Computer Science",/programming|python|javascript|computer|coding|software|algorithm|data science|machine learning|artificial intelligence|web development|java|c\+\+|developer|hacking|database/],
+ ["Personal Development",/habit|ikigai|self-help|self help|productivity|motivation|mindset|discipline|atomic habits|deep work|success|focus|happiness|longevity|purpose/],
+ ["Business",/business|marketing|entrepreneur|startup|management|finance|investing|investment|sales|leadership|economics|money|rich dad/],
+ ["Psychology",/psychology|cognitive|behaviour|behavior|therapy|brain|mental health|emotional intelligence/],
+ ["Philosophy",/philosophy|stoic|ethics|plato|aristotle|existential|meditations/],
+ ["Science",/science|physics|chemistry|biology|astronomy|mathematics|evolution|universe|quantum|cosmos/],
+ ["History",/history|historical|ancient|empire|civilization|civilisation|world war/],
+ ["English Learning",/english grammar|vocabulary|language learning|learn english|dictionary|essential english/],
+ ["Religion",/islam|quran|qur'an|religion|spiritual|prophet|hadith/],
+ ["Health",/health|fitness|nutrition|medicine|medical|yoga|diet/],
+ ["Poetry",/poetry|poems|poet|ghazal|verses|divan/],
+ ["Children",/children|kids|picture book|fairy tale/],
+ ["Biography",/biography|memoir|autobiography/],
+ ["Audiobooks",/audiobook/],
+ ["Fiction",/novel|fiction|fantasy|mystery|romance|thriller|adventure|stories|tale/]];
+function suggestShelfName(...texts){
+  const hay=texts.map(t=>String(t||"")).join(" ").toLowerCase();
+  for(const [name,pat] of SHELF_RULES)if(pat.test(hay))return name;
+  return null;
+}
+async function tickSuggestedShelf(...texts){
+  const name=suggestShelfName(...texts);if(!name)return null;
+  try{
+    if(!shelves.some(s=>s.name===name)){
+      const d=await api("/api/shelves",{method:"POST",body:{name}});
+      if(d.shelves)shelves=d.shelves;
+    }
+    const box=document.getElementById("e_shelves_box");if(!box)return name;
+    let cb=[...box.querySelectorAll("input")].find(x=>x.value===name);
+    if(!cb){
+      const lab=document.createElement("label");lab.className="chip";
+      lab.innerHTML=`<input type="checkbox" class="e_shelf" value="${esc(name)}"> ${esc(name)}`;
+      box.appendChild(lab);cb=lab.querySelector("input");
+    }
+    cb.checked=true;
+    return name;
+  }catch(e){return null}
+}
+function addShelf(){
+  modal(`<h3 style="margin-top:0">New shelf</h3>
+  <p class="muted">Give your shelf a name, for example: Design, Business, Poetry</p>
+  <label class="f">Shelf name</label>
+  <input class="input" id="ns_name" placeholder="Design" autocomplete="off"
+    onkeydown="if(event.key==='Enter'){event.preventDefault();createShelf()}">
+  <div style="display:flex;gap:10px;margin-top:18px">
+  <button class="btn" onclick="createShelf()">Create shelf</button>
+  <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
+  setTimeout(()=>document.getElementById("ns_name")?.focus(),60);
+}
+async function createShelf(){
+  const name=(document.getElementById("ns_name")?.value||"").trim();
+  if(!name){toast("Write a shelf name first");return}
+  try{
+    const d=await api("/api/shelves",{method:"POST",body:{name}});
+    if(d.shelves)shelves=d.shelves;
+    await loadBooks();closeModal();render();toast("Shelf created: "+name);
+  }catch(e){toast(e.message||"Could not create shelf")}
+}
+async function createShelfInline(prefix){
+  const inp=document.getElementById(prefix+"_new_shelf");
+  const name=(inp?.value||"").trim();
+  if(!name){toast("Write a shelf name first");return}
+  try{
+    const d=await api("/api/shelves",{method:"POST",body:{name}});
+    if(d.shelves)shelves=d.shelves;
+    const box=document.getElementById(prefix+"_shelves_box");
+    if(box&&![...box.querySelectorAll("input")].some(x=>x.value===name)){
+      const lab=document.createElement("label");lab.className="chip";
+      if(prefix==="sp"||prefix==="bulk"){lab.style.justifyContent="flex-start";lab.style.padding="11px 14px"}
+      lab.innerHTML=`<input type="checkbox" class="${prefix}_shelf" value="${esc(name)}" checked> ${esc(name)}`;
+      box.appendChild(lab);
+    }else if(box){
+      box.querySelectorAll("input").forEach(x=>{if(x.value===name)x.checked=true});
+    }
+    if(inp)inp.value="";
+    toast("Shelf created: "+name);
+  }catch(e){toast(e.message||"Could not create shelf")}
+}
+function newShelfRow(prefix){
+  return `<div style="display:flex;gap:8px;margin-top:10px">
+    <input class="input" id="${prefix}_new_shelf" placeholder="New shelf name, for example: Design" autocomplete="off"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();createShelfInline('${prefix}')}">
+    <button class="btn ghost" type="button" onclick="createShelfInline('${prefix}')">＋ Add shelf</button></div>`;
 }
 /* ---------- modals + Octary-style book detail panel ---------- */
 function modal(html,wide=false){
@@ -1526,9 +1610,11 @@ function editBook(id){
   </div>
   <label class="f">Description</label><textarea class="input" id="e_description" rows="3">${esc(b.description)}</textarea>
   <label class="f">Shelves</label>
-  <div>${shelves.map(s=>`<label class="chip"><input type="checkbox" class="e_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div>
+  <div id="e_shelves_box">${shelves.map(s=>`<label class="chip"><input type="checkbox" class="e_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div>
+  ${newShelfRow("e")}
   <div style="display:flex;gap:10px;margin-top:22px"><button class="btn" onclick="saveBook(${id})">Save</button>
   <button class="btn ghost" onclick="closeModal();openDetail(${id})">Cancel</button></div>`);
+  if(!b.shelves.length)tickSuggestedShelf(b.genre,b.title,b.author);
 }
 function scheduleAutofill(){
   clearTimeout(editSuggestTimer);
@@ -1581,7 +1667,9 @@ function applyCandidate(i){
     ?`<img src="${esc(editCoverUrl)}" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px;vertical-align:middle;margin:6px 8px 0 0" onerror="this.remove()">Cover found — it will be saved with the book.`
     :"";
   $$(".cand-card").forEach((el,j)=>el.classList.toggle("picked",j===i));
-  toast("Form filled. Check it, then press Save.");
+  tickSuggestedShelf(cand.genre,(cand.subjects||[]).join(" "),cand.title,cand.author,cand.description).then(n=>{
+    toast(n?`Form filled · shelf “${n}” ticked for you. Check, then press Save.`
+           :"Form filled. Check it, then press Save.")});
 }
 async function saveBook(id){
   const body={title:$("#e_title").value,author:$("#e_author").value,genre:$("#e_genre").value,
