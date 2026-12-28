@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.0.1", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.1.1", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
@@ -13,7 +13,7 @@ const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled
   update_last_checked:"",update_snooze_until:"",update_skip_version:""};
 const DEFAULT_SHELVES=[["Computer Science","#38bdf8"],["English Learning","#34d399"],["Psychology","#f472b6"],
   ["Philosophy","#a78bfa"],["Business","#fbbf24"],["Science","#22d3ee"],["Personal Development","#fb923c"],
-  ["Fiction","#f87171"],["History","#d4a373"]];
+  ["Fiction","#f87171"],["History","#d4a373"],["Free Books","#f2b04e"]];
 const DEMO_BOOKS=[
  ["The Art of Focus (DEMO)","Demo Author","Personal Development",
   "Chapter 1\nAttention is a skill. Like a muscle, it grows when you use it every day in small, honest steps.\nPut the phone in another room. Open one book. Read ten pages. That is enough for today.\nChapter 2\nSmall steps compound. Ten pages a day is more than three thousand pages in a year.\nDo not wait for a perfect day. Begin with the page in front of you.\nChapter 3\nWhen your mind wanders, notice it kindly and return to the sentence. Returning is the exercise.\nFocus is not force. Focus is returning, again and again."],
@@ -293,14 +293,23 @@ async function dashboard(){
     activity}}
 /* ---------- dictionary ---------- */
 let glossaryCache=null;
+async function fetchJsonGz(name){
+  try{
+    const r=await realFetch(name+".gz");
+    if(r.ok&&typeof DecompressionStream!=="undefined"){
+      const ds=new DecompressionStream("gzip");
+      const text=await new Response(r.body.pipeThrough(ds)).text();
+      return JSON.parse(text)}}
+  catch(e){}
+  const r=await realFetch(name);return await r.json()}
 async function glossary(){
   if(glossaryCache)return glossaryCache;
-  const r=await realFetch("glossary.json");glossaryCache=await r.json();return glossaryCache}
+  glossaryCache=await fetchJsonGz("glossary.json");return glossaryCache}
 /* ---------- word-form morphology: every form translates ---------- */
 let formsCache=null;
 async function wordForms(){
   if(formsCache)return formsCache;
-  try{const r=await realFetch("forms.json");formsCache=await r.json()}catch(e){formsCache={}}
+  try{formsCache=await fetchJsonGz("forms.json")}catch(e){formsCache={}}
   return formsCache}
 const MORPH_TABLES={"labels": {"past": ["past form", "تېر وخت", "ماضی"], "participle": ["past participle form", "بشپړ بڼه", "مکمل صورت"], "ing": ["-ing form", "روان بڼه", "جاری صورت"], "s": ["-s form (present / plural)", "حال یا جمع بڼه", "حال یا جمع کی صورت"], "plural": ["plural form", "جمع", "جمع"], "comparative": ["comparative form (more)", "پرتلیزه بڼه، ترې زیات", "تقابلی صورت، زیادہ"], "superlative": ["superlative form (most)", "تر ټولو لوړه بڼه", "سب سے اعلیٰ صورت"], "adverb": ["adverb form", "قید بڼه", "متعلق فعل کی صورت"], "noun": ["noun form", "نوم بڼه", "اسم کی صورت"], "adjective": ["adjective form", "صفت بڼه", "صفت کی صورت"], "verb": ["verb form", "فعل بڼه", "فعل کی صورت"], "agent": ["person form (-er)", "کوونکی کس", "کرنے والا شخص"], "family": ["word-family form", "د کلمې کورنۍ بڼه", "لفظ کے خاندان کی صورت"], "contraction": ["short form", "لنډه بڼه", "مختصر صورت"], "possessive": ["possessive form (belonging)", "ملکیت بڼه", "ملکیت کی صورت"], "prefix": ["prefixed form", "مختاړی لرونکې بڼه", "سابقے والی صورت"]}, "form_psur": {"went": ["لاړ، ولاړ", "گیا"], "gone": ["تللی، لاړ", "گیا ہوا"], "children": ["ماشومان", "بچے"], "men": ["سړي، نارینه", "مرد"], "women": ["ښځې", "عورتیں"], "people": ["خلک", "لوگ"], "feet": ["پښې", "پاؤں"], "teeth": ["غاښونه", "دانت"], "geese": ["هېلۍ ګانې، قازان", "بطخیں، ہنس"], "mice": ["موږکان", "چوہے"], "better": ["ښه، ترې ښه", "بہتر، زیادہ اچھا"], "best": ["تر ټولو ښه", "سب سے اچھا، بہترین"], "worse": ["بدتر، ترې بد", "بدتر، زیادہ برا"], "worst": ["تر ټولو بد", "سب سے برا"], "was": ["و، وه", "تھا، تھی"], "were": ["وو، وې", "تھے، تھیں"], "been": ["و، شوی و", "رہا، ہوا تھا"], "being": ["اوسېدونکی، موجود", "ہوتے ہوئے"], "had": ["درلود، لرل یې", "رکھتا تھا، پاس تھا"], "did": ["وکړ، کړی و", "کیا، کیا تھا"], "done": ["شوی، بشپړ", "کیا ہوا، مکمل"], "saw": ["ولید، لیدلی و", "دیکھا"], "seen": ["لیدل شوی", "دیکھا ہوا"], "took": ["واخیست", "لیا"], "taken": ["اخیستل شوی", "لیا ہوا"], "gave": ["ورکړ", "دیا"], "given": ["ورکړل شوی", "دیا ہوا"], "came": ["راغی", "آیا"], "ran": ["منډه یې ووهله", "دوڑا"], "ate": ["وخوړ", "کھایا"], "wrote": ["ولیکل", "لکھا"], "written": ["لیکلی، لیکل شوی", "لکھا ہوا"], "spoke": ["وویل، خبرې یې وکړې", "بولا"], "spoken": ["ویل شوی", "بولا ہوا"], "thought": ["فکر یې وکړ، ګومان یې وکړ", "سوچا"], "bought": ["واخیست، پېرود یې وکړ", "خریدا"], "brought": ["راوړ", "لایا"], "taught": ["درس یې ورکړ، وښودل", "پڑھایا، سکھایا"], "found": ["وموند", "پایا، ملا"], "left": ["پرېښود، لاړ", "چھوڑا، گیا"], "felt": ["احساس یې وکړ", "محسوس کیا"], "kept": ["وساتل", "رکھا"], "slept": ["ویده شو", "سویا"], "met": ["ولیدل، سره مخ شو", "ملا"], "paid": ["ورکړ، پیسې یې ورکړې", "ادا کیا"], "said": ["وویل", "کہا"], "told": ["وویل، خبر یې ورکړ", "بتایا"], "became": ["شو، وګرځېد", "بن گیا، ہوا"], "began": ["پیل یې وکړ", "شروع کیا"], "drank": ["وڅښل", "پیا"], "sang": ["سندره یې وویله", "گایا"], "sat": ["کېناست", "بیٹھا"], "stood": ["ودرېد", "کھڑا ہوا"], "won": ["وګټل", "جیتا"], "lost": ["بایلل، ورک شو", "ہارا، کھو گیا"], "made": ["جوړ کړ، وکړ", "بنایا، کیا"], "heard": ["واورېدل", "سنا"], "knew": ["پوهېده، پېژندل یې", "جانتا تھا"], "grew": ["وده یې وکړه، لوی شو", "بڑھا"], "fell": ["ولوېد", "گرا"], "broke": ["مات کړ، مات شو", "توڑا، ٹوٹا"], "chose": ["وټاکل", "چنا"], "drove": ["موټر یې چلاوه", "چلایا"], "forgot": ["هېر کړ", "بھول گیا"], "understood": ["پوه شو", "سمجھ گیا"], "more": ["نور، زیات", "مزید، زیادہ"], "most": ["تر ټولو زیات، ډېر", "سب سے زیادہ، بیشتر"], "less": ["لږ، کم", "کم"], "least": ["تر ټولو لږ", "سب سے کم"]}, "special": {"decision": "decide", "truth": "true", "marriage": "marry", "student": "study", "responsible": "respond", "visible": "see", "admission": "admit", "permission": "permit", "explanation": "explain", "pronunciation": "pronounce", "comparison": "compare", "preparation": "prepare", "invitation": "invite", "imagination": "imagine", "historical": "history", "length": "long", "strength": "strong", "width": "wide", "depth": "deep", "strengthen": "strong", "simplify": "simple", "classification": "classify", "description": "describe", "destruction": "destroy", "introduction": "introduce", "production": "produce", "reduction": "reduce", "conclusion": "conclude", "inclusion": "include", "expansion": "expand", "extension": "extend", "tension": "tense", "division": "divide", "provision": "provide", "solution": "solve", "resolution": "resolve", "revolution": "revolve", "competition": "compete", "repetition": "repeat", "recognition": "recognize", "definition": "define", "construction": "construct", "instruction": "instruct", "connection": "connect", "collection": "collect", "protection": "protect", "selection": "select", "direction": "direct", "correction": "correct", "election": "elect", "injection": "inject", "inspection": "inspect", "objection": "object", "reflection": "reflect", "satisfaction": "satisfy", "attraction": "attract", "distraction": "distract", "extraction": "extract", "subtraction": "subtract", "addition": "add", "edition": "edit", "composition": "compose", "opposition": "oppose", "supposition": "suppose", "exposition": "expose", "deposition": "depose", "disposition": "dispose", "proposition": "propose", "transposition": "transpose", "knowledge": "know", "acknowledgement": "acknowledge", "judgement": "judge", "argument": "argue", "agreement": "agree", "movement": "move", "improvement": "improve", "achievement": "achieve", "announcement": "announce", "arrangement": "arrange", "appointment": "appoint", "assignment": "assign", "assistance": "assist", "existence": "exist", "insistence": "insist", "persistence": "persist", "resistance": "resist", "appearance": "appear", "disappearance": "disappear", "performance": "perform", "importance": "important", "difference": "different", "preference": "prefer", "reference": "refer", "conference": "confer", "inference": "infer", "interference": "interfere", "occurrence": "occur", "absence": "absent", "presence": "present", "silence": "silent", "violence": "violent", "confidence": "confident", "evidence": "evident", "residence": "resident", "president": "preside", "servant": "serve", "assistant": "assist", "active": "act", "creative": "create", "expensive": "expense", "effective": "effect", "attractive": "attract", "protective": "protect", "productive": "produce", "sensitive": "sense", "negative": "negate", "representative": "represent", "imaginative": "imagine", "informative": "inform", "educative": "educate", "national": "nation", "natural": "nature", "personal": "person", "original": "origin", "political": "politics", "believable": "believe", "changeable": "change", "desirable": "desire", "enjoyable": "enjoy", "lovable": "love", "memorable": "memory", "observable": "observe", "preferable": "prefer", "readable": "read", "recognizable": "recognize", "reliable": "rely", "remarkable": "remark", "removable": "remove", "respectable": "respect", "tolerable": "tolerate", "usable": "use", "washable": "wash", "wearable": "wear", "writable": "write", "healthy": "health", "wealthy": "wealth", "noisy": "noise", "sunny": "sun", "rainy": "rain", "cloudy": "cloud", "windy": "wind", "snowy": "snow", "dirty": "dirt", "hungry": "hunger", "angry": "anger", "thirsty": "thirst", "sleepy": "sleep", "easy": "ease", "heavy": "heaviness", "lucky": "luck", "funny": "fun", "growth": "grow", "health": "heal", "warmth": "warm", "youth": "young", "death": "die", "breath": "breathe", "bath": "bathe", "cloth": "clothe", "failure": "fail", "pleasure": "please", "measure": "measurable", "treasure": "treasury", "pressure": "press", "exposure": "expose", "closure": "close", "creature": "create", "structure": "construct", "adventure": "advent", "departure": "depart", "mixture": "mix", "signature": "sign", "furniture": "furnish", "architecture": "architect", "agriculture": "agricultural", "manufacture": "manufacturing"}, "contractions": {"don't": "do", "doesn't": "does", "didn't": "did", "can't": "can", "couldn't": "could", "won't": "will", "wouldn't": "would", "shouldn't": "should", "isn't": "is", "aren't": "are", "wasn't": "was", "weren't": "were", "haven't": "have", "hasn't": "has", "hadn't": "had", "mustn't": "must", "needn't": "need", "daren't": "dare", "i'm": "i", "you're": "you", "he's": "he", "she's": "she", "it's": "it", "we're": "we", "they're": "they", "i've": "i", "you've": "you", "we've": "we", "they've": "they", "i'll": "i", "you'll": "you", "he'll": "he", "she'll": "she", "we'll": "we", "they'll": "they", "i'd": "i", "you'd": "you", "he'd": "he", "she'd": "she", "we'd": "we", "they'd": "they", "let's": "let", "that's": "that", "there's": "there", "here's": "here", "what's": "what", "who's": "who", "where's": "where", "when's": "when", "why's": "why", "how's": "how", "ain't": "be", "shan't": "shall", "o'clock": "clock"}, "func": ["the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "by", "from", "as", "and", "but", "or", "if", "when", "than", "then", "there", "here", "what", "which", "who", "how", "why", "where", "all", "any", "some", "no", "not", "very", "too", "also", "just", "can", "will", "may", "might", "must", "shall", "should", "would", "could", "ought", "is", "are", "was", "were", "am", "be", "been", "being", "have", "has", "had", "do", "does", "did", "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her", "its", "our", "their", "this", "that", "these", "those", "me", "him", "us", "them", "mine", "yours", "hers", "ours", "theirs"]};
 function undouble(s){return s.length>2&&s[s.length-1]===s[s.length-2]&&!"aeiou".includes(s[s.length-1])?s.slice(0,-1):s}
@@ -383,6 +392,51 @@ function formEntry(word,base,label,exact,g){
   if(psur){ps=psur[0];ur=psur[1]}
   return {word,base,form:label,form_label:`${word} → ${base} · ${lab[0]}`,
     en,ps,ur,phonetic,example,source:"glossary"}}
+const PREFIX_MEANINGS={un:["not / opposite","نه / برعکس","نہیں / الٹ"],re:["again","بیا","دوبارہ"],pre:["before","مخکې","پہلے"],mis:["wrongly","غلط","غلطی سے"],dis:["not / opposite","نه / برعکس","نہیں / الٹ"],over:["too much / above","ډېر / پورته","زیادہ / اوپر"],under:["too little / below","کم / لاندې","کم / نیچے"],anti:["against","خلاف","خلاف"],non:["not","نه","نہیں"],inter:["between","ترمنځ","درمیان"],trans:["across","په اوږدو کې","پار"],sub:["under","لاندې","نیچے"],super:["above / more","پورته / زیات","اوپر / زیادہ"],out:["more / beyond","زیات / هاخوا","زیادہ / آگے"],co:["together","یوځای","ساتھ"],de:["remove / down","لرې کول / ښکته","ہٹانا / نیچے"],pro:["for / in favour","لپاره / ملاتړ","کے لیے / حمایت"],auto:["self","خپله","خود"],micro:["very small","ډېر کوچنی","بہت چھوٹا"],macro:["large","لوی","بڑا"],multi:["many","ډېر","کئی"],semi:["half","نیم","آدھا"],bi:["two","دوه","دو"],tri:["three","درې","تین"],mono:["one","یو","ایک"],poly:["many","ډېر","کئی"],tele:["far","لرې","دور"],photo:["light","رڼا","روشنی"],bio:["life","ژوند","زندگی"],geo:["earth","ځمکه","زمین"],hydro:["water","اوبه","پانی"],thermo:["heat","تودوخه","گرمی"],chrono:["time","وخت","وقت"],psych:["mind","ذهن","ذہن"],phil:["love","مینه","محبت"]};
+const SUFFIX_MEANINGS={ology:["study of","مطالعه","مطالعہ"],phobia:["fear of","وېره","خوف"],cide:["killing","وژنه","قتل"],vore:["eating","خوړل","کھانا"],graph:["writing / drawing","لیکل","لکھنا"],scope:["seeing instrument","لیدلو آله","دیکھنے کا آلہ"],phone:["sound","غږ","آواز"],itis:["inflammation","پړسوب","سوجن"],ectomy:["removal by surgery","عملیات لرې کول","آپریشن سے نکالنا"],able:["can be done","کېدای شي","ہو سکتا ہے"],less:["without","پرته","بغیر"],ful:["full of","ډک","بھرا ہوا"]};
+function spellingVariants(w){const out=[];const add=x=>{if(x&&x!==w&&!out.includes(x))out.push(x)};
+  if(w.endsWith("our"))add(w.slice(0,-3)+"or"); if(w.endsWith("or"))add(w.slice(0,-2)+"our");
+  if(w.endsWith("re"))add(w.slice(0,-2)+"er"); if(w.endsWith("er"))add(w.slice(0,-2)+"re");
+  if(w.endsWith("ise"))add(w.slice(0,-3)+"ize"); if(w.endsWith("ize"))add(w.slice(0,-3)+"ise");
+  if(w.endsWith("yse"))add(w.slice(0,-3)+"yze"); if(w.endsWith("yze"))add(w.slice(0,-3)+"yse");
+  if(w.endsWith("ogue"))add(w.slice(0,-4)+"og"); if(w.endsWith("og"))add(w.slice(0,-2)+"ogue");
+  if(w.includes("ae"))add(w.replace(/ae/g,"e")); if(w.includes("oe"))add(w.replace(/oe/g,"e"));
+  if(w.includes("ll"))add(w.replace(/ll/g,"l"));
+  if(w.endsWith("amme"))add(w.slice(0,-4)+"am"); if(w.endsWith("ette"))add(w.slice(0,-4)+"et");
+  return out}
+function fallbackEntry(word,g,forms){
+  const known=x=>{if(g[x])return[x,g[x]];
+    if(forms[x]&&g[forms[x][0]])return[forms[x][0],g[forms[x][0]]];
+    for(const[cand]of morphCandidates(x))if(g[cand])return[cand,g[cand]];return null};
+  for(const v of spellingVariants(word)){const k=known(v);if(k)return formEntry(word,k[0],"family",null,g)}
+  if(word.includes("-")){const parts=word.split("-").filter(Boolean),ks=parts.map(known);
+    if(parts.length&&ks.every(Boolean))return{word,base:parts.join(" + "),form:"compound",
+      form_label:`${word} = ${parts.join(" + ")}`,
+      en:parts.map((p,i)=>`${p}: ${ks[i][1].en||""}`).join("; "),
+      ps:ks.map(k=>k[1].ps||"").join(" + "),ur:ks.map(k=>k[1].ur||"").join(" + "),
+      phonetic:"",example:"",source:"glossary"};
+    const k=known(word.replace(/-/g,""));if(k)return formEntry(word,k[0],"family",null,g)}
+  if(word.length>=6&&/^[a-z]+$/.test(word)){let best=null;
+    for(let i=3;i<word.length-2;i++){const a=word.slice(0,i),b=word.slice(i),ka=known(a),kb=known(b);
+      if(ka&&kb&&(!best||Math.min(a.length,b.length)>best[0]))best=[Math.min(a.length,b.length),a,b,ka,kb]}
+    if(best){const[,a,b,ka,kb]=best;return{word,base:`${a} + ${b}`,form:"compound",
+      form_label:`${word} = ${a} + ${b}`,en:`${a}: ${ka[1].en||""}; ${b}: ${kb[1].en||""}`,
+      ps:`${ka[1].ps||""} + ${kb[1].ps||""}`,ur:`${ka[1].ur||""} + ${kb[1].ur||""}`,
+      phonetic:"",example:"",source:"glossary"}}}
+  for(const pre of Object.keys(PREFIX_MEANINGS).sort((x,y)=>y.length-x.length))
+    if(word.startsWith(pre)&&word.length>pre.length+2){const k=known(word.slice(pre.length));
+      if(k){const[en,ps,ur]=PREFIX_MEANINGS[pre];return{word,base:`${pre}- + ${word.slice(pre.length)}`,form:"prefix",
+        form_label:`${word} = ${pre}- (${en}) + ${word.slice(pre.length)}`,
+        en:`${pre}- means ${en}; ${word.slice(pre.length)}: ${k[1].en||""}`,
+        ps:`${ps} + ${k[1].ps||""}`,ur:`${ur} + ${k[1].ur||""}`,phonetic:"",example:k[1].ex||"",source:"glossary"}}}
+  for(const suf of Object.keys(SUFFIX_MEANINGS))
+    if(word.endsWith(suf)&&word.length>suf.length+2){
+      const k=known(word.slice(0,-suf.length))||known(word.slice(0,-suf.length)+"e");
+      if(k){const[en,ps,ur]=SUFFIX_MEANINGS[suf];return{word,base:`${word.slice(0,-suf.length)} + -${suf}`,form:"family",
+        form_label:`${word} = ${word.slice(0,-suf.length)} + -${suf} (${en})`,
+        en:`-${suf} means ${en}; ${k[0]}: ${k[1].en||""}`,
+        ps:`${k[1].ps||""} + ${ps}`,ur:`${k[1].ur||""} + ${ur}`,phonetic:"",example:"",source:"glossary"}}}
+  return null}
 async function offlineEntry(word){
   const g=await glossary(),forms=await wordForms();
   if(word.includes(" ")){const e=g[word];
@@ -404,9 +458,10 @@ async function offlineEntry(word){
   for(const suf of ["tion","sion","ment","ness","ity","er","ing","ed","ly","ful","less","able","ive","ous","al","y","s"])
     for(const cand of [word+suf,word.endsWith("e")?word.slice(0,-1)+suf:null])
       if(cand&&g[cand])return formEntry(word,cand,"family",null,g);
-  return null}
+  return fallbackEntry(word,g,forms)}
 async function dictionaryLookup(wordIn){
-  let word=String(wordIn||"").replace(/\s+/g," ").trim().toLowerCase().replace(/^['\- ]+|['\- ]+$/g,"");
+  const rawIn=String(wordIn||"").trim(),proper=/^[A-Z][a-z]+$/.test(rawIn);
+  let word=rawIn.replace(/\s+/g," ").trim().toLowerCase().replace(/^['\- ]+|['\- ]+$/g,"");
   if(!word||word.length>60||word.split(" ").length>6)
     throw new ApiError(400,"Select one English word or a short phrase first.");
   const g=await glossary();
@@ -414,6 +469,9 @@ async function dictionaryLookup(wordIn){
     if(g[alt])word=alt;else if(!word.includes(" "))word=alt}
   const offline=await offlineEntry(word);
   if(offline)return offline;
+  if(proper)return{word:rawIn,en:"a name (person or place) — names are not translated, read it as it is",
+    ps:"نوم دی (سړی یا ځای) — نومونه نه ژباړل کېږي",ur:"نام ہے (شخص یا جگہ) — ناموں کا ترجمہ نہیں ہوتا",
+    phonetic:"",example:"",source:"glossary"};
   const cached=await getOne("dict_cache",word).catch(()=>null);
   if(cached&&cached.source==="ai")return {...cached,word,cached:true};
   if(cached)return {...cached,word,cached:true};
@@ -464,6 +522,28 @@ async function restoreBackup(name){
   await logActivity("Restored library backup");
   return safety}
 /* ---------- demo ---------- */
+
+async function loadFreeBooks(){
+  let shelves=await all("shelves");
+  let shelf=shelves.find(x=>x.name==="Free Books");
+  if(!shelf){const sid=await put("shelves",{name:"Free Books",color:"#f2b04e",created_at:nowIso()});shelf={id:sid,name:"Free Books"}}
+  const man=await (await realFetch("starter-books/manifest.json")).json();
+  const books=await all("books");const added=[];let present=0;
+  for(const bk of (man.books||[])){
+    const ex=books.find(b=>b.title===bk.title&&b.author===bk.author);
+    if(ex){present++;if(!(ex.shelf_ids||[]).includes(shelf.id)){ex.shelf_ids=[...(ex.shelf_ids||[]),shelf.id];await put("books",ex)}continue}
+    const text=await (await realFetch("starter-books/"+bk.file)).text();
+    const raw=new TextEncoder().encode(text);
+    const eng=shelves.find(x=>x.name==="English Learning");
+    const id=await put("books",{title:bk.title,author:bk.author,publisher:"",year:"",isbn:"",language:"en",genre:"English Learning",
+      description:"Free book inside Afghan Reader · Level "+(bk.level||"")+" · Public domain · Source: "+(bk.source_url||""),
+      format:"txt",file_name:bk.file,stored_name:bk.file,cover_name:"",cover_source:"",file_size:raw.length,
+      pages:Math.max(1,Math.floor(text.length/3000)),progress:0,position:{},status:"want",favorite:0,rating:0,
+      content_text:text,demo:0,added_at:nowIso(),last_opened:"",file_hash:"starter-"+bk.file,
+      shelf_ids:[shelf.id,...(eng?[eng.id]:[])]});
+    await put("files",{id,bytes:raw,mime:"text/plain"});added.push(id);present++}
+  if(added.length)await logActivity("Added "+added.length+" free books");
+  return {added,present,total:(man.books||[]).length}}
 async function loadDemo(){
   const books=await all("books");
   if(books.some(b=>b.demo))throw new ApiError(400,"Demonstration books are already loaded.");
@@ -478,15 +558,7 @@ async function loadDemo(){
       content_text:text,demo:1,added_at:nowIso(),last_opened:"",file_hash:"demo"+ids.length,
       shelf_ids:shelf?[shelf.id]:[]});
     await put("files",{id,bytes:raw,mime:"text/plain"});ids.push(id)}
-  try{const man=await (await realFetch("starter-books/manifest.json")).json();
-    for(const bk of (man.books||[])){const text=await (await realFetch("starter-books/"+bk.file)).text();
-      const raw=new TextEncoder().encode(text);const shelf=shelves.find(s=>s.name==="English Learning");
-      const id=await put("books",{title:bk.title,author:bk.author,publisher:"",year:"",isbn:"",language:"en",genre:"English Learning",
-        description:"Free public-domain starter book · Level "+(bk.level||"")+" · Source: "+(bk.source_url||""),
-        format:"txt",file_name:bk.file,stored_name:bk.file,cover_name:"",cover_source:"",file_size:raw.length,
-        pages:Math.max(1,Math.floor(text.length/3000)),progress:0,position:{},status:"want",favorite:0,rating:0,
-        content_text:text,demo:1,added_at:nowIso(),last_opened:"",file_hash:"starter"+ids.length,shelf_ids:shelf?[shelf.id]:[]});
-      await put("files",{id,bytes:raw,mime:"text/plain"});ids.push(id)}}catch(e){}
+  ids.push(...(await loadFreeBooks()).added);
   const b0=await getOne("books",ids[0]);b0.status="reading";b0.progress=35;await put("books",b0);
   const b1=await getOne("books",ids[1]);b1.favorite=1;await put("books",b1);
   await logActivity("Loaded demonstration books");return ids}
@@ -512,7 +584,7 @@ async function handleApi(path,method,body,headers,query){
     const id=await put("users",{username,name,password_hash:hash,salt,role:"admin",created_at:nowIso()});
     await setSetting("setup_done","1");
     if(body.app_name)await setSetting("app_name",String(body.app_name).trim());
-    const keep=body.keep_signed_in!==false,sess=await createSession(id,keep);
+    try{await loadFreeBooks()}catch(e){} const keep=body.keep_signed_in!==false,sess=await createSession(id,keep);
     return {token:sess.token,name,keep_signed_in:keep,expires_at:sess.expires_at}}
   if(path==="/api/login"&&method==="POST"){
     const u=(await all("users")).find(x=>x.username===(body.username||"").trim());
@@ -623,6 +695,7 @@ async function handleApi(path,method,body,headers,query){
     return {settings:await publicSettings()}}
   if(path==="/api/dictionary/test"&&method==="POST")
     throw new ApiError(400,"On Android the offline glossary (20,007 words + 81,390 word forms) is used. AI dictionary keys are a desktop option for now.");
+  if(path==="/api/free-books/load"&&method==="POST")return await loadFreeBooks();
   if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};
   if(path==="/api/demo/clear"&&method==="POST")return {removed:await clearDemo()};
   if(path==="/api/update/check"){

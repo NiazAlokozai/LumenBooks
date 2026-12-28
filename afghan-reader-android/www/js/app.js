@@ -515,6 +515,25 @@ function render(){
 function coverRow(list,opts={}){
   return `<div class="row-scroll ${opts.wide?"wide":""}">${list.map((b,i)=>bookCard(b,{i,continue:opts.continue})).join("")}</div>`;
 }
+
+/* ---------- Free Books (8 bundled public-domain books) ---------- */
+const FREE_BOOK_TITLES=["Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland","A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"];
+function freeBooksPresent(){return books.filter(b=>FREE_BOOK_TITLES.includes(b.title)).length}
+function freeBannerHtml(){
+  const n=freeBooksPresent();
+  if(n>=8)return `<div class="free-banner done"><div><b>🎁 Free Books</b><div class="small muted">8 free books are in your library — Alice, Sherlock Holmes, Treasure Island and more. No internet needed.</div></div>
+    <button class="btn" onclick="goShelf('Free Books')">Open Free Books</button></div>`;
+  return `<div class="free-banner"><div><b>🎁 8 Free Books inside this app!</b>
+    <div class="small muted">Alice in Wonderland · Sherlock Holmes · Treasure Island · Pride and Prejudice · Wizard of Oz + more. Free, offline, no buying.${n?` (${n} of 8 already added)`:""}</div></div>
+    <button class="btn" onclick="loadFreeBooks(this)">Add all 8 free books</button></div>`;
+}
+async function loadFreeBooks(btn){
+  if(btn){btn.disabled=true;btn.textContent="Adding free books…"}
+  try{const d=await api("/api/free-books/load",{method:"POST",body:{}});
+    await loadAll();view="shelf:Free Books";render();
+    toast(d.added&&d.added.length?`Added ${d.added.length} free book(s) 🎁`:"Free books are already in your library 🎁");
+  }catch(e){toast(e.message);if(btn){btn.disabled=false;btn.textContent="Add all 8 free books"}}
+}
 function vDashboard(){
   const cont=books.filter(b=>b.status==="reading").sort((a,b)=>(b.last_opened||"").localeCompare(a.last_opened||""));
   const recent=[...books].sort((a,b)=>(b.added_at||"").localeCompare(a.added_at||"")).slice(0,12);
@@ -532,7 +551,13 @@ function vDashboard(){
   <div class="dash-head"><h2>${me?"Good reading, "+esc(me):"Good reading"}</h2>
     <p>Your books live only on this phone. Tap Import Books and choose PDF, EPUB, TXT, DOCX or MOBI from your phone storage.</p></div>
   ${strip}
+  ${freeBannerHtml()}
   ${dailyWordHtml()}
+  ${cont.length?`<div class="focus-card"><div class="cover-wrap">${coverHtml(cont[0])}</div>
+    <div style="flex:1;min-width:0"><div class="dw-label">Continue Reading</div>
+    <h3>${esc(cont[0].title)}</h3><div class="muted small">${esc(cont[0].author||"")} · ${Math.round(cont[0].progress||0)}% read</div>
+    <div class="progress" style="margin:10px 0"><i style="width:${Math.round(cont[0].progress||0)}%"></i></div>
+    <button class="btn" onclick="openReader(${cont[0].id})">▶ Start Reading</button></div></div>`:""}
   ${cont.length?`<div class="sec-title"><h3>Continue Reading</h3><div class="rule"></div>
     <button class="see" onclick="go('reading')">See all</button></div>${coverRow(cont,{wide:true,continue:true})}`:""}
   ${recent.length?`<div class="sec-title"><h3>Recently Added</h3><div class="rule"></div>
@@ -603,7 +628,7 @@ function vLibrary(list,title){
         <button class="btn ghost" style="margin-top:14px" onclick="filter.format=filter.genre=filter.author='';render()">Clear filters</button></div>`
       :`<div class="empty"><div class="big">❦</div><h3>No books here yet</h3><p>Import books and they will appear here.</p>
         <button class="btn" style="margin-top:14px" onclick="openImport()">Import Books</button></div>`);
-  shell(`<div class="toolbar">
+  shell(`${(title==="All Books"||title==="Free Books")?freeBannerHtml():""}<div class="toolbar">
     <select class="input" onchange="filter.sort=this.value;render()">
       ${[["added","Sort: Recently added"],["title","Sort: Title"],["author","Sort: Author"],["opened","Sort: Last opened"],["progress","Sort: Progress"]]
         .map(([v,l])=>`<option value="${v}" ${filter.sort===v?"selected":""}>${l}</option>`).join("")}</select>
@@ -621,29 +646,65 @@ function wireDropzone(){
   const dz=$("#dropzone");if(!dz)return;
   dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};
   dz.ondragleave=()=>dz.classList.remove("over");
-  dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");importFiles([...e.dataTransfer.files])};
+  dz.ondrop=async e=>{e.preventDefault();dz.classList.remove("over");importFiles(await collectDroppedFiles(e.dataTransfer))};
 }
 async function fileToItem(f){
   const buf=await f.arrayBuffer();let bin="";const bytes=new Uint8Array(buf);
   for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
   return {name:f.name,data:btoa(bin)};
 }
+async function collectDroppedFiles(dt){
+  const items=[...(dt.items||[])];const out=[];
+  async function walk(entry){
+    if(!entry)return;
+    if(entry.isFile){await new Promise(res=>entry.file(f=>{out.push(f);res()},()=>res()))}
+    else if(entry.isDirectory){
+      const reader=entry.createReader();
+      while(true){const batch=await new Promise(res=>reader.readEntries(res,()=>res([])));
+        if(!batch.length)break;for(const e of batch)await walk(e)}
+    }
+  }
+  let usedEntry=false;
+  for(const it of items){const en=it.webkitGetAsEntry&&it.webkitGetAsEntry();
+    if(en){usedEntry=true;await walk(en)}}
+  return usedEntry?out:[...dt.files];
+}
 async function importFiles(files){
-  const ok=files.filter(f=>/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name));
+  const seen=new Set();const ok=[];
+  for(const f of files){
+    if(!/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name))continue;
+    const k=f.name.toLowerCase()+"|"+f.size;if(seen.has(k))continue;seen.add(k);ok.push(f);
+  }
   if(!ok.length)return toast("No book files found (PDF, EPUB, TXT, DOCX, MOBI).");
-  toast(`Importing ${ok.length} book(s)…`);
-  try{
-    const items=[];for(const f of ok)items.push(await fileToItem(f));
-    const d=await api("/api/books/import",{method:"POST",body:{files:items}});
-    await loadAll();if(d.imported.length)view="library";render();
-    toast(`Imported ${d.imported.length} book(s)`+(d.errors.length?` · ${d.errors.length} failed: ${d.errors[0]}`:""));
-  }catch(e){toast(e.message)}
+  let done=0,added=0,dups=0;const errors=[];
+  const existing=new Set(books.map(b=>b.file_hash).filter(Boolean));
+  modal(`<h3 style="margin-top:0">Importing ${ok.length} book(s)…</h3>
+    <div class="progress" style="height:12px"><i id="impBar" style="width:0%"></i></div>
+    <p class="muted" id="impText">Starting…</p>`);
+  for(const f of ok){
+    done++;
+    const bar=document.getElementById("impBar"),tx=document.getElementById("impText");
+    if(bar)bar.style.width=Math.round(done/ok.length*100)+"%";
+    if(tx)tx.textContent=`${done} / ${ok.length} — ${f.name}`;
+    try{
+      if(window.crypto&&crypto.subtle){
+        const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))]
+          .map(x=>x.toString(16).padStart(2,"0")).join("");
+        if(existing.has(h)){dups++;continue}
+      }
+      const d=await api("/api/books/import",{method:"POST",body:{files:[await fileToItem(f)]}});
+      if(d.imported&&d.imported.length)added++;
+      (d.errors||[]).forEach(e=>errors.push(e));
+    }catch(e){errors.push(f.name+": "+e.message)}
+  }
+  closeModal();await loadAll();render();
+  toast(`Imported ${added} book(s)`+(dups?` · ${dups} already in library`:"")+(errors.length?` · ${errors.length} failed: ${errors[0]}`:""));
 }
 document.addEventListener("change",e=>{
   if(e.target.id==="filePicker"||e.target.id==="folderPicker"){importFiles([...e.target.files]);e.target.value=""}
 });
 document.addEventListener("dragover",e=>e.preventDefault());
-document.addEventListener("drop",e=>{if(!e.target.closest("#dropzone"))e.preventDefault()});
+document.addEventListener("drop",async e=>{e.preventDefault();if(e.target.closest("#dropzone"))return;if(e.dataTransfer&&e.dataTransfer.files.length)importFiles(await collectDroppedFiles(e.dataTransfer))});
 
 /* ---------- Import: PDF and ePUB are first-class, shown with their icons ---------- */
 function formatIcon(kind){
@@ -670,10 +731,10 @@ function openImport(){
   </ol>
   <div class="import-grid">
     <button class="import-card" onclick="pickFiles('.pdf')">
-      ${formatIcon("pdf")}<span class="ic-t">PDF Books</span>
+      ${formatIcon("pdf")}<span class="ic-t">PDF Books — many at once</span>
       <span class="ic-d">Own PDF reader · real cover from page 1 · tap a word for its meaning</span></button>
     <button class="import-card" onclick="pickFiles('.epub')">
-      ${formatIcon("epub")}<span class="ic-t">ePUB Books</span>
+      ${formatIcon("epub")}<span class="ic-t">ePUB Books — many at once</span>
       <span class="ic-d">Beautiful reflow reader · chapters, font & theme control · tap a word for its meaning</span></button>
     <button class="import-card" onclick="pickFiles('.txt')">
       ${formatIcon("epub")}<span class="ic-t">TXT Books</span>
@@ -866,7 +927,7 @@ function renderReader(){
       <div class="page-wrap ${r.mode==="page"?"page-mode":""}" id="pageWrap">
         <div class="page-clip" id="pageClip" style="max-width:${r.two?1160:r.margin}px">
         <div class="page ${r.two&&r.mode!=="page"?"two":""}" id="pageText"
-        style="font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px;--para:${r.para}em;--align:${r.align}">
+        style="filter:brightness(${(r.bright||100)/100});font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px;--para:${r.para}em;--align:${r.align}">
         <h2>${esc(ch.title)}</h2>${stripDupHeading(ch)}</div></div>
         <div class="reader-foot">
           ${r.mode==="page"
@@ -986,8 +1047,15 @@ function aaPanelHtml(){
       ${opts([[560,"Wide margins"],[680,"Normal"],[740,"Comfortable"],[880,"Narrow margins"]],r.margin)}</select>`)}
     ${sel("Alignment",`<select onchange="readerState.align=this.value;saveReaderPrefs();renderReader()">
       ${opts([["justify","Justified"],["left","Left"],["center","Center"]],r.align)}</select>`)}
-    ${sel("Theme",`<select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()">
-      ${opts([["sepia","Sepia"],["light","Light"],["dark","Dark"]],r.rtheme)}</select>`)}
+    <div class="aa-group"><span class="aa-label">Font size ${r.font}</span>
+      <input type="range" min="14" max="30" step="1" value="${r.font}" aria-label="Font size"
+        oninput="readerState.font=parseInt(this.value);saveReaderPrefs();renderReader()"></div>
+    <div class="aa-group"><span class="aa-label">Brightness</span>
+      <input type="range" min="55" max="110" step="5" value="${r.bright||100}" aria-label="Brightness"
+        oninput="readerState.bright=parseInt(this.value);saveReaderPrefs();const pg=document.getElementById('pageText');if(pg)pg.style.filter='brightness('+(this.value/100)+')'"></div>
+    <div class="aa-group"><span class="aa-label">Reading theme</span>
+      <div class="theme-chips">${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>
+        `<button class="theme-chip ${v} ${r.rtheme===v?"on":""}" onclick="readerState.rtheme='${v}';saveReaderPrefs();renderReader()">${l}</button>`).join("")}</div></div>
     <div class="aa-group"><span class="aa-label">Reading mode</span>
       <button class="btn small ${r.mode==="scroll"?"on":""}" onclick="readerState.mode='scroll';saveReaderPrefs();renderReader()">Scroll</button>
       <button class="btn small ${r.mode==="page"?"on":""}" onclick="readerState.mode='page';readerState.pageIdx=0;saveReaderPrefs();renderReader()">Pages</button>

@@ -485,3 +485,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .map-stage,.map-land,.map-river,.map-route,.map-kabul .pulse{animation:none!important}
   .map-kabul .pulse{opacity:.5}
 }
+.free-banner{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:18px 0;padding:18px 20px;border:1px solid rgba(242,176,78,.55);border-radius:16px;background:linear-gradient(120deg,rgba(242,176,78,.18),rgba(242,176,78,.05))}
+.free-banner b{font-size:19px}

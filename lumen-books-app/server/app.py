@@ -4,7 +4,7 @@ Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
 import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, sqlite3
-import struct, sys, threading, webbrowser, zipfile, zlib
+import gzip, struct, sys, threading, webbrowser, zipfile, zlib
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.3"
+VERSION = "1.5.4"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -93,7 +93,7 @@ def init_db():
             c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
         for name, color in [("Computer Science","#38bdf8"),("English Learning","#34d399"),
                 ("Psychology","#f472b6"),("Philosophy","#a78bfa"),("Business","#fbbf24"),
-                ("Science","#22d3ee"),("Personal Development","#fb923c"),("Fiction","#f87171"),("History","#d4a373")]:
+                ("Science","#22d3ee"),("Free Books","#f2b04e"),("Personal Development","#fb923c"),("Fiction","#f87171"),("History","#d4a373")]:
             c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)", (name, color, now_iso()))
         c.commit(); c.close()
 def get_settings(c): return {r["key"]: r["value"] for r in c.execute("SELECT * FROM settings")}
@@ -752,8 +752,12 @@ def glossary():
     global _GLOSSARY
     if _GLOSSARY is None:
         try:
-            with open(os.path.join(ROOT, "server", "glossary.json"), encoding="utf-8") as f:
-                _GLOSSARY = json.load(f)
+            gz = os.path.join(ROOT, "server", "glossary.json.gz")
+            if os.path.exists(gz):
+                with gzip.open(gz, "rt", encoding="utf-8") as f: _GLOSSARY = json.load(f)
+            else:
+                with open(os.path.join(ROOT, "server", "glossary.json"), encoding="utf-8") as f:
+                    _GLOSSARY = json.load(f)
         except Exception:
             _GLOSSARY = {}
     return _GLOSSARY
@@ -828,8 +832,12 @@ def word_forms():
     global _FORMS
     if _FORMS is None:
         try:
-            with open(os.path.join(ROOT, "server", "forms.json"), encoding="utf-8") as f:
-                _FORMS = json.load(f)
+            gz = os.path.join(ROOT, "server", "forms.json.gz")
+            if os.path.exists(gz):
+                with gzip.open(gz, "rt", encoding="utf-8") as f: _FORMS = json.load(f)
+            else:
+                with open(os.path.join(ROOT, "server", "forms.json"), encoding="utf-8") as f:
+                    _FORMS = json.load(f)
         except Exception:
             _FORMS = {}
     return _FORMS
@@ -962,6 +970,105 @@ def _form_entry(word, base, label, exact=None):
             "form_label": f"{word} → {base} · {lab[0]}",
             "en": en, "ps": ps, "ur": ur, "phonetic": phonetic,
             "example": example, "source": "glossary"}
+
+_PREFIX_MEANINGS = {"un":("not / opposite","نه / برعکس","نہیں / الٹ"),"re":("again","بیا","دوبارہ"),
+ "pre":("before","مخکې","پہلے"),"mis":("wrongly","غلط","غلطی سے"),"dis":("not / opposite","نه / برعکس","نہیں / الٹ"),
+ "over":("too much / above","ډېر / پورته","زیادہ / اوپر"),"under":("too little / below","کم / لاندې","کم / نیچے"),
+ "anti":("against","خلاف","خلاف"),"non":("not","نه","نہیں"),"inter":("between","ترمنځ","درمیان"),
+ "trans":("across","په اوږدو کې","پار"),"sub":("under","لاندې","نیچے"),"super":("above / more","پورته / زیات","اوپر / زیادہ"),
+ "out":("more / beyond","زیات / هاخوا","زیادہ / آگے"),"co":("together","یوځای","ساتھ"),"de":("remove / down","لرې کول / ښکته","ہٹانا / نیچے"),
+ "pro":("for / in favour","لپاره / ملاتړ","کے لیے / حمایت"),"auto":("self","خپله","خود"),
+ "micro":("very small","ډېر کوچنی","بہت چھوٹا"),"macro":("large","لوی","بڑا"),"multi":("many","ډېر","کئی"),
+ "semi":("half","نیم","آدھا"),"bi":("two","دوه","دو"),"tri":("three","درې","تین"),"mono":("one","یو","ایک"),
+ "poly":("many","ډېر","کئی"),"tele":("far","لرې","دور"),"photo":("light","رڼا","روشنی"),"bio":("life","ژوند","زندگی"),
+ "geo":("earth","ځمکه","زمین"),"hydro":("water","اوبه","پانی"),"thermo":("heat","تودوخه","گرمی"),
+ "chrono":("time","وخت","وقت"),"psych":("mind","ذهن","ذہن"),"phil":("love","مینه","محبت")}
+_SUFFIX_MEANINGS = {"ology":("study of","مطالعه","مطالعہ"),"phobia":("fear of","وېره","خوف"),
+ "cide":("killing","وژنه","قتل"),"vore":("eating","خوړل","کھانا"),"graph":("writing / drawing","لیکل","لکھنا"),
+ "scope":("seeing instrument","لیدلو آله","دیکھنے کا آلہ"),"phone":("sound","غږ","آواز"),
+ "itis":("inflammation","پړسوب","سوجن"),"ectomy":("removal by surgery","عملیات لرې کول","آپریشن سے نکالنا"),
+ "able":("can be done","کېدای شي","ہو سکتا ہے"),"less":("without","پرته","بغیر"),"ful":("full of","ډک","بھرا ہوا")}
+def _spelling_variants(w):
+    out=[]
+    def add(x):
+        if x and x!=w and x not in out: out.append(x)
+    if w.endswith("our"): add(w[:-3]+"or")
+    if w.endswith("or"): add(w[:-2]+"our")
+    if w.endswith("re"): add(w[:-2]+"er")
+    if w.endswith("er"): add(w[:-2]+"re")
+    if w.endswith("ise"): add(w[:-3]+"ize")
+    if w.endswith("ize"): add(w[:-3]+"ise")
+    if w.endswith("yse"): add(w[:-3]+"yze")
+    if w.endswith("yze"): add(w[:-3]+"yse")
+    if w.endswith("ogue"): add(w[:-4]+"og")
+    if w.endswith("og"): add(w[:-2]+"ogue")
+    if "ae" in w: add(w.replace("ae","e"))
+    if "oe" in w: add(w.replace("oe","e"))
+    if "ll" in w: add(w.replace("ll","l"))
+    if w.endswith("l") and not w.endswith("ll"): add(w+"l")
+    if w.endswith("amme"): add(w[:-4]+"am")
+    if w.endswith("ette"): add(w[:-4]+"et")
+    return out
+def _fallback_entry(word):
+    """Offline last resort: spelling variants, hyphen/compound split,
+    prefix/suffix meaning + known root. Never needs internet."""
+    g=glossary(); forms=word_forms()
+    def known(x):
+        if x in g: return (x,g[x])
+        if x in forms and forms[x][0] in g: return (forms[x][0],g[forms[x][0]])
+        for cand,_lab in _morph_candidates(x):
+            if cand in g: return (cand,g[cand])
+        return None
+    for v in _spelling_variants(word):
+        k=known(v)
+        if k: return _form_entry(word,k[0],"family")
+    if "-" in word:
+        parts=[p for p in word.split("-") if p]
+        ks=[known(p) for p in parts]
+        if parts and all(ks):
+            return {"word":word,"base":" + ".join(parts),"form":"compound",
+              "form_label":f"{word} = {' + '.join(parts)}",
+              "en":"; ".join(f"{p}: {k[1].get('en','')}" for p,k in zip(parts,ks)),
+              "ps":" + ".join(k[1].get("ps","") for k in ks),
+              "ur":" + ".join(k[1].get("ur","") for k in ks),
+              "phonetic":"","example":"","source":"glossary"}
+        k=known(word.replace("-",""))
+        if k: return _form_entry(word,k[0],"family")
+    # compound split: bookstore, sunlight, wellbeing...
+    if len(word)>=6 and word.isalpha():
+        best=None
+        for i in range(3,len(word)-2):
+            a,b=word[:i],word[i:]
+            ka,kb=known(a),known(b)
+            if ka and kb and (best is None or min(len(a),len(b))>best[0]):
+                best=(min(len(a),len(b)),a,b,ka,kb)
+        if best:
+            _,a,b,ka,kb=best
+            return {"word":word,"base":f"{a} + {b}","form":"compound",
+              "form_label":f"{word} = {a} + {b}",
+              "en":f"{a}: {ka[1].get('en','')}; {b}: {kb[1].get('en','')}",
+              "ps":f"{ka[1].get('ps','')} + {kb[1].get('ps','')}",
+              "ur":f"{ka[1].get('ur','')} + {kb[1].get('ur','')}",
+              "phonetic":"","example":"","source":"glossary"}
+    for pre,(en,ps,ur) in sorted(_PREFIX_MEANINGS.items(),key=lambda x:-len(x[0])):
+        if word.startswith(pre) and len(word)>len(pre)+2:
+            k=known(word[len(pre):])
+            if k:
+                return {"word":word,"base":f"{pre}- + {word[len(pre):]}","form":"prefix",
+                  "form_label":f"{word} = {pre}- ({en}) + {word[len(pre):]}",
+                  "en":f"{pre}- means {en}; {word[len(pre):]}: {k[1].get('en','')}",
+                  "ps":f"{ps} + {k[1].get('ps','')}","ur":f"{ur} + {k[1].get('ur','')}",
+                  "phonetic":"","example":k[1].get("ex",""),"source":"glossary"}
+    for suf,(en,ps,ur) in _SUFFIX_MEANINGS.items():
+        if word.endswith(suf) and len(word)>len(suf)+2:
+            k=known(word[:-len(suf)]) or known(word[:-len(suf)]+"e")
+            if k:
+                return {"word":word,"base":f"{word[:-len(suf)]} + -{suf}","form":"family",
+                  "form_label":f"{word} = {word[:-len(suf)]} + -{suf} ({en})",
+                  "en":f"-{suf} means {en}; {k[0]}: {k[1].get('en','')}",
+                  "ps":f"{k[1].get('ps','')} + {ps}","ur":f"{k[1].get('ur','')} + {ur}",
+                  "phonetic":"","example":"","source":"glossary"}
+    return None
 def _offline_entry(word):
     """Exact form first, then generated forms, then family morphology."""
     g = glossary(); forms = word_forms()
@@ -996,10 +1103,12 @@ def _offline_entry(word):
         for cand in (word + suf, (word[:-1] + suf) if word.endswith("e") else None):
             if cand and cand in g:
                 return _form_entry(word, cand, "family")
-    return None
+    return _fallback_entry(word)
 def dictionary_lookup(c, word):
     # One word by click, or a short phrase by selecting text in the reader.
-    word = re.sub(r"\s+", " ", (word or "").strip().lower()).strip("'- ")
+    _raw = (word or "").strip()
+    _proper = bool(re.match(r"^[A-Z][a-z]+$", _raw))
+    word = re.sub(r"\s+", " ", _raw.lower()).strip("'- ")
     if not word or len(word) > 60 or len(word.split()) > 6:
         raise ApiError(400, "Select one English word or a short phrase first.")
     # Glossary keys keep their original punctuation (e.g. "good idea.");
@@ -1014,6 +1123,11 @@ def dictionary_lookup(c, word):
     offline = _offline_entry(word)
     if offline:
         return offline  # glossary first: never let old cache/AI hide grammar words
+    if _proper:
+        return {"word": _raw, "en": "a name (person or place) — names are not translated, read it as it is",
+                "ps": "نوم دی (سړی یا ځای) — نومونه نه ژباړل کېږي",
+                "ur": "نام ہے (شخص یا جگہ) — ناموں کا ترجمہ نہیں ہوتا",
+                "phonetic": "", "example": "", "source": "glossary"}
     row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
     if row and (row["source"] == "ai" or not read_api_key()):
         d = dict(row); d["word"] = word; d["cached"] = True; return d
@@ -1194,6 +1308,31 @@ DEMO_BOOKS = [
  ("English Stories for Learners (DEMO)", "Demo Author", "English Learning", "#10b981",
   "Chapter 1\nAli woke before the sun. He made tea, opened his notebook, and wrote three new English words.\nHe read them aloud. He made a sentence with each word. Then he smiled and began his day.\nChapter 2\nAt the market, Ali asked for bread in English. The shopkeeper understood him.\nSmall courage, used every day, becomes confidence.\nChapter 3\nIn the evening Ali read one short story. He did not understand every word, but he understood the heart of it.\nThat is how reading grows."),
 ]
+
+def load_free_books(c):
+    """Add the 8 bundled free public-domain books (dedupe by title). Not demo."""
+    c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)", ("Free Books","#f2b04e",now_iso()))
+    shelf=c.execute("SELECT id FROM shelves WHERE name='Free Books'").fetchone()
+    added=[]; present=0
+    man=json.load(open(os.path.join(ROOT,"starter-books","manifest.json"),encoding="utf-8"))
+    for bk in man.get("books",[]):
+        ex=c.execute("SELECT id FROM books WHERE title=? AND author=?", (bk["title"],bk["author"])).fetchone()
+        if ex:
+            present+=1
+            if shelf: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)",(ex["id"],shelf["id"]))
+            continue
+        raw=open(os.path.join(ROOT,"starter-books",bk["file"]),"rb").read(); text=raw.decode("utf-8","replace")
+        stored=f"starter_{secrets.token_hex(6)}.txt"
+        open(os.path.join(FILES_DIR,stored),"wb").write(raw)
+        cur=c.execute("""INSERT INTO books(title,author,genre,description,format,file_name,stored_name,
+          file_size,pages,content_text,demo,added_at,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?)""",
+          (bk["title"],bk["author"],"English Learning",
+           f"Free book inside Afghan Reader · Level {bk.get('level','')} · Public domain · Source: {bk.get('source_url','')}",
+           "txt",bk["file"],stored,len(raw),max(1,len(text)//3000),text,now_iso(),hashlib.sha256(raw).hexdigest()))
+        if shelf: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)",(cur.lastrowid,shelf["id"]))
+        added.append(cur.lastrowid); present+=1
+    if added: log_activity(c, f"Added {len(added)} free books")
+    return {"added":added,"present":present,"total":len(man.get("books",[]))}
 def load_demo(c, user):
     if c.execute("SELECT COUNT(*) n FROM books WHERE demo=1").fetchone()["n"]:
         raise ApiError(400, "Demonstration books are already loaded.")
@@ -1209,21 +1348,7 @@ def load_demo(c, user):
         ids.append(cur.lastrowid)
         shelf = c.execute("SELECT id FROM shelves WHERE name=?", (genre,)).fetchone()
         if shelf: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (cur.lastrowid, shelf["id"]))
-    # free public-domain starter books (Project Gutenberg, licence stripped)
-    try:
-        man=json.load(open(os.path.join(ROOT,"starter-books","manifest.json"),encoding="utf-8"))
-        for bk in man.get("books",[]):
-            raw=open(os.path.join(ROOT,"starter-books",bk["file"]),"rb").read(); text=raw.decode("utf-8","replace")
-            stored=f"starter_{secrets.token_hex(6)}.txt"
-            open(os.path.join(FILES_DIR,stored),"wb").write(raw)
-            cur=c.execute("""INSERT INTO books(title,author,genre,description,format,file_name,stored_name,
-              file_size,pages,content_text,demo,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)""",
-              (bk["title"],bk["author"],"English Learning",
-               f"Free public-domain starter book · Level {bk.get('level','')} · Source: {bk.get('source_url','')}",
-               "txt",bk["file"],stored,len(raw),max(1,len(text)//3000),text,now_iso()))
-            ids.append(cur.lastrowid)
-    except Exception:
-        pass
+    ids += load_free_books(c)["added"]
     c.execute("UPDATE books SET status='reading', progress=35 WHERE id=?", (ids[0],))
     c.execute("UPDATE books SET favorite=1 WHERE id=?", (ids[1],))
     log_activity(c, "Loaded demonstration books")
@@ -1482,6 +1607,8 @@ class Handler(BaseHTTPRequestHandler):
             set_setting(c, "setup_done", "1")
             if data.get("app_name"): set_setting(c, "app_name", data["app_name"].strip())
             keep = data.get("keep_signed_in", True) is not False
+            try: load_free_books(c)
+            except Exception: pass
             token, exp = create_session(c, cur.lastrowid, keep)
             maybe_auto_backup(c)
             return self.send_json({"token": token, "name": name, "keep_signed_in": keep, "expires_at": exp.strftime("%Y-%m-%d %H:%M:%S")})
@@ -1666,6 +1793,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise
             except Exception as e:
                 raise ApiError(400, f"Connection failed: {e}")
+        if path == "/api/free-books/load" and method == "POST":
+            return self.send_json(load_free_books(c))
         if path == "/api/demo/load" and method == "POST":
             return self.send_json({"ids": load_demo(c, user)})
         if path == "/api/demo/clear" and method == "POST":

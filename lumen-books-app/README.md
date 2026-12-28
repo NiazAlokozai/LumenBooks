@@ -79,7 +79,7 @@ Automatic checking can be turned off in Settings → Updates.
 ## Version 1.5.2 — every word form translates
 
 - Dictionary now understands **every form of every word**: past/participle/-ing/-s verb forms, plurals, comparative/superlative, adverbs and noun/adjective family forms (-tion, -ness, -ful, -able...), plus all articles, prepositions, pronouns, conjunctions and helping verbs (the, of, would, shall...).
-- **81,390 derived forms** generated for the 20,007-word offline glossary; popup shows the exact tapped form first, e.g. "went → go · past form", "children → child · plural form", "quickly → quick · adverb form", with English/Pashto/Urdu meaning for that form.
+- **150,003-word offline glossary** (gzip-compressed, ~8.7 MB) plus 81,390 stored derived forms and morphology at lookup; popup shows the exact tapped form first, e.g. "went → go · past form", "children → child · plural form", "quickly → quick · adverb form", with English/Pashto/Urdu meaning for that form.
 - Android 1.0.1 has the same fix.
 
 ## Version 1.5.1 — corrected Afghanistan map

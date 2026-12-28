@@ -73,9 +73,12 @@ def main():
         st = req("/api/status"); check("setup needed first", st["setup_done"] is False)
         d = req("/api/setup", {"name": "Reader", "username": "admin", "password": "test1234"})
         token = d["token"]; check("setup + token", bool(token))
-        d = req("/api/demo/load", {}); check("demo loads 3 + 8 starter", len(d["ids"]) == 11)
+        books = req("/api/books")["books"]
+        check("8 free books auto-added on setup", len(books) == 8 and all("Free Books" in b["shelves"] for b in books), str([(b["title"],b["shelves"]) for b in books]))
+        fb = req("/api/free-books/load", {}); check("free books dedupe", fb["added"] == [] and fb["present"] == 8)
+        d = req("/api/demo/load", {}); check("demo loads 3 (free already present)", len(d["ids"]) == 3)
         books = req("/api/books")["books"]; check("books listed", len(books) == 11)
-        check("demo marked", all(b["demo"] for b in books))
+        check("demo marked", sum(1 for b in books if b["demo"]) == 3)
         epub = make_epub(); docx = make_docx(); pdf, mod = make_pdf()
         imp = req("/api/books/import", {"files": [
             {"name": "voyage.epub", "data": base64.b64encode(epub).decode()},
@@ -84,6 +87,10 @@ def main():
             {"name": "plain.txt", "data": base64.b64encode(b"Chapter 1\nPlain text book about focus.\n").decode()},
             {"name": "bad.exe", "data": base64.b64encode(b"MZ").decode()}]})
         check("import 4 ok 1 error", len(imp["imported"]) == 4 and len(imp["errors"]) == 1, str(imp))
+        many = req("/api/books/import", {"files": [
+            {"name": f"many-{i}.txt", "data": base64.b64encode(f"Chapter 1\nBook number {i} unique text {i*7}.\n".encode()).decode()}
+            for i in range(10)]})
+        check("import 10 files at once", len(many["imported"]) == 10 and not many["errors"], str(many))
         books = req("/api/books")["books"]
         by_fmt = {b["format"]: b for b in books if not b["demo"]}
         check("epub metadata", by_fmt["epub"]["title"] == "Test Voyage" and by_fmt["epub"]["author"] == "Jane Tester")
@@ -154,7 +161,7 @@ def main():
         rs = req("/api/backup/restore", {"name": bk["name"]})
         check("restore with safety", bool(rs.get("safety")))
         books = req("/api/books")["books"]; check("books survive restore", len(books) >= 7)
-        d = req("/api/demo/clear", {}); check("demo cleared", d["removed"] == 11)
+        d = req("/api/demo/clear", {}); check("demo cleared, free books stay", d["removed"] == 3)
         books = req("/api/books")["books"]; check("real books remain", all(not b["demo"] for b in books))
         # mobi stored honestly
         mobi = bytearray(200); mobi[0x50:0x54] = (100).to_bytes(4, "big"); mobi[0x54:0x58] = (9).to_bytes(4, "big")
@@ -200,8 +207,13 @@ def main():
         check("epub cover extracted", bool(cb["cover_name"]) and cb["cover_source"]=="epub")
         # dictionary: offline glossary + cache
         import json as _json
-        gloss = _json.load(open(os.path.join(ROOT,"server","glossary.json"), encoding="utf-8"))
-        check("glossary 10000+ words", len(gloss) >= 10000, str(len(gloss)))
+        import gzip as _gz
+        gloss = _json.load(_gz.open(os.path.join(ROOT,"server","glossary.json.gz"), "rt", encoding="utf-8"))
+        check("glossary 150000+ words", len(gloss) >= 150000, str(len(gloss)))
+        check("glossary complete fields", all(all(v.get(f) for f in ("en","ex","ps","ur")) for v in gloss.values()))
+        for _w in ["ikigai","purpose","longevity","mindfulness","colour","center","bookstore","unhappiness","Kabul"]:
+            _e = req("/api/dictionary?word="+_w)["entry"]
+            check(f"coverage/fallback {_w}", bool(_e["en"]) and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
         ent = req("/api/dictionary?word=remarkable")["entry"]
         check("dictionary epub word en/ps/ur", bool(ent.get("en")) and bool(ent.get("ps")) and bool(ent.get("ur")), str(ent))
         check("dictionary glossary ps/ur", bool(ent["en"]) and bool(ent["ps"]) and bool(ent["ur"]))
@@ -210,7 +222,7 @@ def main():
         ent2 = req("/api/dictionary?word=Remarkable")["entry"]
         check("dictionary repeat lookup same", ent2["ps"] == ent["ps"])
         # word forms: every form translates offline with form label
-        forms = _json.load(open(os.path.join(ROOT,"server","forms.json"), encoding="utf-8"))
+        forms = _json.load(_gz.open(os.path.join(ROOT,"server","forms.json.gz"), "rt", encoding="utf-8"))
         check("derived forms 20000+", len(forms) >= 20000, str(len(forms)))
         for _w,_base in [("went","go"),("children","child"),("better","good"),
                          ("quickly","quick"),("happiness","happy"),("running","run"),
