@@ -5,11 +5,11 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.1.3", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.2.0", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
-  accent:"violet",dict_provider:"gemini",dict_model:"",dict_base_url:"",update_auto_check:"1",
+  accent:"violet",update_auto_check:"1",
   update_last_checked:"",update_snooze_until:"",update_skip_version:""};
 const DEFAULT_SHELVES=[["Computer Science","#38bdf8"],["English Learning","#34d399"],["Psychology","#f472b6"],
   ["Philosophy","#a78bfa"],["Business","#fbbf24"],["Science","#22d3ee"],["Personal Development","#fb923c"],
@@ -74,8 +74,7 @@ async function setSetting(k,v){await put("settings",{id:k,key:k,value:String(v)}
 async function publicSettings(){const d=await getSettings();
   d.app_version=VERSION;d.app_display_name=APP_NAME;d.developer=DEVELOPER;
   d.update_repo="NiazAlokozai/LumenBooks";
-  const key=localStorage.getItem("afghan_dict_api_key")||"";
-  d.dict_api_key_set=!!key;d.dict_api_key_masked=key?("••••"+key.slice(-4)):"";return d}
+  return d}
 async function logActivity(text){await put("activity",{text,created_at:nowIso()})}
 /* ---------- sessions ---------- */
 async function createSession(userId,keep){
@@ -523,6 +522,67 @@ async function restoreBackup(name){
   for(const c of data.covers||[])await put("covers",{id:c.id,mime:c.mime,bytes:b64ToBytes(c.data)});
   await logActivity("Restored library backup");
   return safety}
+
+/* ---------- phone <-> computer transfer file (one JSON, both directions) ---------- */
+async function transferExport(){
+  const books=[],files=await all("files"),covers=await all("covers"),shelves=await all("shelves");
+  const shelfName=id=>(shelves.find(x=>x.id===id)||{}).name;
+  for(const b of await all("books")){
+    const f=files.find(x=>x.id===b.id),cv=covers.find(x=>x.id===b.id);
+    const bytes=v=>v?(v instanceof Uint8Array?v:new Uint8Array(v)):new Uint8Array();
+    books.push({title:b.title,author:b.author||"",publisher:b.publisher||"",year:b.year||"",
+      isbn:b.isbn||"",language:b.language||"",genre:b.genre||"",description:b.description||"",
+      format:b.format,file_name:b.file_name,pages:b.pages||0,progress:b.progress||0,
+      position:b.position||{},status:b.status||"want",favorite:b.favorite||0,rating:b.rating||0,
+      shelves:(b.shelf_ids||[]).map(shelfName).filter(Boolean),file_hash:b.file_hash||"",
+      data:f?bytesToB64(bytes(f.bytes)):"",cover_data:cv?bytesToB64(bytes(cv.bytes)):""})}
+  const titles={};for(const b of await all("books"))titles[b.id]=b.title;
+  const notes=(await all("notes")).map(n=>({book_title:titles[n.book_id]||"",kind:n.kind,
+    page:n.page||0,chapter:n.chapter||0,quote:n.quote||"",text:n.text||"",
+    color:n.color||"yellow",created_at:n.created_at||nowIso()}));
+  return {app:"afghan-reader-transfer",version:1,created_at:nowIso(),books,notes,
+    shelves:shelves.map(x=>({name:x.name,color:x.color}))}}
+async function transferImport(data){
+  if(!data||data.app!=="afghan-reader-transfer")
+    throw new ApiError(400,"This is not an Afghan Reader transfer file.");
+  let shelves=await all("shelves");
+  for(const sh of data.shelves||[]){
+    if(sh.name&&!shelves.some(x=>x.name===sh.name)){
+      const id=await put("shelves",{name:sh.name,color:sh.color||"#7c5cff",created_at:nowIso()});
+      shelves.push({id,name:sh.name,color:sh.color})}}
+  const existing=await all("books");let added=0,skipped=0;const titleToId={};
+  for(const bk of data.books||[]){
+    const title=String(bk.title||"Untitled").trim();
+    const ex=(bk.file_hash&&existing.find(b=>b.file_hash===bk.file_hash))||
+             existing.find(b=>b.title===title&&(b.author||"")===(bk.author||""));
+    if(ex){titleToId[title]=ex.id;skipped++;continue}
+    const raw=bk.data?b64ToBytes(bk.data):new Uint8Array();
+    let ext=String(bk.format||"txt").toLowerCase().replace(".","");
+    if(!FORMATS.includes(ext))ext="txt";
+    const id=await put("books",{title,author:bk.author||"",publisher:bk.publisher||"",
+      year:bk.year||"",isbn:bk.isbn||"",language:bk.language||"",genre:bk.genre||"",
+      description:bk.description||"",format:ext,file_name:bk.file_name||(title+"."+ext),
+      stored_name:bk.file_name||(title+"."+ext),cover_name:bk.cover_data?"cover":"",
+      cover_source:bk.cover_data?"upload":"",file_size:raw.length,pages:bk.pages||0,
+      progress:bk.progress||0,position:bk.position||{},status:bk.status||"want",
+      favorite:bk.favorite||0,rating:bk.rating||0,
+      content_text:ext==="txt"?new TextDecoder().decode(raw).slice(0,2000000):"",
+      demo:0,added_at:nowIso(),last_opened:"",file_hash:bk.file_hash||"",
+      shelf_ids:(bk.shelves||[]).map(n=>(shelves.find(x=>x.name===n)||{}).id).filter(Boolean)});
+    await put("files",{id,bytes:raw,mime:"application/octet-stream"});
+    if(bk.cover_data){
+      const craw=b64ToBytes(bk.cover_data);
+      const mime=craw[0]===0x89?"image/png":craw[0]===0x52?"image/webp":"image/jpeg";
+      await put("covers",{id,bytes:craw,mime})}
+    titleToId[title]=id;added++}
+  let notesAdded=0;const oldNotes=await all("notes");
+  for(const n of data.notes||[]){
+    if(oldNotes.some(x=>x.kind===(n.kind||"note")&&(x.quote||"")===(n.quote||"")&&(x.text||"")===(n.text||"")))continue;
+    await put("notes",{book_id:titleToId[n.book_title||""]||null,kind:n.kind||"note",
+      page:+n.page||0,chapter:+n.chapter||0,quote:n.quote||"",text:n.text||"",
+      color:n.color||"yellow",created_at:n.created_at||nowIso()});notesAdded++}
+  await logActivity(`Imported transfer file: ${added} book(s), ${notesAdded} note(s)`);
+  return {added,skipped,notes_added:notesAdded}}
 /* ---------- demo ---------- */
 
 async function loadFreeBooks(){
@@ -569,6 +629,146 @@ async function clearDemo(){
   for(const b of books){await del("books",b.id);await del("files",b.id);await del("covers",b.id);
     for(const n of (await all("notes")).filter(n=>n.book_id===b.id))await del("notes",n.id)}
   await logActivity("Removed demonstration books");return books.length}
+/* ---------- book metadata auto-fill (Edit Book: write name, fill form) ---------- */
+const STARTER_META={
+ "aesop's fables":{genre:"Fiction",year:"1912",publisher:"Project Gutenberg",language:"English",description:"Short animal fables with a moral lesson at the end of each story. Easy English, one story at a time."},
+ "the wonderful wizard of oz":{genre:"Fiction",year:"1900",publisher:"George M. Hill Company",language:"English",description:"Dorothy and her dog Toto are carried to the magical Land of Oz and journey to the Emerald City to find the Wizard."},
+ "alice's adventures in wonderland":{genre:"Fiction",year:"1865",publisher:"Macmillan",language:"English",description:"Alice falls down a rabbit hole into Wonderland, a strange world of talking animals, riddles and curious characters."},
+ "a christmas carol":{genre:"Fiction",year:"1843",publisher:"Chapman & Hall",language:"English",description:"Ebenezer Scrooge, a cold and greedy old man, is visited by three spirits who teach him kindness and generosity."},
+ "the time machine":{genre:"Science",year:"1895",publisher:"William Heinemann",language:"English",description:"A scientist invents a machine that travels through time and journeys far into the future of humankind."},
+ "treasure island":{genre:"Fiction",year:"1883",publisher:"Cassell & Co.",language:"English",description:"Young Jim Hawkins finds a treasure map and sails with pirates, including the famous Long John Silver, to find buried gold."},
+ "the adventures of sherlock holmes":{genre:"Fiction",year:"1892",publisher:"George Newnes",language:"English",description:"Twelve detective stories: Sherlock Holmes and Dr Watson solve difficult mysteries in London with logic and observation."},
+ "pride and prejudice":{genre:"Fiction",year:"1813",publisher:"T. Egerton",language:"English",description:"Elizabeth Bennet and Mr Darcy learn to overcome pride and prejudice in this classic novel of love, family and society."}};
+const LANG_NAMES={eng:"English",en:"English",spa:"Spanish",fre:"French",ger:"German",ara:"Arabic",urd:"Urdu",
+  pus:"Pashto",per:"Persian",hin:"Hindi",rus:"Russian",tur:"Turkish",ita:"Italian",por:"Portuguese",
+  jpn:"Japanese",chi:"Chinese",kor:"Korean",dut:"Dutch",lat:"Latin"};
+const normTitle=s=>String(s||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
+function metaScore(qt,qa,cand){
+  const q=normTitle(qt),c=normTitle(cand.title);let score=0;
+  if(q.length&&c.length){
+    if(q.join(" ")===c.join(" "))score+=100;
+    else if(c.join(" ").includes(q.join(" "))||q.join(" ").includes(c.join(" ")))score+=60;
+    score+=40*q.filter(w=>c.includes(w)).length/Math.max(1,new Set(q).size)}
+  const a=normTitle(qa),ca=normTitle(cand.author);
+  if(a.length&&ca.length)score+=30*a.filter(w=>ca.includes(w)).length/Math.max(1,new Set(a).size);
+  if(cand.cover_url)score+=3;if(cand.description)score+=3;return score}
+function pickIsbn(list){
+  const clean=(list||[]).map(i=>String(i).replace(/[^0-9Xx]/g,""));
+  return clean.find(i=>i.length===13&&i.startsWith("978"))||clean.find(i=>[10,13].includes(i.length))||clean[0]||""}
+function cleanGenre(subjects){
+  for(const raw of subjects||[]){const s=String(raw).trim();
+    if(s.length>2&&s.length<=40&&!/\d{4}|accessible|protected|in library|large type/i.test(s))
+      return s===s.toLowerCase()||s===s.toUpperCase()?s.replace(/\b\w/g,ch=>ch.toUpperCase()):s}
+  return ""}
+async function fetchJsonTimeout(url,ms){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),ms||8000);
+  try{const r=await realFetch(url,{signal:ctl.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+  finally{clearTimeout(t)}}
+async function offlineCandidates(title,author,isbn){
+  const out=[];
+  try{
+    const man=await (await realFetch("starter-books/manifest.json")).json();
+    for(const bk of man.books||[]){
+      const cand={title:bk.title||"",author:bk.author||"",genre:"",language:"English",publisher:"",
+        year:"",isbn:"",description:"",cover_url:"",source:"Free book in this app (offline)",
+        ...(STARTER_META[String(bk.title||"").toLowerCase()]||{})};
+      cand.score=metaScore(title,author,cand);
+      if(cand.score>=25)out.push(cand)}
+  }catch(e){}
+  for(const b of await all("books")){
+    const cand={title:b.title||"",author:b.author||"",genre:b.genre||"",language:b.language||"",
+      publisher:b.publisher||"",year:b.year||"",isbn:b.isbn||"",description:b.description||"",
+      cover_url:"",source:"Your library (offline)"};
+    cand.score=(isbn&&cand.isbn&&cand.isbn.replace(/[^0-9Xx]/g,"")===isbn)?120:metaScore(title,author,cand);
+    if(cand.score>=25)out.push(cand)}
+  return out}
+async function openLibraryCandidates(title,author,isbn){
+  let url=isbn?`https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`
+    :`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&limit=8`+
+     (author?`&author=${encodeURIComponent(author)}`:"");
+  url+="&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key";
+  const data=await fetchJsonTimeout(url,8000),out=[];
+  for(const d of (data.docs||[]).slice(0,8)){
+    const langs=d.language||[];
+    const cand={title:d.title||"",author:(d.author_name||[]).join(", "),
+      genre:cleanGenre(d.subject),language:langs.includes("eng")?"English":(LANG_NAMES[langs[0]]||""),
+      publisher:(d.publisher||[""])[0],
+      year:String(d.first_publish_year||(d.publish_year||[""])[0]||""),
+      isbn:pickIsbn(d.isbn),description:(d.first_sentence||[])[0]||"",
+      cover_url:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:"",
+      source:"Open Library",_key:d.key||""};
+    if(cand.title)out.push(cand)}
+  for(const cand of out.slice(0,3)){
+    if(cand.description||!cand._key)continue;
+    try{
+      const w=await fetchJsonTimeout("https://openlibrary.org"+cand._key+".json",5000);
+      let desc=w.description||"";if(typeof desc==="object")desc=desc.value||"";
+      if(desc)cand.description=String(desc).replace(/\s+/g," ").trim().slice(0,1500);
+      if(!cand.genre)cand.genre=cleanGenre(w.subjects);
+    }catch(e){}}
+  out.forEach(c=>delete c._key);return out}
+async function googleBooksCandidates(title,author,isbn){
+  const q=isbn?`isbn:${isbn}`:`intitle:${title}`+(author?` inauthor:${author}`:"");
+  const data=await fetchJsonTimeout(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8&printType=books`,8000);
+  const out=[];
+  for(const item of (data.items||[]).slice(0,8)){
+    const v=item.volumeInfo||{};
+    const cand={title:v.title||"",author:(v.authors||[]).join(", "),
+      genre:cleanGenre(v.categories),language:LANG_NAMES[v.language]||v.language||"",
+      publisher:v.publisher||"",year:String(v.publishedDate||"").slice(0,4),
+      isbn:pickIsbn((v.industryIdentifiers||[]).map(x=>x.identifier)),
+      description:String(v.description||"").replace(/<[^>]+>/g,"").trim().slice(0,1500),
+      cover_url:String((v.imageLinks||{}).thumbnail||"").replace("http://","https://"),
+      source:"Google Books"};
+    if(cand.title)out.push(cand)}
+  return out}
+async function metadataSearch(title,author,isbn){
+  title=String(title||"").trim().slice(0,200);author=String(author||"").trim().slice(0,120);
+  isbn=String(isbn||"").replace(/[^0-9Xx]/g,"").slice(0,13);
+  if(!title&&!isbn)throw new ApiError(400,"Write the book name first, then press Fill automatically.");
+  let candidates=await offlineCandidates(title,author,isbn),online=false;
+  const results=await Promise.allSettled([openLibraryCandidates(title,author,isbn),
+                                          googleBooksCandidates(title,author,isbn)]);
+  for(const r of results)if(r.status==="fulfilled"){online=true;candidates=candidates.concat(r.value)}
+  const merged={};
+  for(const cand of candidates){
+    if(cand.score===undefined)cand.score=metaScore(title,author,cand);
+    const key=cand.isbn||(normTitle(cand.title).join(" ")+"|"+normTitle(cand.author).slice(0,2).join(" "));
+    if(merged[key]){
+      const keep=merged[key];
+      for(const f of ["author","genre","language","publisher","year","isbn","description","cover_url"])
+        if(!keep[f]&&cand[f])keep[f]=cand[f];
+      keep.score=Math.max(keep.score,cand.score);
+      if(!keep.source.includes(cand.source))keep.source+=" + "+cand.source;
+    }else merged[key]=cand}
+  for(const cand of Object.values(merged)){if(cand.genre&&cand.genre.trim().toLowerCase()===String(cand.title||"").trim().toLowerCase())cand.genre=""} // genre equals title
+  const out=Object.values(merged).sort((a,b)=>b.score-a.score).slice(0,8);
+  out.forEach(c=>delete c.score);
+  const message=out.length&&!online
+    ?"Offline matches from free books and your library. Connect to internet for more books."
+    :!out.length&&!online
+    ?"No offline match for this book. Connect to internet once and press Fill automatically — author, year, description and cover will be found for you."
+    :!out.length
+    ?"No match found online. Check the book name spelling, or write the ISBN and try again."
+    :"Tap the correct book and the form fills automatically. Check it, then press Save.";
+  return {candidates:out,online,message}}
+async function downloadCoverUrl(url){
+  let host="";try{host=new URL(url).hostname.toLowerCase()}catch(e){}
+  if(!String(url||"").startsWith("https://")||!(
+      host==="covers.openlibrary.org"||host==="books.google.com"||
+      host==="books.googleapis.com"||host.endsWith(".googleusercontent.com")))
+    throw new ApiError(400,"That cover address is not allowed.");
+  const r=await realFetch(url);
+  if(!r.ok)throw new ApiError(400,"Cover image could not be downloaded. The other fields are still saved.");
+  const raw=new Uint8Array(await r.arrayBuffer());
+  const mime=raw[0]===0x89?"image/png":raw[0]===0x52?"image/webp":
+             (raw[0]===0xff&&raw[1]===0xd8)?"image/jpeg":"";
+  if(raw.length>6*1024*1024||!mime)
+    throw new ApiError(400,"Cover image could not be downloaded. The other fields are still saved.");
+  return {raw,mime}}
+
 /* ---------- router ---------- */
 function jsonResponse(obj,code){return new Response(JSON.stringify(obj),
   {status:code||200,headers:{"Content-Type":"application/json"}})}
@@ -613,11 +813,20 @@ async function handleApi(path,method,body,headers,query){
       catch(e){errors.push(e.message)}}
     return {imported:ids,duplicates:dups,errors}}
   if(path==="/api/search"){
-    const q=(query.get("q")||"").toLowerCase(),notes=await all("notes");
+    const needle=(query.get("q")||"").trim(),q=needle.toLowerCase(),notes=await all("notes");
     const books=(await all("books")).filter(b=>
-      [b.title,b.author,b.file_name,b.genre,b.content_text].some(v=>String(v||"").toLowerCase().includes(q))||
+      [b.title,b.author,b.file_name,b.genre,b.isbn,b.publisher,b.content_text].some(v=>String(v||"").toLowerCase().includes(q))||
       notes.some(n=>n.book_id===b.id&&((n.text||"").toLowerCase().includes(q)||(n.quote||"").toLowerCase().includes(q))));
-    const out=[];for(const b of books)out.push(await bookDict(b));return {books:out}}
+    const out=[];
+    for(const b of books){
+      const d=await bookDict(b),text=String(b.content_text||""),idx=needle?text.toLowerCase().indexOf(q):-1;
+      if(idx>=0){
+        const start=Math.max(0,idx-90);
+        d.snippet=(start?"…":"")+text.slice(start,idx+needle.length+110).replace(/\s+/g," ").trim()+"…";
+        d.match_count=Math.min(999,text.toLowerCase().split(q).length-1);
+      }else{d.snippet="";d.match_count=0}
+      out.push(d)}
+    return {books:out}}
   let m=path.match(/^\/api\/books\/(\d+)(?:\/(\w+))?$/);
   if(m){
     const bid=+m[1],action=m[2],book=await getOne("books",bid);
@@ -639,12 +848,17 @@ async function handleApi(path,method,body,headers,query){
       if("position" in body)book.position=body.position;
       if("shelves" in body){const shelves=await all("shelves");
         book.shelf_ids=body.shelves.map(n=>(shelves.find(s=>s.name===n)||{}).id).filter(Boolean)}
-      if(body.cover_data){
-        const raw=b64ToBytes(String(body.cover_data).split(",").pop());
-        const mime=raw[0]===0x89?"image/png":raw[0]===0x52?"image/webp":"image/jpeg";
+      if(body.cover_data||body.cover_url){
+        let raw,mime;
+        if(body.cover_data){
+          raw=b64ToBytes(String(body.cover_data).split(",").pop());
+          mime=raw[0]===0x89?"image/png":raw[0]===0x52?"image/webp":"image/jpeg";
+        }else{
+          const got=await downloadCoverUrl(body.cover_url);raw=got.raw;mime=got.mime;
+        }
         await put("covers",{id:bid,bytes:raw,mime});
         book.cover_name="cover";
-        book.cover_source=["pdf-page","upload"].includes(body.cover_source)?body.cover_source:"upload"}
+        book.cover_source=["pdf-page","upload","online"].includes(body.cover_source)?body.cover_source:"upload"}
       else if(["failed","pdf-image-final"].includes(body.cover_source)){
         if(!book.cover_name||body.cover_source==="pdf-image-final")book.cover_source=body.cover_source}
       await put("books",book);return {book:await bookDict(book)}}
@@ -676,6 +890,7 @@ async function handleApi(path,method,body,headers,query){
       return new Response(lines.join("\n"),{headers:{"Content-Type":"text/markdown; charset=utf-8"}})}}
   m=path.match(/^\/api\/notes\/(\d+)\/delete$/);
   if(m&&method==="POST"){await del("notes",+m[1]);return {ok:true}}
+  if(path==="/api/metadata/search")return await metadataSearch(query.get("title")||"",query.get("author")||"",query.get("isbn")||"");
   if(path==="/api/dictionary")return {entry:await dictionaryLookup(query.get("word")||"")};
   if(path==="/api/notes/vocabulary"&&method==="POST"){
     const quote=(body.quote||"").trim();
@@ -703,13 +918,9 @@ async function handleApi(path,method,body,headers,query){
     return {dashboard:await dashboard()}}
   if(path==="/api/settings"&&method==="POST"){
     for(const k of ["app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages",
-                    "accent","dict_provider","dict_model","dict_base_url","update_auto_check"])
+                    "accent","update_auto_check"])
       if(k in body)await setSetting(k,body[k]);
-    if(body.dict_api_key==="__REMOVE__")localStorage.removeItem("afghan_dict_api_key");
-    else if(body.dict_api_key)localStorage.setItem("afghan_dict_api_key",String(body.dict_api_key));
     return {settings:await publicSettings()}}
-  if(path==="/api/dictionary/test"&&method==="POST")
-    throw new ApiError(400,"On Android the offline glossary (20,007 words + 81,390 word forms) is used. AI dictionary keys are a desktop option for now.");
   if(path==="/api/free-books/load"&&method==="POST")return await loadFreeBooks();
   if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};
   if(path==="/api/demo/clear"&&method==="POST")return {removed:await clearDemo()};
@@ -719,6 +930,12 @@ async function handleApi(path,method,body,headers,query){
     return {update_available:false,current_version:VERSION,latest_version:VERSION,
       last_checked:nowIso(),message:"Android version "+VERSION}}
   if(path==="/api/update/action")return {ok:true};
+  if(path==="/api/transfer/export"){
+    const raw=new TextEncoder().encode(JSON.stringify(await transferExport()));
+    return new Response(raw,{headers:{"Content-Type":"application/json",
+      "Content-Disposition":'attachment; filename="afghan-reader-transfer.json"'}})}
+  if(path==="/api/transfer/import"&&method==="POST")
+    return await transferImport(body.transfer||body);
   if(path==="/api/backup/list"){
     const s=await getSettings(),backups=(await all("backups")).sort((a,b)=>b.id-a.id)
       .map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}));

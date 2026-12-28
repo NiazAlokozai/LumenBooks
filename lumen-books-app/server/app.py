@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.6"
+VERSION = "1.6.0"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -35,7 +35,6 @@ UPDATE_API_URL = os.environ.get("LUMEN_UPDATE_API_URL") or \
 DEFAULT_SETTINGS = {"app_name": "My Library", "setup_done": "0",
     "auto_backup_enabled": "1", "auto_backup_last_date": "", "auto_backup_last_file": "",
     "daily_goal_minutes": "30", "daily_goal_pages": "20", "accent": "violet",
-    "dict_provider": "gemini", "dict_model": "", "dict_base_url": "",
     "update_auto_check": "1", "update_last_checked": "", "update_cached": "",
     "update_snooze_until": "", "update_skip_version": ""}
 
@@ -98,28 +97,13 @@ def init_db():
         c.commit(); c.close()
 def get_settings(c): return {r["key"]: r["value"] for r in c.execute("SELECT * FROM settings")}
 def set_setting(c, k, v): c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (k, str(v)))
-# Dictionary API key: stored in its own local file, NEVER in the database,
-# backups, exports or the program zip. Only a masked hint leaves the server.
-API_KEY_PATH = os.path.join(DATA_DIR, "dictionary_api_key.txt")
-def read_api_key():
-    try: return open(API_KEY_PATH, encoding="utf-8").read().strip()
-    except Exception: return ""
-def write_api_key(key):
-    if key:
-        with open(API_KEY_PATH, "w", encoding="utf-8") as f: f.write(key.strip())
-        try: os.chmod(API_KEY_PATH, 0o600)
-        except Exception: pass
-    elif os.path.exists(API_KEY_PATH):
-        os.remove(API_KEY_PATH)
 def public_settings(c):
-    d = get_settings(c); key = read_api_key()
+    d = get_settings(c)
     d["app_version"] = VERSION
     d["app_display_name"] = APP_NAME
     d["developer"] = DEVELOPER
     d["update_repo"] = UPDATE_REPO
     d.pop("update_cached", None)
-    d["dict_api_key_set"] = bool(key)
-    d["dict_api_key_masked"] = ("••••" + key[-4:]) if len(key) >= 4 else ("••••" if key else "")
     return d
 def hash_password(pw, salt=None):
     salt = salt or secrets.token_hex(16)
@@ -797,46 +781,6 @@ def _translate_online(text, target):
     except Exception:
         pass
     return ""
-def _ai_dictionary(c, word):
-    """Optional user API key (Gemini / OpenAI-compatible) for better meanings."""
-    key = read_api_key()
-    if not key: return None
-    st = get_settings(c)
-    provider = st.get("dict_provider") or "gemini"
-    prompt = (f'For the English word "{word}", reply with ONLY a JSON object: '
-              '{"en":"simple English meaning for a learner","ps":"Pashto meaning in Pashto script",'
-              '"ur":"Urdu meaning in Urdu script","phonetic":"pronunciation",'
-              '"example":"one short simple example sentence"}')
-    try:
-        if provider == "gemini":
-            model = st.get("dict_model") or "gemini-2.0-flash"
-            url = (f"https://generativelanguage.googleapis.com/v1beta/models/{model}"
-                   f":generateContent?key={urlquote(key)}")
-            body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
-            req = urllib.request.Request(url, data=body,
-                                         headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                data = json.loads(r.read().decode("utf-8", "ignore"))
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-        else:
-            base = (st.get("dict_base_url") or "https://api.openai.com/v1").rstrip("/")
-            model = st.get("dict_model") or "gpt-4o-mini"
-            body = json.dumps({"model": model, "messages": [
-                {"role": "user", "content": prompt}], "temperature": 0.2}).encode()
-            req = urllib.request.Request(base + "/chat/completions", data=body, headers={
-                "Content-Type": "application/json", "Authorization": "Bearer " + key})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                data = json.loads(r.read().decode("utf-8", "ignore"))
-            text = data["choices"][0]["message"]["content"]
-        m = re.search(r"\{.*\}", text, re.S)
-        if not m: return None
-        d = json.loads(m.group(0))
-        if not (d.get("en") or d.get("ps") or d.get("ur")): return None
-        return {"word": word, "en": d.get("en", ""), "ps": d.get("ps", ""),
-                "ur": d.get("ur", ""), "phonetic": d.get("phonetic", ""),
-                "example": d.get("example", ""), "source": "ai"}
-    except Exception:
-        return None
 # ---------- word-form morphology: every form translates ----------
 # forms.json: generated derived forms for every glossary word
 #   form -> [base, label]  (went->[go,past], children->[child,plural]...)
@@ -1143,17 +1087,8 @@ def dictionary_lookup(c, word):
                 "ur": "نام ہے (شخص یا جگہ) — ناموں کا ترجمہ نہیں ہوتا",
                 "phonetic": "", "example": "", "source": "glossary"}
     row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
-    if row and (row["source"] == "ai" or not read_api_key()):
-        d = dict(row); d["word"] = word; d["cached"] = True; return d
-    ai = _ai_dictionary(c, word)
-    if ai:
-        c.execute("INSERT OR REPLACE INTO dictionary_cache VALUES(?,?,?,?,?,?,?,?)",
-                  (word, ai["en"], ai["ps"], ai["ur"], ai["phonetic"], ai["example"], "ai", now_iso()))
-        return ai
     if row:
         d = dict(row); d["word"] = word; d["cached"] = True; return d
-    if offline:
-        return offline
     # online: English meaning + Pashto + Urdu (only when internet is available)
     en = phonetic = example = ""
     try:
@@ -1338,6 +1273,204 @@ DEMO_BOOKS = [
  ("English Stories for Learners (DEMO)", "Demo Author", "English Learning", "#10b981",
   "Chapter 1\nAli woke before the sun. He made tea, opened his notebook, and wrote three new English words.\nHe read them aloud. He made a sentence with each word. Then he smiled and began his day.\nChapter 2\nAt the market, Ali asked for bread in English. The shopkeeper understood him.\nSmall courage, used every day, becomes confidence.\nChapter 3\nIn the evening Ali read one short story. He did not understand every word, but he understood the heart of it.\nThat is how reading grows."),
 ]
+
+# ---------- book metadata auto-fill (Edit Book: write name, fill form) ----------
+# Online: Open Library + Google Books (both free, no key). Offline: the 8
+# bundled free starter books + books already in the user's library.
+STARTER_META = {
+ "aesop's fables": {"genre":"Fiction","year":"1912","publisher":"Project Gutenberg","language":"English",
+   "description":"Short animal fables with a moral lesson at the end of each story. Easy English, one story at a time."},
+ "the wonderful wizard of oz": {"genre":"Fiction","year":"1900","publisher":"George M. Hill Company","language":"English",
+   "description":"Dorothy and her dog Toto are carried to the magical Land of Oz and journey to the Emerald City to find the Wizard."},
+ "alice's adventures in wonderland": {"genre":"Fiction","year":"1865","publisher":"Macmillan","language":"English",
+   "description":"Alice falls down a rabbit hole into Wonderland, a strange world of talking animals, riddles and curious characters."},
+ "a christmas carol": {"genre":"Fiction","year":"1843","publisher":"Chapman & Hall","language":"English",
+   "description":"Ebenezer Scrooge, a cold and greedy old man, is visited by three spirits who teach him kindness and generosity."},
+ "the time machine": {"genre":"Science","year":"1895","publisher":"William Heinemann","language":"English",
+   "description":"A scientist invents a machine that travels through time and journeys far into the future of humankind."},
+ "treasure island": {"genre":"Fiction","year":"1883","publisher":"Cassell & Co.","language":"English",
+   "description":"Young Jim Hawkins finds a treasure map and sails with pirates, including the famous Long John Silver, to find buried gold."},
+ "the adventures of sherlock holmes": {"genre":"Fiction","year":"1892","publisher":"George Newnes","language":"English",
+   "description":"Twelve detective stories: Sherlock Holmes and Dr Watson solve difficult mysteries in London with logic and observation."},
+ "pride and prejudice": {"genre":"Fiction","year":"1813","publisher":"T. Egerton","language":"English",
+   "description":"Elizabeth Bennet and Mr Darcy learn to overcome pride and prejudice in this classic novel of love, family and society."},
+}
+_LANG_NAMES = {"eng":"English","en":"English","spa":"Spanish","fre":"French","ger":"German","ara":"Arabic",
+  "urd":"Urdu","pus":"Pashto","per":"Persian","hin":"Hindi","rus":"Russian","tur":"Turkish","ita":"Italian",
+  "por":"Portuguese","jpn":"Japanese","chi":"Chinese","kor":"Korean","dut":"Dutch","lat":"Latin"}
+def _norm_title(s):
+    return re.sub(r"[^a-z0-9 ]", " ", (s or "").lower()).split()
+def _meta_score(query_title, query_author, cand):
+    qt, ct = _norm_title(query_title), _norm_title(cand.get("title"))
+    if not qt and not query_author: return 1
+    score = 0
+    if qt and ct:
+        if " ".join(qt) == " ".join(ct): score += 100
+        elif " ".join(qt) in " ".join(ct) or " ".join(ct) in " ".join(qt): score += 60
+        score += 40 * len(set(qt) & set(ct)) / max(1, len(set(qt)))
+    qa, ca = set(_norm_title(query_author)), set(_norm_title(cand.get("author")))
+    if qa and ca: score += 30 * len(qa & ca) / max(1, len(qa))
+    if cand.get("cover_url"): score += 3
+    if cand.get("description"): score += 3
+    return score
+def _pick_isbn(isbns):
+    clean = [re.sub(r"[^0-9Xx]", "", str(i)) for i in (isbns or [])]
+    for i in clean:
+        if len(i) == 13 and i.startswith("978"): return i
+    for i in clean:
+        if len(i) in (10, 13): return i
+    return clean[0] if clean else ""
+def _clean_genre(subjects):
+    for s in subjects or []:
+        s = str(s).strip()
+        if 2 < len(s) <= 40 and not re.search(r"\d{4}|accessible|protected|in library|large type", s, re.I):
+            return s.title() if s.islower() or s.isupper() else s
+    return ""
+def _offline_candidates(c, title, author, isbn):
+    out = []
+    try:
+        man = json.load(open(os.path.join(ROOT, "starter-books", "manifest.json"), encoding="utf-8"))
+    except Exception:
+        man = {"books": []}
+    for bk in man.get("books", []):
+        cand = {"title": bk.get("title",""), "author": bk.get("author",""), "genre":"", "language":"English",
+                "publisher":"", "year":"", "isbn":"", "description":"", "cover_url":"",
+                "source":"Free book in this app (offline)"}
+        cand.update(STARTER_META.get((bk.get("title") or "").lower(), {}))
+        cand["score"] = _meta_score(title, author, cand)
+        if cand["score"] >= 25: out.append(cand)
+    try:
+        for r in c.execute("SELECT title,author,genre,language,publisher,year,isbn,description FROM books").fetchall():
+            cand = {k: (r[k] or "") for k in ("title","author","genre","language","publisher","year","isbn","description")}
+            cand.update({"cover_url":"", "source":"Your library (offline)"})
+            if isbn and cand["isbn"] and re.sub(r"[^0-9Xx]","",cand["isbn"]) == re.sub(r"[^0-9Xx]","",isbn):
+                cand["score"] = 120
+            else:
+                cand["score"] = _meta_score(title, author, cand)
+            if cand["score"] >= 25: out.append(cand)
+    except Exception:
+        pass
+    return out
+def _openlibrary_candidates(title, author, isbn):
+    base = os.environ.get("LUMEN_OPENLIBRARY_URL") or "https://openlibrary.org"
+    if isbn:
+        url = f"{base}/search.json?isbn={urlquote(isbn)}&limit=5"
+    else:
+        url = f"{base}/search.json?title={urlquote(title)}&limit=8"
+        if author: url += f"&author={urlquote(author)}"
+    url += "&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key"
+    data = _fetch_json(url, timeout=8)
+    out = []
+    for d in (data.get("docs") or [])[:8]:
+        langs = d.get("language") or []
+        lang = _LANG_NAMES.get(langs[0], "") if langs else ""
+        if "eng" in langs: lang = "English"
+        fs = d.get("first_sentence") or []
+        cand = {"title": d.get("title",""), "author": ", ".join(d.get("author_name") or []),
+          "genre": _clean_genre(d.get("subject")), "language": lang,
+          "publisher": (d.get("publisher") or [""])[0],
+          "year": str(d.get("first_publish_year") or (d.get("publish_year") or [""])[0] or ""),
+          "isbn": _pick_isbn(d.get("isbn")), "description": (fs[0] if fs else ""),
+          "cover_url": f"https://covers.openlibrary.org/b/id/{d['cover_i']}-M.jpg" if d.get("cover_i") else "",
+          "source": "Open Library", "_key": d.get("key","")}
+        if cand["title"]: out.append(cand)
+    # Description lives on the work record; fetch it for the top matches only.
+    for cand in out[:3]:
+        if cand["description"] or not cand.get("_key"): continue
+        try:
+            w = _fetch_json(base + cand["_key"] + ".json", timeout=5)
+            desc = w.get("description") or ""
+            if isinstance(desc, dict): desc = desc.get("value","")
+            if desc: cand["description"] = re.sub(r"\s+", " ", str(desc)).strip()[:1500]
+            if not cand["genre"]: cand["genre"] = _clean_genre(w.get("subjects"))
+        except Exception:
+            pass
+    for cand in out: cand.pop("_key", None)
+    return out
+def _googlebooks_candidates(title, author, isbn):
+    base = os.environ.get("LUMEN_GOOGLEBOOKS_URL") or "https://www.googleapis.com/books/v1"
+    if isbn:
+        q = f"isbn:{isbn}"
+    else:
+        q = f"intitle:{title}" + (f" inauthor:{author}" if author else "")
+    data = _fetch_json(f"{base}/volumes?q={urlquote(q)}&maxResults=8&printType=books", timeout=8)
+    out = []
+    for item in (data.get("items") or [])[:8]:
+        v = item.get("volumeInfo") or {}
+        ids = [x.get("identifier","") for x in (v.get("industryIdentifiers") or [])]
+        img = ((v.get("imageLinks") or {}).get("thumbnail") or "").replace("http://", "https://")
+        cand = {"title": v.get("title",""), "author": ", ".join(v.get("authors") or []),
+          "genre": _clean_genre(v.get("categories")),
+          "language": _LANG_NAMES.get(v.get("language",""), v.get("language","") or ""),
+          "publisher": v.get("publisher",""),
+          "year": (v.get("publishedDate") or "")[:4],
+          "isbn": _pick_isbn(ids),
+          "description": re.sub(r"<[^>]+>", "", v.get("description") or "").strip()[:1500],
+          "cover_url": img, "source": "Google Books"}
+        if cand["title"]: out.append(cand)
+    return out
+def metadata_search(c, title, author, isbn):
+    title = (title or "").strip()[:200]; author = (author or "").strip()[:120]
+    isbn = re.sub(r"[^0-9Xx]", "", isbn or "")[:13]
+    if not title and not isbn:
+        raise ApiError(400, "Write the book name first, then press Fill automatically.")
+    candidates = _offline_candidates(c, title, author, isbn)
+    online = False; online_error = ""
+    if os.environ.get("LUMEN_METADATA_OFFLINE") == "1":
+        online_error = "offline"
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            futs = [ex.submit(_openlibrary_candidates, title, author, isbn),
+                    ex.submit(_googlebooks_candidates, title, author, isbn)]
+            for f in futs:
+                try:
+                    got = f.result(timeout=12)
+                    if got is not None: online = True
+                    candidates += got or []
+                except Exception as e:
+                    online_error = str(e)[:120]
+    # Dedupe by ISBN or title+author, merging missing fields (e.g. a Google
+    # Books description into the Open Library match with the better cover).
+    merged = {}
+    for cand in candidates:
+        cand["score"] = _meta_score(title, author, cand) if "score" not in cand else cand["score"]
+        key = cand.get("isbn") or (" ".join(_norm_title(cand.get("title"))) + "|" +
+                                   " ".join(_norm_title(cand.get("author"))[:2]))
+        if key in merged:
+            keep = merged[key]
+            for f in ("author","genre","language","publisher","year","isbn","description","cover_url"):
+                if not keep.get(f) and cand.get(f): keep[f] = cand[f]
+            keep["score"] = max(keep["score"], cand["score"])
+            if cand["source"] not in keep["source"]: keep["source"] += " + " + cand["source"]
+        else:
+            merged[key] = cand
+    out = sorted(merged.values(), key=lambda x: -x["score"])[:8]
+    for cand in out: cand.pop("score", None)
+    if out and not online:
+        msg = "Offline matches from free books and your library. Connect to internet for more books."
+    elif not out and not online:
+        msg = ("No offline match for this book. Connect to internet once and press "
+               "Fill automatically — author, year, description and cover will be found for you.")
+    elif not out:
+        msg = "No match found online. Check the book name spelling, or write the ISBN and try again."
+    else:
+        msg = "Tap the correct book and the form fills automatically. Check it, then press Save."
+    return {"candidates": out, "online": online, "message": msg}
+def download_cover_url(url):
+    """Download a candidate cover (Open Library / Google Books only)."""
+    from urllib.parse import urlparse as _up
+    host = (_up(url or "").hostname or "").lower()
+    if not (url or "").startswith("https://") or not (
+            host == "covers.openlibrary.org" or host == "books.google.com" or
+            host == "books.googleapis.com" or host.endswith(".googleusercontent.com")):
+        raise ApiError(400, "That cover address is not allowed.")
+    req = urllib.request.Request(url, headers={"User-Agent": f"AfghanReader/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        raw = r.read(6 * 1024 * 1024 + 1)
+    if len(raw) > 6 * 1024 * 1024 or detect_mime(raw) not in ("image/png", "image/jpeg", "image/webp"):
+        raise ApiError(400, "Cover image could not be downloaded. The other fields are still saved.")
+    return raw
 
 def load_free_books(c):
     """Add the 8 bundled free public-domain books (dedupe by title). Not demo."""
@@ -1535,6 +1668,99 @@ def restore_backup(c, user, filename):
                 with open(os.path.join(FILES_DIR, os.path.basename(n)), "wb") as f: f.write(z.read(n))
     init_db()
     return safety
+
+# ---------- phone <-> computer transfer file (one JSON, both directions) ----------
+def transfer_export(c):
+    books = []
+    for r in c.execute("SELECT * FROM books ORDER BY id").fetchall():
+        d = book_dict(c, r)
+        raw = b""
+        try: raw = open(book_file_path(r), "rb").read()
+        except Exception: pass
+        cover = b""
+        if r["cover_name"]:
+            try: cover = open(os.path.join(FILES_DIR, r["cover_name"]), "rb").read()
+            except Exception: pass
+        books.append({"title": d["title"], "author": d["author"], "publisher": d["publisher"],
+            "year": d["year"], "isbn": d["isbn"], "language": d["language"], "genre": d["genre"],
+            "description": d["description"], "format": d["format"], "file_name": d["file_name"],
+            "pages": d["pages"], "progress": d["progress"], "position": d["position"],
+            "status": d["status"], "favorite": d["favorite"], "rating": d["rating"],
+            "shelves": d["shelves"], "file_hash": r["file_hash"] if "file_hash" in r.keys() else "",
+            "data": base64.b64encode(raw).decode(),
+            "cover_data": base64.b64encode(cover).decode() if cover else ""})
+    notes = []
+    titles = {r["id"]: r["title"] for r in c.execute("SELECT id,title FROM books")}
+    for n in c.execute("SELECT * FROM notes ORDER BY id"):
+        notes.append({"book_title": titles.get(n["book_id"], ""), "kind": n["kind"],
+            "page": n["page"], "chapter": n["chapter"], "quote": n["quote"],
+            "text": n["text"], "color": n["color"], "created_at": n["created_at"]})
+    return {"app": "afghan-reader-transfer", "version": 1, "created_at": now_iso(),
+            "books": books, "notes": notes,
+            "shelves": [dict(r) for r in c.execute("SELECT name,color FROM shelves")]}
+def transfer_import(c, data):
+    if not isinstance(data, dict) or data.get("app") != "afghan-reader-transfer":
+        raise ApiError(400, "This is not an Afghan Reader transfer file.")
+    for sh in data.get("shelves") or []:
+        if sh.get("name"):
+            c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)",
+                      (sh["name"], sh.get("color") or "#7c5cff", now_iso()))
+    added = skipped = 0; title_to_id = {}
+    for bk in data.get("books") or []:
+        title = (bk.get("title") or "Untitled").strip()
+        ex = None
+        if bk.get("file_hash"):
+            ex = c.execute("SELECT id FROM books WHERE file_hash=?", (bk["file_hash"],)).fetchone()
+        if not ex:
+            ex = c.execute("SELECT id FROM books WHERE title=? AND author=?",
+                           (title, bk.get("author") or "")).fetchone()
+        if ex:
+            title_to_id[title] = ex["id"]; skipped += 1; continue
+        try: raw = base64.b64decode(bk.get("data") or "")
+        except Exception: raw = b""
+        ext = (bk.get("format") or "txt").lower().lstrip(".")
+        if ext not in FORMATS: ext = "txt"
+        stored = f"transfer_{secrets.token_hex(6)}.{ext}"
+        open(os.path.join(FILES_DIR, stored), "wb").write(raw)
+        cover_name = ""
+        if bk.get("cover_data"):
+            try:
+                craw = base64.b64decode(bk["cover_data"])
+                if detect_mime(craw) in ("image/png", "image/jpeg", "image/webp"):
+                    cext = ".png" if craw[:4] == b"\x89PNG" else ".webp" if craw[:4] == b"RIFF" else ".jpg"
+                    cover_name = f"cover_{secrets.token_hex(6)}{cext}"
+                    open(os.path.join(FILES_DIR, cover_name), "wb").write(craw)
+            except Exception: cover_name = ""
+        content = ""
+        if ext == "txt":
+            content = raw.decode("utf-8", "replace")[:2000000]
+        cur = c.execute("""INSERT INTO books(title,author,publisher,year,isbn,language,genre,description,
+          format,file_name,stored_name,cover_name,cover_source,file_size,pages,progress,position,status,
+          favorite,rating,content_text,added_at,file_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+          (title, bk.get("author") or "", bk.get("publisher") or "", bk.get("year") or "",
+           bk.get("isbn") or "", bk.get("language") or "", bk.get("genre") or "",
+           bk.get("description") or "", ext, bk.get("file_name") or (title + "." + ext), stored,
+           cover_name, "upload" if cover_name else "", len(raw), int(bk.get("pages") or 0),
+           float(bk.get("progress") or 0), json.dumps(bk.get("position") or {}),
+           bk.get("status") or "want", int(bk.get("favorite") or 0), int(bk.get("rating") or 0),
+           content, now_iso(), bk.get("file_hash") or hashlib.sha256(raw).hexdigest()))
+        title_to_id[title] = cur.lastrowid; added += 1
+        for name in bk.get("shelves") or []:
+            sh = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
+            if sh: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (cur.lastrowid, sh["id"]))
+    notes_added = 0
+    for n in data.get("notes") or []:
+        bid = title_to_id.get(n.get("book_title") or "")
+        dup = c.execute("SELECT id FROM notes WHERE kind=? AND quote=? AND text=?",
+                        (n.get("kind") or "note", n.get("quote") or "", n.get("text") or "")).fetchone()
+        if dup: continue
+        c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                  (bid, n.get("kind") or "note", int(n.get("page") or 0), int(n.get("chapter") or 0),
+                   n.get("quote") or "", n.get("text") or "", n.get("color") or "yellow",
+                   n.get("created_at") or now_iso()))
+        notes_added += 1
+    log_activity(c, f"Imported transfer file: {added} book(s), {notes_added} note(s)")
+    return {"added": added, "skipped": skipped, "notes_added": notes_added}
 def parse_pages(spec, total):
     pages = []
     for part in str(spec or "").split(","):
@@ -1688,12 +1914,27 @@ class Handler(BaseHTTPRequestHandler):
                                          "data": base64.b64encode(raw).decode()})
             c.commit(); return self.send_json({"id": bid})
         if path == "/api/search":
-            term = f"%{(q.get('q') or [''])[0]}%"
+            needle = (q.get('q') or [''])[0].strip()
+            term = f"%{needle}%"
             rows = c.execute("""SELECT DISTINCT b.* FROM books b LEFT JOIN notes n ON n.book_id=b.id
               WHERE b.title LIKE ? OR b.author LIKE ? OR b.file_name LIKE ? OR b.genre LIKE ?
+              OR b.isbn LIKE ? OR b.publisher LIKE ?
               OR b.content_text LIKE ? OR n.text LIKE ? OR n.quote LIKE ? ORDER BY b.title""",
-              (term,)*7).fetchall()
-            return self.send_json({"books": [book_dict(c, r) for r in rows]})
+              (term,)*9).fetchall()
+            out = []
+            for r in rows:
+                d = book_dict(c, r)
+                text = r["content_text"] or ""
+                idx = text.lower().find(needle.lower()) if needle else -1
+                if idx >= 0:
+                    start = max(0, idx - 90)
+                    d["snippet"] = ("…" if start else "") + re.sub(r"\s+", " ",
+                        text[start:idx + len(needle) + 110]).strip() + "…"
+                    d["match_count"] = min(999, text.lower().count(needle.lower()))
+                else:
+                    d["snippet"] = ""; d["match_count"] = 0
+                out.append(d)
+            return self.send_json({"books": out})
         m = re.match(r"^/api/books/(\d+)(?:/(\w+))?$", path)
         if m:
             bid, action = int(m.group(1)), m.group(2)
@@ -1727,14 +1968,15 @@ class Handler(BaseHTTPRequestHandler):
                     for name in data["shelves"]:
                         s = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
                         if s: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (bid, s["id"]))
-                if data.get("cover_data"):
-                    raw = base64.b64decode(data["cover_data"].split(",")[-1])
+                if data.get("cover_data") or data.get("cover_url"):
+                    raw = (base64.b64decode(data["cover_data"].split(",")[-1])
+                           if data.get("cover_data") else download_cover_url(data["cover_url"]))
                     if len(raw) > 6 * 1024 * 1024 or detect_mime(raw) not in ("image/png", "image/jpeg", "image/webp"):
                         raise ApiError(400, "Cover image is not a valid PNG/JPG/WebP image.")
                     ext = ".png" if raw[:4] == b"\x89PNG" else ".webp" if raw[:4] == b"RIFF" else ".jpg"
                     cn = f"cover_{secrets.token_hex(6)}{ext}"
                     open(os.path.join(FILES_DIR, cn), "wb").write(raw)
-                    src = data.get("cover_source") if data.get("cover_source") in ("pdf-page", "upload") else "upload"
+                    src = data.get("cover_source") if data.get("cover_source") in ("pdf-page", "upload", "online") else "upload"
                     old = r["cover_name"]
                     c.execute("UPDATE books SET cover_name=?, cover_source=? WHERE id=?", (cn, src, bid))
                     if old and old != cn and os.path.exists(os.path.join(FILES_DIR, old)):
@@ -1784,6 +2026,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/notes/(\d+)/delete$", path)
         if m and method == "POST":
             c.execute("DELETE FROM notes WHERE id=?", (int(m.group(1)),)); return self.send_json({"ok": True})
+        if path == "/api/metadata/search":
+            return self.send_json(metadata_search(c, (q.get("title") or [""])[0],
+                (q.get("author") or [""])[0], (q.get("isbn") or [""])[0]))
         if path == "/api/dictionary":
             return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
         if path == "/api/notes/vocabulary" and method == "POST":
@@ -1816,33 +2061,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"dashboard": dashboard(c)})
         if path == "/api/settings" and method == "POST":
             for k in ("app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages","accent",
-                      "dict_provider","dict_model","dict_base_url","update_auto_check"):
+                      "update_auto_check"):
                 if k in data: set_setting(c, k, data[k])
-            if data.get("dict_api_key") == "__REMOVE__":
-                write_api_key("")
-            elif data.get("dict_api_key"):
-                write_api_key(str(data["dict_api_key"]))
             return self.send_json({"settings": public_settings(c)})
-        if path == "/api/dictionary/test" and method == "POST":
-            # Test with the key typed in Settings (not saved yet) or the saved key.
-            saved = read_api_key()
-            try:
-                if data.get("dict_api_key") and data["dict_api_key"] != "__REMOVE__":
-                    write_api_key(str(data["dict_api_key"]))
-                for k in ("dict_provider","dict_model","dict_base_url"):
-                    if k in data: set_setting(c, k, data[k])
-                c.commit()
-                if not read_api_key():
-                    raise ApiError(400, "Paste your API key first, then press Test connection.")
-                probe = _ai_dictionary(c, "habit")
-                if not probe:
-                    raise ApiError(400, "Connection failed. Check the key, model name and internet, then try again.")
-                return self.send_json({"ok": True, "settings": public_settings(c),
-                                       "message": "Connected. Word meanings will now use your API."})
-            except ApiError:
-                raise
-            except Exception as e:
-                raise ApiError(400, f"Connection failed: {e}")
         if path == "/api/free-books/load" and method == "POST":
             return self.send_json(load_free_books(c))
         if path == "/api/demo/load" and method == "POST":
@@ -1853,6 +2074,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(check_for_update(c, force=(q.get("force") or [""])[0] == "1"))
         if path == "/api/update/action" and method == "POST":
             return self.send_json(update_action(c, data.get("action"), data.get("version")))
+        if path == "/api/transfer/export":
+            raw = json.dumps(transfer_export(c)).encode()
+            return self.send_bytes(raw, "application/json",
+                "afghan-reader-transfer-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".json", inline=False)
+        if path == "/api/transfer/import" and method == "POST":
+            payload = data.get("transfer") or data
+            return self.send_json(transfer_import(c, payload))
         if path == "/api/backup/create" and method == "POST":
             return self.send_json({"name": make_backup(c, user), "backups": list_backups()})
         if path == "/api/backup/list":

@@ -8,9 +8,28 @@ EPUB/TXT/DOCX reader, dictionary meanings in English / Pashto / Urdu,
 shelves, notes, highlights, reading statistics. Books and data stay on
 your computer; the app works offline.
 
+## FINAL release — Windows 1.6.0 + Android 1.2.0
+
+Made for Afghan readers with no internet and no English course: read every
+English book easily, free, offline.
+
+- **150,003-word offline dictionary** — tap any word for English / Pashto /
+  Urdu meaning, example, word forms (went → go), 🔊 Speak pronunciation and
+  Sentence help. No API key, no internet needed.
+- **✨ Fill automatically** in Edit book: write the book name and author,
+  genre, language, publisher, year, ISBN, description and cover fill in
+  (Open Library + Google Books when online; free books + your library offline).
+- Fast library for 300+ books, multi-select bulk shelf/favorite/finished/
+  remove, sort/filter, search inside all books.
+- Phone ↔ computer transfer file, reading goal ring + streak, 🏆 finished
+  badge, and a confetti celebration with Pashto congratulations when you
+  finish a book — share your achievement.
+- Golden Afghanistan map login, real covers, own PDF reader, ePUB reader,
+  8 free books inside, keep-me-signed-in, update reminders.
+
 ## Install (Windows)
-Download `AfghanReader-Setup-1.0.0.exe` from the Actions build artifacts
-(or Releases), double-click, Next → Install. Desktop + Start Menu icons
+Download the latest `AfghanReader-Setup-*.exe` (Windows) or
+`AfghanReader-Android-*.apk` (Android) from Releases, then install. Desktop + Start Menu icons
 are created. No Python, no browser, no PDF reader needed.
 
 ## Build the installer

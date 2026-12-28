@@ -101,8 +101,9 @@ function bookCard(b,opts={}){
   const prog=Math.round(b.progress||0);
   const pill=b.status==="reading"?`<span class="status-pill reading">Reading</span>`
     :b.status==="completed"?`<span class="status-pill finished">Finished ✓</span>`:"";
-  return `<article class="book-card" style="animation-delay:${Math.min(opts.i||0,12)*35}ms" onclick="openDetail(${b.id})">
+  return `<article class="book-card ${typeof selectedBooks!=="undefined"&&selectedBooks.has(b.id)?"picked":""}" style="animation-delay:${Math.min(opts.i||0,12)*35}ms" onclick="bookCardClick(${b.id})">
     <div class="cover-wrap">${coverHtml(b)}
+      ${typeof selectMode!=="undefined"&&selectMode?`<span class="sel-check ${selectedBooks.has(b.id)?"on":""}">${selectedBooks.has(b.id)?"✓":""}</span>`:""}
       <span class="fmt-chip">${esc(b.format.toUpperCase())}</span>
       <button class="dots-btn" title="Book menu" aria-label="Book menu"
         onclick="openBookMenu(event,${b.id})">⋯</button>
@@ -117,6 +118,93 @@ function bookCard(b,opts={}){
       <div class="a">${esc(b.author||"Unknown author")}</div>
       <div class="s"><span>${esc(statusLabel(b.status))}</span>${prog>0?` · <b>${prog}%</b>`:""}${b.rating?` · ${"★".repeat(b.rating)}`:""}</div>
     </div></article>`;
+}
+/* ---------- book completion celebration 🎉 ---------- */
+const celebratedBooks=new Set();
+function confettiBurst(){
+  if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const cv=document.createElement("canvas");cv.id="confettiCanvas";
+  cv.width=innerWidth;cv.height=innerHeight;document.body.appendChild(cv);
+  const ctx=cv.getContext("2d");
+  const colors=["#f2b04e","#2dd4bf","#f472b6","#a78bfa","#ffffff","#34d399"];
+  const parts=[];
+  for(let burst=0;burst<3;burst++){
+    const cx=innerWidth*(0.25+burst*0.25),cy=innerHeight*0.32;
+    for(let i=0;i<70;i++){
+      const a=Math.random()*Math.PI*2,sp=3+Math.random()*8;
+      parts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,
+        s:4+Math.random()*6,c:colors[i%colors.length],r:Math.random()*Math.PI,
+        vr:(Math.random()-0.5)*0.3,life:110+Math.random()*50,delay:burst*16});
+    }
+  }
+  let frame=0;
+  (function tick(){
+    ctx.clearRect(0,0,cv.width,cv.height);frame++;
+    let alive=false;
+    for(const p of parts){
+      if(frame<p.delay){alive=true;continue}
+      if(p.life--<=0)continue;alive=true;
+      p.x+=p.vx;p.y+=p.vy;p.vy+=0.16;p.vx*=0.99;p.r+=p.vr;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);
+      ctx.globalAlpha=Math.min(1,p.life/40);ctx.fillStyle=p.c;
+      ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.62);ctx.restore();
+    }
+    if(alive)requestAnimationFrame(tick);else cv.remove();
+  })();
+  setTimeout(()=>cv.remove(),6000);
+}
+function celebrateBook(book,extraCount){
+  if(!book)return;
+  confettiBurst();
+  const d=dash||{};
+  const finished=(books||[]).filter(b=>b.status==="completed").length;
+  const mins=d.minutes_total?Math.round(d.minutes_total):0;
+  modal(`<div class="celebrate">
+    <div class="celebrate-emoji">🎉🏆🎉</div>
+    <h2 style="margin:6px 0 2px">Congratulations!</h2>
+    <p class="celebrate-ps" dir="rtl">مبارک شه! تاسو یو بل کتاب بشپړ کړ. پوهه مو زیاته شوه، همداسې مخکې لاړ شئ!</p>
+    <p class="muted" style="margin:4px 0 16px">You finished a book. Knowledge grows page by page — keep going, Afghanistan is proud of you. 🇦🇫</p>
+    <div class="celebrate-book">
+      <div class="cover-wrap celebrate-cover">${coverHtml(book)}</div>
+      <div style="text-align:start">
+        <b class="serif" style="font-size:21px">${esc(book.title)}</b>
+        <div class="muted">${esc(book.author||"Unknown author")}</div>
+        <div class="celebrate-stats">
+          <span>📖 ${book.pages||"?"} pages</span>
+          ${mins?`<span>⏱ ${mins} min total reading</span>`:""}
+          <span>🔥 ${d.streak||0} day streak</span>
+          <span>🏆 ${finished} book${finished===1?"":"s"} finished</span>
+          ${extraCount?`<span>🎉 +${extraCount} more finished</span>`:""}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px">
+      <button class="btn" onclick="shareAchievement(${book.id})">↗ Share achievement</button>
+      <button class="btn ghost" onclick="closeModal();go('library')">Choose next book</button>
+      <button class="btn ghost" onclick="closeModal()">Close</button>
+    </div>
+  </div>`);
+  if(typeof applyLanguage==="function")applyLanguage();
+}
+async function shareAchievement(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  const text=`🎉 I finished reading "${b.title}"${b.author?" by "+b.author:""} in Afghan Reader! `+
+    `مبارک شه! 150,000 words offline, free for Afghanistan. `+
+    `https://github.com/NiazAlokozai/LumenBooks/releases`;
+  try{
+    if(navigator.share){await navigator.share({title:"Afghan Reader achievement",text});return}
+    throw new Error("no share");
+  }catch(e){
+    try{await navigator.clipboard.writeText(text);toast("Achievement copied — paste it anywhere to share ✓")}
+    catch(e2){downloadBlob(new Blob([text],{type:"text/plain"}),"afghan-reader-achievement.txt");
+      toast("Achievement saved as a text file")}
+  }
+}
+function maybeCelebrate(id,wasCompleted){
+  if(wasCompleted||celebratedBooks.has(id))return;
+  celebratedBooks.add(id);
+  const b=books.find(x=>x.id===id);
+  if(b)setTimeout(()=>celebrateBook(b),350);
 }
 async function toggleFav(id){const b=books.find(x=>x.id===id);await api(`/api/books/${id}/update`,{method:"POST",body:{favorite:b.favorite?0:1}});await loadBooks();render()}
 
@@ -149,8 +237,10 @@ function openBookMenu(ev,id){
   m.style.left=x+"px";m.style.top=y+"px";applyLanguage();
 }
 async function setStatusMenu(id,s){
+  const was=(books.find(x=>x.id===id)||{}).status==="completed";
   await api(`/api/books/${id}/update`,{method:"POST",body:{status:s,progress:s==="completed"?100:undefined}});
   await loadAll();render();toast(statusLabel(s));
+  if(s==="completed")maybeCelebrate(id,was);
 }
 function shelfPicker(id){
   const b=books.find(x=>x.id===id);if(!b)return;
@@ -631,6 +721,7 @@ function vDashboard(){
   <div class="dash-head"><h2>${me?"Good reading, "+esc(me):"Good reading"}</h2>
     <p>Your books live only on this phone. Tap Import Books and choose PDF, EPUB, TXT, DOCX or MOBI from your phone storage.</p></div>
   ${strip}
+  ${goalHtml(d)}
   ${freeBannerHtml()}
   ${dailyWordHtml()}
   ${cont.length?`<div class="focus-card"><div class="cover-wrap">${coverHtml(cont[0])}</div>
@@ -685,13 +776,90 @@ function sortedFiltered(list){
     (b.added_at||"").localeCompare(a.added_at||""));
   return out;
 }
-function vLibrary(list,title){
-  const genres=[...new Set(books.map(b=>b.genre).filter(Boolean))].sort();
-  const authors=[...new Set(books.map(b=>b.author).filter(Boolean))].sort();
-  const shown=sortedFiltered(list);
-  const body=shown.length?(filter.mode==="grid"
-    ?`<div class="grid">${shown.map((b,i)=>bookCard(b,{i})).join("")}</div>`
-    :shown.map(b=>`<div class="list-row" onclick="openDetail(${b.id})">
+/* ---------- fast library (300+ books) + multi-select bulk actions ---------- */
+let selectMode=false,selectedBooks=new Set(),libShown=[],libRendered=0,libObserver=null;
+const LIB_BATCH=60;
+function bookCardClick(id){
+  if(selectMode){toggleSelectBook(id);return}
+  openDetail(id);
+}
+function toggleSelectBook(id){
+  if(selectedBooks.has(id))selectedBooks.delete(id);else selectedBooks.add(id);
+  render();
+}
+function setSelectMode(on){
+  selectMode=!!on;if(!on)selectedBooks.clear();render();
+}
+function selectAllShown(){libShown.forEach(b=>selectedBooks.add(b.id));render()}
+function bulkBarHtml(){
+  if(!selectMode)return "";
+  const n=selectedBooks.size;
+  return `<div class="bulk-bar">
+    <b>${n} selected</b>
+    <button class="btn ghost small" onclick="selectAllShown()">Select all ${libShown.length}</button>
+    <button class="btn ghost small" ${n?"":"disabled"} onclick="bulkShelfPicker()">🗂 Add to shelf</button>
+    <button class="btn ghost small" ${n?"":"disabled"} onclick="bulkFavorite()">♥ Favorite</button>
+    <button class="btn ghost small" ${n?"":"disabled"} onclick="bulkStatus('completed')">✓ Finished</button>
+    <button class="btn ghost small" ${n?"":"disabled"} onclick="bulkStatus('want')">Want to Read</button>
+    <button class="btn danger small" ${n?"":"disabled"} onclick="bulkRemove()">🗑 Remove</button>
+    <button class="btn ghost small" onclick="setSelectMode(false)">Done</button>
+  </div>`;
+}
+function bulkShelfPicker(){
+  modal(`<h3 style="margin-top:0">Add ${selectedBooks.size} book(s) to shelf</h3>
+  <div style="display:flex;flex-direction:column;gap:8px;margin:14px 0">
+  ${shelves.map(s=>`<label class="chip" style="justify-content:flex-start;padding:11px 14px">
+    <input type="checkbox" class="bulk_shelf" value="${esc(s.name)}"> ${esc(s.name)}</label>`).join("")||'<p class="muted">No shelves yet.</p>'}
+  </div>
+  <div style="display:flex;gap:10px"><button class="btn" onclick="bulkApplyShelves()">Save</button>
+  <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
+}
+async function bulkEach(fn,label){
+  const ids=[...selectedBooks];let done=0;
+  for(const id of ids){try{await fn(id);done++}catch(e){}}
+  selectedBooks.clear();selectMode=false;closeModal();await loadAll();render();
+  toast(`${label}: ${done} book(s) ✓`);
+}
+async function bulkApplyShelves(){
+  const add=$$(".bulk_shelf:checked").map(x=>x.value);
+  if(!add.length){toast("Choose a shelf first.");return}
+  await bulkEach(async id=>{
+    const b=books.find(x=>x.id===id);
+    const merged=[...new Set([...(b?.shelves||[]),...add])];
+    await api(`/api/books/${id}/update`,{method:"POST",body:{shelves:merged}});
+  },"Added to shelf");
+}
+async function bulkFavorite(){
+  await bulkEach(id=>api(`/api/books/${id}/update`,{method:"POST",body:{favorite:1}}),"Favorited");
+}
+async function bulkStatus(status){
+  const firstId=[...selectedBooks][0],count=selectedBooks.size;
+  await bulkEach(id=>api(`/api/books/${id}/update`,{method:"POST",
+    body:{status,progress:status==="completed"?100:undefined}}),statusLabel(status));
+  if(status==="completed"&&firstId){
+    const b=books.find(x=>x.id===firstId);
+    if(b)setTimeout(()=>celebrateBook(b,count>1?count-1:0),350);
+  }
+}
+function bulkRemove(){
+  modal(`<h3 style="margin-top:0">Remove ${selectedBooks.size} book(s)?</h3>
+  <p style="line-height:1.65"><span class="muted">The copies inside Afghan Reader will be removed. Your original files outside the app are not touched.</span></p>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+    <button class="btn ghost" style="justify-content:flex-start;padding:13px 16px" onclick="bulkDoRemove(true)">
+      Remove from library only <span class="muted small">— keep my notes & saved words</span></button>
+    <button class="btn danger" style="justify-content:flex-start;padding:13px 16px" onclick="bulkDoRemove(false)">
+      Delete books, their files and notes</button>
+    <button class="btn ghost" onclick="closeModal()">Cancel — keep the books</button>
+  </div>`);
+}
+async function bulkDoRemove(keepNotes){
+  await bulkEach(id=>api(`/api/books/${id}/delete`,{method:"POST",body:{keep_notes:!!keepNotes}}),
+    keepNotes?"Removed (notes kept)":"Deleted");
+}
+function libItemHtml(b,i){
+  if(filter.mode==="grid")return bookCard(b,{i});
+  return `<div class="list-row ${selectedBooks.has(b.id)?"picked":""}" onclick="bookCardClick(${b.id})">
+      ${selectMode?`<span class="sel-check ${selectedBooks.has(b.id)?"on":""}">${selectedBooks.has(b.id)?"✓":""}</span>`:""}
       <div class="cover-wrap">${coverHtml(b)}</div>
       <div style="flex:1;min-width:0"><b class="serif" style="font-size:17px">${esc(b.title)}</b>
       <div class="muted small">${esc(b.author||"Unknown author")}${b.genre?" · "+esc(b.genre):""} · ${b.format.toUpperCase()} · ${b.pages||"?"} pages</div>
@@ -699,17 +867,45 @@ function vLibrary(list,title){
       <span class="chip">${esc(statusLabel(b.status))}</span>${b.favorite?'<span style="color:#f7b733;font-size:17px" title="Favorite">♥</span>':""}
       <button class="dots-btn inline" title="Book menu" aria-label="Book menu"
         onclick="openBookMenu(event,${b.id})">⋯</button>
-      <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`).join(""))
-    :(view==="search"
+      <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`;
+}
+function renderLibBatch(){
+  const host=$("#libItems");if(!host)return;
+  const next=libShown.slice(libRendered,libRendered+LIB_BATCH);
+  host.insertAdjacentHTML("beforeend",next.map((b,i)=>libItemHtml(b,libRendered+i)).join(""));
+  libRendered+=next.length;
+  const more=$("#libMore");
+  if(more){
+    more.innerHTML=libRendered<libShown.length
+      ?`<button class="btn ghost" onclick="renderLibBatch()">Show more books (${libShown.length-libRendered} left)</button>
+        <div class="small muted" style="margin-top:8px">Showing ${libRendered} of ${libShown.length} — scroll for more</div>`
+      :(libShown.length>LIB_BATCH?`<div class="small muted">All ${libShown.length} books shown</div>`:"");
+  }
+  if(typeof applyLanguage==="function")applyLanguage();
+}
+function vLibrary(list,title){
+  const genres=[...new Set(books.map(b=>b.genre).filter(Boolean))].sort();
+  const authors=[...new Set(books.map(b=>b.author).filter(Boolean))].sort();
+  const shown=sortedFiltered(list);
+  libShown=shown;libRendered=0;
+  if(libObserver){libObserver.disconnect();libObserver=null}
+  const snippets=view==="search"?shown.filter(b=>b.snippet):[];
+  const snippetHtml=snippets.length?`<div class="sec-title"><h3>Inside the books</h3><div class="rule"></div></div>
+    <div class="snippet-list">${snippets.slice(0,20).map(b=>`
+      <button class="snippet-card" onclick="openReader(${b.id})">
+        <b>${esc(b.title)}</b><span class="small muted"> · ${b.match_count||1} match${(b.match_count||1)===1?"":"es"} inside</span>
+        <span class="snippet-text">${esc(b.snippet)}</span>
+      </button>`).join("")}</div>`:"";
+  const empty=view==="search"
       ?`<div class="empty"><div class="big">❦</div><h3>No results for “${esc(filter.q)}”</h3>
-        <p>Check the spelling, or search by author, genre or ISBN.</p>
+        <p>Check the spelling, or search by author, genre, ISBN — or a word inside the books.</p>
         <button class="btn ghost" style="margin-top:14px" onclick="filter.q='';go('library')">Clear search</button></div>`
       :(filter.format||filter.genre||filter.author)
       ?`<div class="empty"><div class="big">❦</div><h3>No books match these filters</h3>
         <p>Try a different format, genre or author.</p>
         <button class="btn ghost" style="margin-top:14px" onclick="filter.format=filter.genre=filter.author='';render()">Clear filters</button></div>`
       :`<div class="empty"><div class="big">❦</div><h3>No books here yet</h3><p>Import books and they will appear here.</p>
-        <button class="btn" style="margin-top:14px" onclick="openImport()">Import Books</button></div>`);
+        <button class="btn" style="margin-top:14px" onclick="openImport()">Import Books</button></div>`;
   shell(`${(title==="All Books"||title==="Free Books")?freeBannerHtml():""}<div class="toolbar">
     <select class="input" onchange="filter.sort=this.value;render()">
       ${[["added","Sort: Recently added"],["title","Sort: Title"],["author","Sort: Author"],["opened","Sort: Last opened"],["progress","Sort: Progress"]]
@@ -720,9 +916,24 @@ function vLibrary(list,title){
       ${genres.map(g=>`<option ${filter.genre===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select class="input" onchange="filter.author=this.value;render()"><option value="">All authors</option>
       ${authors.map(a=>`<option ${filter.author===a?"selected":""}>${esc(a)}</option>`).join("")}</select>
+    <button class="btn ${selectMode?"":"ghost"} small" onclick="setSelectMode(${selectMode?"false":"true"})">${selectMode?"✓ Selecting":"☑ Select"}</button>
     <div style="flex:1"></div>
     <span class="muted small">${shown.length} ${shown.length===1?"book":"books"}</span></div>
-    ${body}`,title);
+    ${bulkBarHtml()}
+    ${snippetHtml}
+    ${shown.length?`<div id="libItems" class="${filter.mode==="grid"?"grid":""}"></div>
+      <div id="libMore" style="text-align:center;margin:22px 0"></div>
+      <div id="libSentinel" style="height:4px"></div>`:empty}`,title);
+  if(shown.length){
+    renderLibBatch();
+    const sentinel=$("#libSentinel");
+    if(sentinel&&"IntersectionObserver" in window){
+      libObserver=new IntersectionObserver(es=>{
+        if(es.some(e=>e.isIntersecting)&&libRendered<libShown.length)renderLibBatch();
+      },{rootMargin:"600px"});
+      libObserver.observe(sentinel);
+    }
+  }
 }
 function wireDropzone(){
   const dz=$("#dropzone");if(!dz)return;
@@ -980,30 +1191,94 @@ async function openDetail(id){
       :`<p class="muted">No notes yet. Open the book, select text, and save a highlight or note.</p>`}`;
   document.body.appendChild(p);applyLanguage();
 }
-async function setStatus(id,s){await api(`/api/books/${id}/update`,{method:"POST",body:{status:s,progress:s==="completed"?100:undefined}});await loadAll();closeDetail();render()}
+async function setStatus(id,s){const was=(books.find(x=>x.id===id)||{}).status==="completed";
+  await api(`/api/books/${id}/update`,{method:"POST",body:{status:s,progress:s==="completed"?100:undefined}});
+  await loadAll();closeDetail();render();if(s==="completed")maybeCelebrate(id,was)}
 async function setRating(id,n){await api(`/api/books/${id}/update`,{method:"POST",body:{rating:n}});await loadBooks();openDetail(id)}
 async function deleteNote(id,bookId){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});openDetail(bookId)}
 async function downloadBook(id){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/download`),b.file_name)}
 async function exportNotes(id,fmt){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/export_notes?format=${fmt}`),b.title+"-notes."+fmt)}
 function deleteBook(id){removeBook(id)}
+/* ---------- Edit book + ✨ auto-fill (write the name, form fills itself) ---------- */
+let editCandidates=[],editCoverUrl="",editSuggestTimer=null,editSearchSeq=0;
 function editBook(id){
   const b=books.find(x=>x.id===id);
+  editCandidates=[];editCoverUrl="";
   modal(`<h2 style="margin-top:0">Edit book</h2>
+  <div class="autofill-bar">
+    <button class="btn" id="e_autofill" onclick="autofillBook(true)">✨ Fill automatically</button>
+    <span class="small muted">Write the book name, then press this button. Author, year, description and cover fill for you. Needs internet for new books; free books and your library work offline.</span>
+  </div>
+  <div id="e_candidates"></div>
   <div class="form-grid">
-    <div><label class="f">Title</label><input class="input" id="e_title" value="${esc(b.title)}"></div>
-    <div><label class="f">Author</label><input class="input" id="e_author" value="${esc(b.author)}"></div>
+    <div><label class="f">Title</label><input class="input" id="e_title" value="${esc(b.title)}" oninput="scheduleAutofill()"></div>
+    <div><label class="f">Author</label><input class="input" id="e_author" value="${esc(b.author)}" oninput="scheduleAutofill()"></div>
     <div><label class="f">Genre</label><input class="input" id="e_genre" value="${esc(b.genre)}" placeholder="Business, Fiction…"></div>
     <div><label class="f">Language</label><input class="input" id="e_language" value="${esc(b.language)}"></div>
     <div><label class="f">Publisher</label><input class="input" id="e_publisher" value="${esc(b.publisher)}"></div>
     <div><label class="f">Year</label><input class="input" id="e_year" value="${esc(b.year)}"></div>
-    <div><label class="f">ISBN</label><input class="input" id="e_isbn" value="${esc(b.isbn)}"></div>
-    <div><label class="f">Own cover image</label><input class="input" type="file" id="e_cover" accept="image/*"></div>
+    <div><label class="f">ISBN</label><input class="input" id="e_isbn" value="${esc(b.isbn)}" oninput="scheduleAutofill()"></div>
+    <div><label class="f">Own cover image</label><input class="input" type="file" id="e_cover" accept="image/*">
+      <div id="e_cover_note" class="small muted"></div></div>
   </div>
   <label class="f">Description</label><textarea class="input" id="e_description" rows="3">${esc(b.description)}</textarea>
   <label class="f">Shelves</label>
   <div>${shelves.map(s=>`<label class="chip"><input type="checkbox" class="e_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div>
   <div style="display:flex;gap:10px;margin-top:22px"><button class="btn" onclick="saveBook(${id})">Save</button>
   <button class="btn ghost" onclick="closeModal();openDetail(${id})">Cancel</button></div>`);
+}
+function scheduleAutofill(){
+  clearTimeout(editSuggestTimer);
+  editSuggestTimer=setTimeout(()=>autofillBook(false),900);
+}
+async function autofillBook(manual){
+  const title=($("#e_title")?.value||"").trim(),author=($("#e_author")?.value||"").trim(),
+        isbn=($("#e_isbn")?.value||"").replace(/[^0-9Xx]/g,"");
+  const box=$("#e_candidates");if(!box)return;
+  if(title.length<3&&isbn.length<10){
+    if(manual)toast("Write the book name first, then press Fill automatically.");
+    return;
+  }
+  const seq=++editSearchSeq;
+  box.innerHTML=`<p class="small muted" style="margin:10px 0">Searching for this book…</p>`;
+  const btn=$("#e_autofill");if(btn)btn.disabled=true;
+  try{
+    const d=await api("/api/metadata/search?title="+encodeURIComponent(title)+
+      "&author="+encodeURIComponent(author)+"&isbn="+encodeURIComponent(isbn));
+    if(seq!==editSearchSeq||!$("#e_candidates"))return;
+    editCandidates=d.candidates||[];
+    box.innerHTML=(d.message?`<p class="small muted" style="margin:10px 0">${esc(d.message)}</p>`:"")+
+      (editCandidates.length?`<div class="cand-list">${editCandidates.map((cand,i)=>`
+        <button type="button" class="cand-card" onclick="applyCandidate(${i})">
+          ${cand.cover_url?`<img src="${esc(cand.cover_url)}" alt="" loading="lazy" onerror="this.remove()">`
+                           :`<span class="cand-nocover">${esc((cand.title||"?").slice(0,1))}</span>`}
+          <span class="cand-text"><b>${esc(cand.title)}</b>
+            <span>${esc(cand.author||"Unknown author")}${cand.year?" · "+esc(cand.year):""}</span>
+            <span class="cand-source">${esc(cand.source||"")}${cand.genre?" · "+esc(cand.genre):""}</span>
+          </span>
+        </button>`).join("")}</div>`:"");
+    if(typeof applyLanguage==="function")applyLanguage();
+  }catch(e){
+    if(seq!==editSearchSeq)return;
+    box.innerHTML=`<p class="small" style="margin:10px 0">Could not search now. Connect to internet and press Fill automatically again. You can still write the form yourself.</p>`;
+    if(manual)toast(e.message||"Could not search now.");
+  }finally{
+    const b2=$("#e_autofill");if(b2)b2.disabled=false;
+  }
+}
+function applyCandidate(i){
+  const cand=editCandidates[i];if(!cand)return;
+  const set=(id,v)=>{const el=$(id);if(el&&v)el.value=v};
+  set("#e_title",cand.title);set("#e_author",cand.author);set("#e_genre",cand.genre);
+  set("#e_language",cand.language);set("#e_publisher",cand.publisher);set("#e_year",cand.year);
+  set("#e_isbn",cand.isbn);set("#e_description",cand.description);
+  editCoverUrl=cand.cover_url||"";
+  const note=$("#e_cover_note");
+  if(note)note.innerHTML=editCoverUrl
+    ?`<img src="${esc(editCoverUrl)}" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px;vertical-align:middle;margin:6px 8px 0 0" onerror="this.remove()">Cover found — it will be saved with the book.`
+    :"";
+  $$(".cand-card").forEach((el,j)=>el.classList.toggle("picked",j===i));
+  toast("Form filled. Check it, then press Save.");
 }
 async function saveBook(id){
   const body={title:$("#e_title").value,author:$("#e_author").value,genre:$("#e_genre").value,
@@ -1012,7 +1287,19 @@ async function saveBook(id){
     shelves:$$(".e_shelf:checked").map(x=>x.value)};
   const f=$("#e_cover").files[0];
   if(f){body.cover_data=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)})}
-  await api(`/api/books/${id}/update`,{method:"POST",body});await loadBooks();closeModal();toast("Book saved");openDetail(id);
+  else if(editCoverUrl){body.cover_url=editCoverUrl;body.cover_source="online"}
+  try{
+    await api(`/api/books/${id}/update`,{method:"POST",body});
+  }catch(e){
+    if(body.cover_url){ /* cover download failed: save the text fields anyway */
+      delete body.cover_url;delete body.cover_source;
+      await api(`/api/books/${id}/update`,{method:"POST",body});
+      toast("Book saved, but the cover could not be downloaded.");
+      await loadBooks();closeModal();openDetail(id);return;
+    }
+    throw e;
+  }
+  await loadBooks();closeModal();toast("Book saved");openDetail(id);
 }
 /* ---------- Reader: sepia two-page, TOC / bookmarks / notes panels ---------- */
 async function openReader(id){
@@ -1048,10 +1335,12 @@ async function saveProgress(){
     if(r.chapter>=r.content.chapters.length-1&&(r.scrollFrac||0)>0.97)prog=100;
   }
   if(r.content.kind==="pdf"&&r.content.pages)prog=Math.round((r.page/r.content.pages)*100);
+  const wasDone=(b.progress||0)>=100||b.status==="completed";
   prog=Math.max(b.progress||0,prog); /* just opening/closing never loses progress */
   await api(`/api/books/${b.id}/update`,{method:"POST",body:{progress:prog,
     status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page,scroll:r.scrollFrac||0}}}).catch(()=>{});
   b.progress=prog;
+  if(prog>=100&&!wasDone){b.status="completed";maybeCelebrate(b.id,false)}
 }
 async function closeReader(){
   stopReadAloud();
@@ -1461,6 +1750,7 @@ function vStats(){
     <div class="st"><div class="n">${d.minutes_week||0}</div><div class="l">Minutes this week</div></div>
     <div class="st"><div class="n">${d.streak||0}<span class="unit"> ${(d.streak||0)===1?"day":"days"}</span></div><div class="l">Reading streak</div></div>
     <div class="st"><div class="n">${d.pages_read||0}</div><div class="l">Pages read</div></div></div>
+  ${goalHtml(d)}
   <div class="sec-title"><h3>Last 7 days</h3><div class="rule"></div></div>
   <div class="card"><div class="bar-chart">${(d.daily||[]).map(x=>`<div class="bar-col">
       <div class="bar" style="height:${Math.max(4,x.minutes/max*105)}px"></div>${x.minutes} min<br>${esc(x.day.slice(5))}</div>`).join("")}</div>
@@ -1473,6 +1763,40 @@ function vStats(){
     <b>${Math.round(b.progress||0)}%</b></div>`).join(""):'<p class="muted">No books yet.</p>'}</div>
   `,"Statistics");
 }
+/* ---------- phone <-> computer transfer file ---------- */
+async function exportTransfer(){
+  try{
+    toast("Making transfer file…");
+    const blob=await apiBlob("/api/transfer/export");
+    const d=new Date(),p=n=>String(n).padStart(2,"0");
+    downloadBlob(blob,`afghan-reader-transfer-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`);
+    toast("Transfer file downloaded. Send it to your other device and import it there.");
+  }catch(e){toast(e.message)}
+}
+async function importTransferFile(input){
+  const f=input.files&&input.files[0];input.value="";
+  if(!f)return;
+  try{
+    toast("Importing transfer file…");
+    const data=JSON.parse(await f.text());
+    const d=await api("/api/transfer/import",{method:"POST",body:{transfer:data}});
+    await loadAll();render();
+    toast(`Transfer done: ${d.added} book(s) added, ${d.skipped} already here, ${d.notes_added} note(s) ✓`);
+  }catch(e){toast("Transfer failed: "+e.message)}
+}
+function goalHtml(d){
+  const mins=d.minutes_today||0,goal=d.goal_minutes||30;
+  const pct=Math.min(100,Math.round(mins/Math.max(1,goal)*100));
+  const left=Math.max(0,goal-mins);
+  return `<div class="goal-card">
+    <div class="goal-ring" style="--pct:${pct}"><span>${pct}%</span></div>
+    <div style="flex:1;min-width:200px">
+      <b>${pct>=100?"🎉 Daily goal reached!":"Today's reading goal"}</b>
+      <div class="muted small" style="margin:4px 0 9px">${mins} of ${goal} minutes${left?` · ${left} minutes left`:""} · 🔥 ${d.streak||0} day streak${d.completed?` · <span class="finish-badge">🏆 ${d.completed} finished</span>`:""}</div>
+      <div class="progress"><i style="width:${pct}%"></i></div>
+    </div>
+  </div>`;
+}
 async function vBackup(){
   shell(`<div class="card">Loading backups…</div>`,"Backup & Restore");
   const d=await api("/api/backup/list");const body=$("#viewBody");if(!body||view!=="backup")return;
@@ -1480,6 +1804,15 @@ async function vBackup(){
     <p class="muted" style="line-height:1.65">A backup contains your library database <b>and all book files</b>. Every backup is a new dated file — it never overwrites an older one.
     Automatic daily backup is <b>${d.auto_enabled?"ON":"OFF"}</b>${d.auto_last?` · last: ${esc(d.auto_last)}`:""}.</p>
     <button class="btn" onclick="createBackup()">Create Backup Now</button></div>
+    <div class="card" style="margin-top:18px"><h3 style="margin-top:0;font-size:22px">📱 Phone ↔ Computer transfer</h3>
+    <p class="muted" style="line-height:1.65">Move your whole library between phone and computer with <b>one file</b> — books, covers, notes and saved words.
+    Export here, send the file by WhatsApp, Bluetooth or USB, then import it in Afghan Reader on the other device.
+    Importing <b>adds</b> books and never deletes anything; books already there are skipped.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="exportTransfer()">⬇ Export transfer file</button>
+      <label class="btn ghost" style="cursor:pointer">⬆ Import transfer file
+        <input type="file" accept=".json,application/json" style="display:none" onchange="importTransferFile(this)"></label>
+    </div></div>
     <div class="sec-title"><h3>Backups</h3><div class="rule"></div></div>
     <div class="card">${d.backups.length?`<table class="tbl"><tr><th>File</th><th>Size</th><th>Created</th><th></th></tr>
       ${d.backups.map(b=>`<tr><td>${esc(b.name)}</td><td>${fmtSize(b.size)}</td><td>${esc(b.modified)}</td>
@@ -1495,21 +1828,6 @@ async function restoreBackup(name){
   const d=await api("/api/backup/restore",{method:"POST",body:{name}});
   toast("Library restored. Safety backup: "+d.safety);await loadAll();render();
 }
-function dictApiBody(){return {dict_provider:$("#s_dict_provider").value,
-  dict_model:$("#s_dict_model").value.trim(),dict_base_url:$("#s_dict_base").value.trim(),
-  dict_api_key:$("#s_dict_key").value.trim()}}
-async function saveDictApi(){
-  const d=await api("/api/settings",{method:"POST",body:dictApiBody()});
-  settings=d.settings;render();toast("Dictionary API settings saved")}
-async function testDictApi(){
-  const msg=$("#dictApiMsg");msg.textContent="Testing connection…";
-  try{const d=await api("/api/dictionary/test",{method:"POST",body:dictApiBody()});
-    settings=d.settings;msg.textContent="✓ "+d.message;toast("API connected")}
-  catch(e){msg.textContent="✗ "+e.message}}
-async function removeDictApi(){
-  if(!confirm("Remove your dictionary API key from this computer? Meanings will use the offline glossary and free lookup again."))return;
-  const d=await api("/api/settings",{method:"POST",body:{dict_api_key:"__REMOVE__"}});
-  settings=d.settings;render();toast("API key removed")}
 function vSettings(){
   shell(`<div class="card" style="max-width:740px"><h3 style="margin-top:0;font-size:22px">Settings</h3>
     <label class="f">Appearance</label>
@@ -1545,29 +1863,10 @@ function vSettings(){
     <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap;align-items:center">
       <button class="btn" onclick="manualUpdateCheck()">Check for updates</button>
       <span class="small muted" id="updateMsg"></span></div></div>
-  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Dictionary &amp; Translation API <span class="muted small">(optional)</span></h3>
-    <p class="muted" style="line-height:1.65">Word meanings work without any key: offline glossary + free online lookup.
-    If you add your own API key, meanings in English, پښتو and اردو become better quality.
-    The key is stored <b>only on this phone</b>, shown masked, and is never included in backups or exports.
-    Paste it here inside the app — never send it in chat.</p>
-    <div class="form-grid">
-      <div><label class="f">Provider</label><select class="input" id="s_dict_provider">
-        <option value="gemini" ${settings.dict_provider!=="openai"?"selected":""}>Google Gemini</option>
-        <option value="openai" ${settings.dict_provider==="openai"?"selected":""}>OpenAI-compatible</option></select></div>
-      <div><label class="f">Model (empty = default)</label>
-        <input class="input" id="s_dict_model" placeholder="gemini-2.0-flash / gpt-4o-mini" value="${esc(settings.dict_model||"")}"></div>
-    </div>
-    <label class="f">Base URL (OpenAI-compatible only, empty = OpenAI)</label>
-    <input class="input" id="s_dict_base" placeholder="https://api.openai.com/v1" value="${esc(settings.dict_base_url||"")}">
-    <label class="f">API key ${settings.dict_api_key_set?`(saved: ${esc(settings.dict_api_key_masked)})`:"(not set)"}</label>
-    <input class="input" id="s_dict_key" type="password" autocomplete="off"
-      placeholder="${settings.dict_api_key_set?"Paste a new key to replace it":"Paste your API key here"}">
-    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
-      <button class="btn" onclick="saveDictApi()">Save API settings</button>
-      <button class="btn ghost" onclick="testDictApi()">Test connection</button>
-      ${settings.dict_api_key_set?`<button class="btn danger" onclick="removeDictApi()">Remove key</button>`:""}
-    </div>
-    <p class="small muted" id="dictApiMsg" style="margin-top:11px"></p></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
+    <p class="muted" style="line-height:1.65">Tap any word while reading: meaning in <b>English, پښتو and اردو</b>,
+    with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.
+    Use <b>🔊 Speak</b> to hear the word, and <b>Sentence help</b> to understand the whole sentence word by word.</p></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
     <p class="muted" style="line-height:1.65">With <b>Keep me signed in</b> ticked on the sign-in screen, this phone
     stays signed in for 90 days and renews while you use it — no password every time.
@@ -1813,6 +2112,61 @@ function wordAtPoint(x,y){
   }
   return "";
 }
+/* ---------- pronunciation + sentence help (offline dictionary) ---------- */
+let dictSentence="";
+function captureSentence(word){
+  try{
+    const sel=window.getSelection();
+    let node=sel&&sel.anchorNode;
+    if(!node||node.nodeType!==3){
+      const pop=$("#dictPop");return dictSentence;
+    }
+    let text=node.textContent||"";
+    const parent=node.parentElement;
+    if(parent&&parent.textContent&&parent.textContent.length<1200)text=parent.textContent;
+    text=text.replace(/\s+/g," ").trim();
+    const sentences=text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[text];
+    const hit=sentences.find(x=>x.toLowerCase().includes(String(word).toLowerCase()))||sentences[0]||"";
+    dictSentence=hit.trim().slice(0,400);
+  }catch(e){}
+  return dictSentence;
+}
+function speakWord(){
+  const word=(dictEntry&&dictEntry.word)||"";
+  if(!word)return;
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+    toast("Voice is not available on this device.");return;
+  }
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(word);
+    u.lang="en-US";u.rate=0.82;
+    const v=speechSynthesis.getVoices().find(x=>/^en/i.test(x.lang));
+    if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){toast("Voice is not available on this device.")}
+}
+async function sentenceHelp(btn){
+  const box=$("#dictSentence");if(!box)return;
+  const sentence=dictSentence||(dictEntry&&dictEntry.example)||"";
+  if(!sentence){box.innerHTML=`<div class="small muted">Select a sentence in the book, then tap a word in it.</div>`;return}
+  if(btn){btn.disabled=true;btn.textContent="Helping…"}
+  const words=[...new Set((sentence.match(/[A-Za-z][A-Za-z'-]*/g)||[])
+    .map(w=>w.toLowerCase()))].slice(0,14);
+  const rows=[];
+  for(const w of words){
+    try{
+      const d=await api("/api/dictionary?word="+encodeURIComponent(w));
+      const e=d.entry;
+      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span dir="rtl">${esc(e.ps||"")}</span><span class="muted">${esc((e.en||"").slice(0,70))}</span></div>`);
+    }catch(e){
+      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span class="muted">—</span><span></span></div>`);
+    }
+  }
+  box.innerHTML=`<div class="dict-ex">“${esc(sentence)}”</div>${rows.join("")}`;
+  if(btn){btn.disabled=false;btn.textContent="Sentence help"}
+  if(typeof applyLanguage==="function")applyLanguage();
+}
 let dictEntry=null, dictSeq=0;
 async function lookupWord(word){
   word=(word||"").replace(/[’]/g,"'").trim();
@@ -1845,8 +2199,8 @@ async function lookupWord(word){
       ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
       ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
       ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
-      <div class="dict-foot"><span class="small muted">${e.source==="ai"?"Your API — saved offline":e.source==="glossary"?"Offline glossary":e.cached?"Saved on this phone":"Online — now saved offline"}</span>
-      <button class="btn" onclick="saveVocab(this)">Save to Notebook</button></div>`;
+      <div class="dict-foot"><span class="small muted">${e.source==="glossary"?"Offline glossary":e.cached?"Saved on this phone":"Online — now saved offline"}</span>
+      <button class="btn ghost" onclick="speakWord()">🔊 Speak</button><button class="btn ghost" onclick="sentenceHelp(this)">Sentence help</button><button class="btn" onclick="saveVocab(this)">Save to Notebook</button><div id="dictSentence" style="flex-basis:100%"></div></div>`;
     applyLanguage();
   }catch(err){
     if(seq!==dictSeq||!pop.isConnected)return;

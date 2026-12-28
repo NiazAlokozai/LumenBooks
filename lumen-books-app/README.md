@@ -3,6 +3,22 @@
 **Developer: Niaz Ur Rehman Alokozai**
 Premium personal digital library & reader. Offline, on your computer only.
 
+## FINAL — Windows 1.6.0 + Android 1.2.0
+Built for Afghan people with no internet and no English course, so they can read
+every English book easily and gain knowledge.
+- **150,000-word offline dictionary** (English / پښتو / اردو, every word form),
+  🔊 Speak pronunciation and Sentence help. No API key needed — the old
+  Dictionary API option was removed.
+- ✨ **Edit Book auto-fill**: write the book name, tap the correct match, and
+  author / genre / language / publisher / year / ISBN / description / cover
+  fill automatically (Open Library + Google Books online; free starter books
+  and your library offline).
+- Fast library for 300+ books (books load as you scroll), ☑ Select many books
+  for bulk shelf / favorite / status / remove.
+- Search inside all books with match snippets and counts.
+- 📱 Phone ↔ Computer transfer file: move the whole library with one file.
+- Daily goal ring + reading streak, 8 free books, golden Afghanistan map.
+
 ## Design
 A dark, book-first library (in the spirit of Grimoire / Booklore / Octary):
 near-black warm charcoal with an amber accent and elegant serif type.

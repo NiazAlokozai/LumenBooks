@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Afghan Reader workflow tests — run: python3 tests/test_workflow.py"""
-import base64, io, json, os, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
+import base64, io, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASS = FAIL = 0
 def check(name, cond, extra=""):
@@ -266,22 +266,6 @@ def main():
         for _w in ["the","of","could","should","would","is","am","are","was","were","has","have","had","do","does","did","will","shall","may","might","must","ought","among","although","myself","however","don't","can't","i'm","it's","won't","isn't","gonna","wanna","whatever","everywhere"]:
             _e = req("/api/dictionary?word="+_w)["entry"]
             check(f"function word {_w}", bool(_e["en"]) and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
-        # dictionary API key: save masked, never in backup, remove
-        fake_key = "TESTKEY-1234567890abcd"
-        st = req("/api/settings", {"dict_provider":"gemini","dict_model":"","dict_api_key":fake_key})["settings"]
-        check("api key masked", st["dict_api_key_set"] and fake_key not in str(st)
-              and st["dict_api_key_masked"].endswith("abcd"))
-        bk2 = req("/api/backup/create", {})
-        import zipfile as _zf
-        zpath = os.path.join(app, "backups", bk2["name"])
-        with _zf.ZipFile(zpath) as z:
-            blob = b"".join(z.read(n) for n in z.namelist())
-        check("api key excluded from backup", fake_key.encode() not in blob)
-        # lookup still works with a (fake) key present: AI fails -> glossary fallback
-        ent3 = req("/api/dictionary?word=habit")["entry"]
-        check("lookup fallback with key", bool(ent3["ps"]) and bool(ent3["ur"]))
-        st = req("/api/settings", {"dict_api_key":"__REMOVE__"})["settings"]
-        check("api key removed", not st["dict_api_key_set"])
         try:
             req("/api/dictionary?word=zzqxwunknownword")
             check("dictionary unknown honest", False)
@@ -407,6 +391,93 @@ def main():
         token = k2["token"]; req("/api/logout-all", {})
         check("sign out everywhere revokes", req("/api/status").get("user") is None)
         _c.close(); token = _saved
+
+
+        # --- FINAL: transfer file, search snippets, no dictionary API option ---
+        token = req("/api/login", {"username": "admin", "password": "test1234"})["token"]
+        _st, _raw, _h = req("/api/transfer/export", raw=True)
+        _tr = json.loads(_raw)
+        check("transfer export format", _tr.get("app") == "afghan-reader-transfer"
+              and len(_tr.get("books") or []) >= 8 and all("data" in b for b in _tr["books"]))
+        _imp = req("/api/transfer/import", {"transfer": _tr})
+        check("transfer import dedupes existing", _imp["added"] == 0 and _imp["skipped"] >= 8, str(_imp))
+        _new = {"app": "afghan-reader-transfer", "version": 1,
+                "shelves": [{"name": "Transfer Shelf", "color": "#f2b04e"}],
+                "books": [{"title": "Transfer Test Book", "author": "Phone Author", "format": "txt",
+                           "file_name": "transfer-test.txt", "genre": "Fiction", "language": "English",
+                           "shelves": ["Transfer Shelf"],
+                           "data": base64.b64encode(b"Chapter 1\nA transferred book about courage and purpose.").decode()}],
+                "notes": [{"book_title": "Transfer Test Book", "kind": "vocabulary",
+                           "quote": "courage", "text": "bravery"}]}
+        _imp = req("/api/transfer/import", {"transfer": _new})
+        check("transfer import adds new book+note", _imp["added"] == 1 and _imp["notes_added"] >= 1, str(_imp))
+        _sr = req("/api/search?q=courage")
+        _hit = [b for b in _sr["books"] if b["title"] == "Transfer Test Book"]
+        check("search inside books snippet", bool(_hit) and "courage" in (_hit[0].get("snippet") or "")
+              and (_hit[0].get("match_count") or 0) >= 1, str(_sr)[:300])
+        _set = req("/api/dashboard")["settings"]
+        check("dictionary API option removed", not any(k.startswith("dict_") for k in _set), str(sorted(_set)))
+        _de = req("/api/dictionary?word=purpose")["entry"]
+        check("offline dictionary still works", bool(_de.get("ps")) and bool(_de.get("ur")), str(_de)[:200])
+        # --- Edit Book auto-fill: metadata search (mocked online + offline) ---
+        import sqlite3 as _sq2
+        _mc = _sq2.connect(os.path.join(app, "data", "lumen.db")); _mc.row_factory = _sq2.Row
+        _orig_fetch = mod._fetch_json
+        def _fake_fetch(url, timeout=6):
+            if "openlibrary" in url and "search.json" in url:
+                if "Ikigai" in url:
+                    return {"docs": [{"title": "Ikigai", "author_name": ["Héctor García", "Francesc Miralles"],
+                        "first_publish_year": 2016, "isbn": ["9780143130727"], "publisher": ["Penguin Life"],
+                        "language": ["eng"], "subject": ["Self-help", "Longevity"], "cover_i": 11300391,
+                        "key": "/works/OL1W"}]}
+                return {"docs": [{"title": "Atomic Habits", "author_name": ["James Clear"],
+                    "first_publish_year": 2018, "isbn": ["9780735211292"], "publisher": ["Avery"],
+                    "language": ["eng"], "subject": ["Habits"], "cover_i": 12547111, "key": "/works/OL2W"}]}
+            if "openlibrary" in url:
+                return {"description": {"value": "A long and happy life, the Japanese way."}}
+            if "googleapis" in url:
+                return {"items": [{"volumeInfo": {"title": "Ikigai", "authors": ["Héctor García"],
+                    "publisher": "Penguin", "publishedDate": "2017-08-29", "language": "en",
+                    "categories": ["Self-Help"], "description": "The Japanese secret to a long and happy life.",
+                    "industryIdentifiers": [{"identifier": "9780143130727"}],
+                    "imageLinks": {"thumbnail": "http://books.google.com/ikigai.jpg"}}}]}
+            raise AssertionError(url)
+        mod._fetch_json = _fake_fetch
+        try:
+            _r = mod.metadata_search(_mc, "Ikigai", "", "")
+            _c0 = _r["candidates"][0] if _r["candidates"] else {}
+            check("autofill Ikigai merged candidate", _r["online"] and _c0.get("author", "").startswith("Héctor")
+                  and _c0.get("year") == "2016" and _c0.get("isbn") == "9780143130727"
+                  and "Japanese" in _c0.get("description", "")
+                  and _c0.get("cover_url", "").startswith("https://covers.openlibrary.org/"), str(_r)[:300])
+            _r = mod.metadata_search(_mc, "Atomic Habits", "James Clear", "")
+            _c0 = _r["candidates"][0] if _r["candidates"] else {}
+            check("autofill Atomic Habits candidate", _c0.get("author") == "James Clear"
+                  and _c0.get("publisher") == "Avery" and _c0.get("language") == "English", str(_r)[:300])
+        finally:
+            mod._fetch_json = _orig_fetch
+        os.environ["LUMEN_METADATA_OFFLINE"] = "1"
+        try:
+            _r = mod.metadata_search(_mc, "Pride and Prejudice", "", "")
+            _c0 = _r["candidates"][0] if _r["candidates"] else {}
+            check("autofill offline Pride and Prejudice (starter book)",
+                  not _r["online"] and _c0.get("author") == "Jane Austen" and _c0.get("year") == "1813"
+                  and bool(_c0.get("description")), str(_r)[:300])
+            _r = mod.metadata_search(_mc, "Zqxwv Unknown Booktitle", "", "")
+            check("autofill offline unknown honest message",
+                  not _r["candidates"] and "Connect to internet" in _r["message"], str(_r)[:200])
+        finally:
+            os.environ.pop("LUMEN_METADATA_OFFLINE", None)
+        _mc.close()
+        try:
+            mod.download_cover_url("https://evil.example.com/cover.jpg")
+            check("cover download host guard", False)
+        except mod.ApiError:
+            check("cover download host guard", True)
+        token = req("/api/login", {"username": "admin", "password": "test1234"})["token"]
+        _r = req("/api/metadata/search?title=" + urllib.parse.quote("Pride and Prejudice"))
+        check("metadata search API route", any(c.get("author") == "Jane Austen" for c in _r["candidates"]),
+              str(_r)[:300])
         # offline: unreachable update URL never raises, no banner
         tmp3 = tempfile.mkdtemp(prefix="lumen-off-")
         env = dict(os.environ, LUMEN_UPDATE_API_URL="http://127.0.0.1:9/latest",
