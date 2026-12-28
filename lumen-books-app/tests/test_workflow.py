@@ -73,9 +73,9 @@ def main():
         st = req("/api/status"); check("setup needed first", st["setup_done"] is False)
         d = req("/api/setup", {"name": "Reader", "username": "admin", "password": "test1234"})
         token = d["token"]; check("setup + token", bool(token))
-        d = req("/api/demo/load", {}); check("demo loads 3", len(d["ids"]) == 3)
-        books = req("/api/books")["books"]; check("books listed", len(books) == 3)
-        check("demo marked", all("(DEMO)" in b["title"] for b in books))
+        d = req("/api/demo/load", {}); check("demo loads 3 + 8 starter", len(d["ids"]) == 11)
+        books = req("/api/books")["books"]; check("books listed", len(books) == 11)
+        check("demo marked", all(b["demo"] for b in books))
         epub = make_epub(); docx = make_docx(); pdf, mod = make_pdf()
         imp = req("/api/books/import", {"files": [
             {"name": "voyage.epub", "data": base64.b64encode(epub).decode()},
@@ -154,7 +154,7 @@ def main():
         rs = req("/api/backup/restore", {"name": bk["name"]})
         check("restore with safety", bool(rs.get("safety")))
         books = req("/api/books")["books"]; check("books survive restore", len(books) >= 7)
-        d = req("/api/demo/clear", {}); check("demo cleared", d["removed"] == 3)
+        d = req("/api/demo/clear", {}); check("demo cleared", d["removed"] == 11)
         books = req("/api/books")["books"]; check("real books remain", all(not b["demo"] for b in books))
         # mobi stored honestly
         mobi = bytearray(200); mobi[0x50:0x54] = (100).to_bytes(4, "big"); mobi[0x54:0x58] = (9).to_bytes(4, "big")
@@ -219,7 +219,7 @@ def main():
                          ("babies","baby"),("has","have"),("does","do"),("gone","go")]:
             _e = req("/api/dictionary?word="+_w)["entry"]
             check(f"form {_w}->{_base}", _e.get("base")==_base and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
-        for _w in ["the","of","would","shall","must","among","although","myself","however"]:
+        for _w in ["the","of","could","should","would","is","am","are","was","were","has","have","had","do","does","did","will","shall","may","might","must","ought","among","although","myself","however","don't","can't","i'm","it's","won't","isn't","gonna","wanna","whatever","everywhere"]:
             _e = req("/api/dictionary?word="+_w)["entry"]
             check(f"function word {_w}", bool(_e["en"]) and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
         # dictionary API key: save masked, never in backup, remove

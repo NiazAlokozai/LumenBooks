@@ -1333,7 +1333,7 @@ function wordAtPoint(x,y){
 let dictEntry=null;
 async function lookupWord(word,x,y){
   word=(word||"").trim();
-  if(!/^[A-Za-z][A-Za-z0-9' ,.!?/-]{1,59}$/.test(word)||word.split(/\s+/).length>6)return;
+  if(!/^[A-Za-z][A-Za-z0-9' ,.!?/-]{0,59}$/.test(word)||word.split(/\s+/).length>6)return;
   closeDict();
   const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
   pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
@@ -1382,9 +1382,13 @@ document.addEventListener("click",e=>{
   /* single click on a word in the PDF text layer also looks it up */
   if(e.target.closest(".textLayer")&&e.detail===1){
     const word=wordAtPoint(e.clientX,e.clientY);
-    if(word&&word.length>2)setTimeout(()=>{if(!window.getSelection()?.toString().trim())
+    if(word&&word.length>=1)setTimeout(()=>{if(!window.getSelection()?.toString().trim())
       lookupWord(word,e.clientX,e.clientY)},260);
     return;
+  }
+  if(readerState.content.kind==="chapters"&&e.detail===1&&!e.target.closest("a,button,input,select,textarea,.reader-bar,.toc,.notes-panel")){
+    const word=wordAtPoint(e.clientX,e.clientY);
+    if(word&&word.length>=1&&!window.getSelection()?.toString().trim()){lookupWord(word,e.clientX,e.clientY);return}
   }
   closeDict();
 });

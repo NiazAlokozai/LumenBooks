@@ -3,7 +3,7 @@
    Developer: Niaz Ur Rehman Alokozai.
    Replaces the desktop Python /api/* server with IndexedDB storage so the
    same premium UI runs fully offline inside the Android app. Books, notes,
-   settings and the 12,997-word glossary + 26,846 word forms live on the phone only. */
+   settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
 const VERSION="1.0.1", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
@@ -388,6 +388,10 @@ async function offlineEntry(word){
   if(word.includes(" ")){const e=g[word];
     return e?{word,en:e.en||"",ps:e.ps||"",ur:e.ur||"",phonetic:e.phonetic||"",example:e.ex||"",source:"glossary"}:null}
   const exact=g[word];
+  /* Grammar words (is, am, could...) have their own exact meaning — never
+     label them as an "-s form" of another word. */
+  if(exact&&MORPH_TABLES.func.includes(word))
+    return {word,en:exact.en||"",ps:exact.ps||"",ur:exact.ur||"",phonetic:exact.phonetic||"",example:exact.ex||"",source:"glossary"};
   if(forms[word]&&g[forms[word][0]])return formEntry(word,forms[word][0],forms[word][1],exact,g);
   if(exact){
     if(!MORPH_TABLES.func.includes(word))
@@ -474,6 +478,15 @@ async function loadDemo(){
       content_text:text,demo:1,added_at:nowIso(),last_opened:"",file_hash:"demo"+ids.length,
       shelf_ids:shelf?[shelf.id]:[]});
     await put("files",{id,bytes:raw,mime:"text/plain"});ids.push(id)}
+  try{const man=await (await realFetch("starter-books/manifest.json")).json();
+    for(const bk of (man.books||[])){const text=await (await realFetch("starter-books/"+bk.file)).text();
+      const raw=new TextEncoder().encode(text);const shelf=shelves.find(s=>s.name==="English Learning");
+      const id=await put("books",{title:bk.title,author:bk.author,publisher:"",year:"",isbn:"",language:"en",genre:"English Learning",
+        description:"Free public-domain starter book · Level "+(bk.level||"")+" · Source: "+(bk.source_url||""),
+        format:"txt",file_name:bk.file,stored_name:bk.file,cover_name:"",cover_source:"",file_size:raw.length,
+        pages:Math.max(1,Math.floor(text.length/3000)),progress:0,position:{},status:"want",favorite:0,rating:0,
+        content_text:text,demo:1,added_at:nowIso(),last_opened:"",file_hash:"starter"+ids.length,shelf_ids:shelf?[shelf.id]:[]});
+      await put("files",{id,bytes:raw,mime:"text/plain"});ids.push(id)}}catch(e){}
   const b0=await getOne("books",ids[0]);b0.status="reading";b0.progress=35;await put("books",b0);
   const b1=await getOne("books",ids[1]);b1.favorite=1;await put("books",b1);
   await logActivity("Loaded demonstration books");return ids}
@@ -609,7 +622,7 @@ async function handleApi(path,method,body,headers,query){
     else if(body.dict_api_key)localStorage.setItem("afghan_dict_api_key",String(body.dict_api_key));
     return {settings:await publicSettings()}}
   if(path==="/api/dictionary/test"&&method==="POST")
-    throw new ApiError(400,"On Android the offline glossary (12,997 words + 26,846 word forms) is used. AI dictionary keys are a desktop option for now.");
+    throw new ApiError(400,"On Android the offline glossary (20,007 words + 81,390 word forms) is used. AI dictionary keys are a desktop option for now.");
   if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};
   if(path==="/api/demo/clear"&&method==="POST")return {removed:await clearDemo()};
   if(path==="/api/update/check"){
@@ -620,11 +633,11 @@ async function handleApi(path,method,body,headers,query){
   if(path==="/api/update/action")return {ok:true};
   if(path==="/api/backup/list"){
     const s=await getSettings(),backups=(await all("backups")).sort((a,b)=>b.id-a.id)
-      .map(b=>({name:b.name,size:b.size,created_at:b.created_at}));
+      .map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}));
     return {backups,auto_enabled:s.auto_backup_enabled==="1",auto_last:s.auto_backup_last_file||""}}
   if(path==="/api/backup/create"&&method==="POST"){
     const name=await makeBackup("manual");
-    return {name,backups:(await all("backups")).map(b=>({name:b.name,size:b.size,created_at:b.created_at}))}}
+    return {name,backups:(await all("backups")).map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}))}}
   if(path==="/api/backup/restore"&&method==="POST")
     return {ok:true,safety:await restoreBackup(body.name)};
   m=path.match(/^\/api\/backup\/download\/(.+)$/);
@@ -654,8 +667,8 @@ window.fetch=async function(input,init){
 const coverUrls=new Map();
 async function fixCoverImg(img){
   const m=(img.getAttribute("src")||"").match(/^\/api\/books\/(\d+)\/cover/);
-  if(!m)return;
-  const id=+m[1];
+  const id=img.dataset.coverId?+img.dataset.coverId:(m?+m[1]:0);
+  if(!id)return;
   if(!coverUrls.has(id)){
     const c=await getOne("covers",id).catch(()=>null);
     coverUrls.set(id,c?URL.createObjectURL(new Blob([c.bytes],{type:c.mime||"image/jpeg"})):"")}

@@ -77,7 +77,7 @@ function coverHtml(b){
   const pub=esc(b.publisher||b.genre||"Afghan Reader");
   if(b.cover_name){
     return `<div class="cover real-cover" style="--c1:${c1};--c2:${c2}">
-      <img class="real" src="/api/books/${b.id}/cover?token=${token}" alt="${esc(b.title)}">
+      <img class="real" loading="lazy" decoding="async" data-cover-id="${b.id}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="${esc(b.title)}">
       <div class="spine"></div></div>`;
   }
   return `<div class="cover pat-${pat}" style="--c1:${c1};--c2:${c2}">
@@ -318,6 +318,12 @@ function renderAuth(setup){
     <div class="wm-rule"></div>
     <p class="tagline">${setup?"Begin your library — your books, reading and notes, kept on this phone only."
       :"Welcome back to your library."}</p>
+    ${setup?`<div class="onboard">
+      <div>1 · Create your library &nbsp; <span dir="rtl">خپل کتابتون جوړ کړئ</span></div>
+      <div>2 · Import a book (PDF / ePUB) &nbsp; <span dir="rtl">کتاب وارد کړئ</span></div>
+      <div>3 · Tap any word for its Pashto meaning &nbsp; <span dir="rtl">په هره کلمه ټک وکړئ</span></div>
+      <div class="onboard-note">Works offline — no internet needed. <span dir="rtl">آفلاین کار کوي، انټرنېټ ته اړتیا نشته.</span></div>
+    </div>`:""}
     ${setup?`<label class="f">Your name</label><input class="input" id="au_name" placeholder="Reader">
     <label class="f">Library name</label><input class="input" id="au_app" value="My Library">`:""}
     <label class="f">Username</label><input class="input" id="au_user" value="${esc(localStorage.getItem("lumen_username")||"admin")}" autocomplete="username">
@@ -351,7 +357,37 @@ async function signOutEverywhere(){
   if(!confirm("Sign out on this phone? You will need your password next time, everywhere."))return;
   await api("/api/logout-all",{method:"POST",body:{}}).catch(()=>{});
   token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
-/* ---------- shell: dark library sidebar + top bar ---------- */
+/* ---------- shell: dark library sidebar (wide screens) + bottom navigation (phones) ---------- */
+let focusSearchNext=false;
+function bottomNavHtml(){
+  const libViews=["dashboard","library","reading","want","finished","favorites","recent"];
+  const active=v=>{
+    if(v==="library")return (libViews.includes(view)||view.startsWith("shelf:"))?"active":"";
+    if(v==="search")return (view==="search"||view==="authors"||view.startsWith("author:"))?"active":"";
+    return view===v?"active":""};
+  const item=(v,icon,label,fn)=>`<button class="bnav-item ${active(v)}" aria-label="${label}"
+    ${active(v)?'aria-current="page"':""} onclick="${fn}">${ic(icon)}<span>${label}</span></button>`;
+  return `<nav class="bottom-nav" aria-label="Main">
+    ${item("library","books","Library","go('library')")}
+    ${item("search","search","Search","goSearch()")}
+    ${item("notes","notebook","Notebook","go('notes')")}
+    ${item("stats","stats","Stats","go('stats')")}
+    ${item("settings","settings","Settings","go('settings')")}
+  </nav>`;
+}
+function quickChipsHtml(){
+  /* Every sidebar destination stays reachable on a phone, as swipeable chips. */
+  const chip=(v,label,fn)=>`<button class="qchip ${view===v?"active":""}" onclick="${fn||`go('${v}')`}">${label}</button>`;
+  return `<div class="quick-chips" aria-label="Library sections">
+    ${chip("dashboard","Dashboard")}${chip("library","All Books")}
+    ${chip("reading","Currently Reading")}${chip("want","Want to Read")}
+    ${chip("finished","Finished")}${chip("favorites","Favorites")}
+    ${chip("authors","Authors")}
+    ${shelves.map(s=>`<button class="qchip ${view==="shelf:"+s.name?"active":""}"
+      onclick="goShelf('${esc(s.name).replace(/'/g,"\\'")}')">${esc(s.name)}</button>`).join("")}
+    <button class="qchip" onclick="addShelf()">＋ New shelf</button>
+  </div>`;
+}
 function navBtn(v,icon,label,count){
   return `<button class="nav-item ${view===v?"active":""}" title="${label}" aria-label="${label}" onclick="go('${v}')">${ic(icon)}<span>${label}</span>
   ${count!==undefined?`<span class="count">${count}</span>`:""}</button>`;
@@ -404,6 +440,8 @@ function shell(content,title){
    </aside>
    <main class="main" id="mainView">
     <div class="topbar">
+      <button class="m-brand m-only" onclick="go('dashboard')" aria-label="Afghan Reader">
+        <span class="wm">AFGHAN <b>READER</b></span></button>
       <h2><span class="lib-pre"><span>Library</span>:</span> <span>${esc(title)}</span></h2>
       <div class="sp"></div>
       <div class="view-toggle" title="Grid / List">
@@ -413,16 +451,31 @@ function shell(content,title){
       <div class="searchbox">${ic("search")}<input class="input" id="globalSearch"
         placeholder="Title, Author, Series, Genre, or ISBN..." value="${esc(filter.q)}"
         onkeydown="if(event.key==='Enter')doSearch(this.value)"></div>
-      <button class="btn ghost" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
-      <button class="btn" onclick="openImport()">${ic("upload")}<span>Import Books</span></button>
+      <button class="btn ghost desk-only" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
+      <button class="m-icon-btn m-only" onclick="goSearch()" aria-label="Search">${ic("search")}</button>
+      <button class="btn import-btn" onclick="openImport()">${ic("upload")}<span>Import Books</span></button>
     </div>
+    ${quickChipsHtml()}
+    ${view==="search"?`<div class="m-searchbar">
+      <div class="searchbox m-searchbox">${ic("search")}<input class="input" id="mobileSearch" type="search"
+        placeholder="Search books, authors…" value="${esc(filter.q)}" autocomplete="off"
+        onkeydown="if(event.key==='Enter')doSearch(this.value)"></div>
+      <button class="btn" onclick="doSearch(document.getElementById('mobileSearch').value)">Search</button>
+    </div>`:""}
     <div id="updateBanner"></div>
     <div id="viewBody">${content}</div>
-   </main></div>`;
+   </main>
+   <button class="fab m-only" onclick="openImport()" aria-label="Import Books" title="Import Books">${ic("plus")}</button>
+   ${bottomNavHtml()}</div>`;
   renderUpdateBanner();
   applyLanguage();
+  if(focusSearchNext){focusSearchNext=false;
+    const s=$("#mobileSearch")||$("#globalSearch");if(s){s.focus();s.select()}}
+  window.scrollTo(0,0);
 }
-function focusSearch(){const s=$("#globalSearch");if(s){s.focus();s.select()}}
+function focusSearch(){goSearch()}
+function goSearch(){view="search";focusSearchNext=true;
+  if(!filter.q)window._searchResults=books;render()}
 function setMode(m){filter.mode=m;
   if(!["library","reading","want","finished","favorites","recent","search"].includes(view)&&!view.startsWith("shelf:")&&!view.startsWith("author:"))view="library";
   render()}
@@ -431,7 +484,7 @@ function goShelf(name){view="shelf:"+name;render()}
 function goAuthor(name){view="author:"+name;render()}
 async function doSearch(q){
   filter.q=q;view="search";
-  if(!q.trim()){await loadBooks();return render()}
+  if(!q.trim()){await loadBooks();window._searchResults=books;return render()}
   const needle=q.trim().toLowerCase();
   const local=books.filter(b=>[b.title,b.author,b.genre,b.isbn,b.publisher,b.file_name]
     .some(x=>String(x||"").toLowerCase().includes(needle)));
@@ -479,6 +532,7 @@ function vDashboard(){
   <div class="dash-head"><h2>${me?"Good reading, "+esc(me):"Good reading"}</h2>
     <p>Your books live only on this phone. Tap Import Books and choose PDF, EPUB, TXT, DOCX or MOBI from your phone storage.</p></div>
   ${strip}
+  ${dailyWordHtml()}
   ${cont.length?`<div class="sec-title"><h3>Continue Reading</h3><div class="rule"></div>
     <button class="see" onclick="go('reading')">See all</button></div>${coverRow(cont,{wide:true,continue:true})}`:""}
   ${recent.length?`<div class="sec-title"><h3>Recently Added</h3><div class="rule"></div>
@@ -493,8 +547,9 @@ function vDashboard(){
   ${favs.length?`<div class="sec-title"><h3>Favorites</h3><div class="rule"></div>
     <button class="see" onclick="go('favorites')">See all</button></div>${coverRow(favs)}`:""}
   <div class="dropzone" id="dropzone" style="margin-top:30px">
-    <div class="dz-t">Drag books here</div>
-    <div class="small" style="margin-top:5px">PDF · EPUB · TXT · DOCX · MOBI — many files at once, or a whole folder with the folder button above</div>
+    <div class="dz-t">Add books from your phone</div>
+    <div class="small" style="margin-top:5px">PDF · EPUB · TXT · DOCX · MOBI — choose one book or many at once. They stay on this phone.</div>
+    <div style="margin-top:14px"><button class="btn" onclick="openImport()">Import Books</button></div>
     ${books.length?`<div style="margin-top:14px"><button class="btn ghost small" onclick="loadDemo()">Load demonstration books</button></div>`:""}
   </div>
   ${(d.activity||[]).length?`<div class="sec-title"><h3>Recent activity</h3><div class="rule"></div></div>
@@ -580,7 +635,7 @@ async function importFiles(files){
   try{
     const items=[];for(const f of ok)items.push(await fileToItem(f));
     const d=await api("/api/books/import",{method:"POST",body:{files:items}});
-    await loadAll();render();
+    await loadAll();if(d.imported.length)view="library";render();
     toast(`Imported ${d.imported.length} book(s)`+(d.errors.length?` · ${d.errors.length} failed: ${d.errors[0]}`:""));
   }catch(e){toast(e.message)}
 }
@@ -608,19 +663,24 @@ function pickFiles(accept){
 }
 function openImport(){
   modal(`<h3 style="margin-top:0;font-size:24px">Import Books</h3>
-  <p class="muted" style="line-height:1.6">Choose your book type. Both open inside Afghan Reader — no other reader needed.
-  Choose books from your phone storage. They are copied into Afghan Reader and stay on this phone.</p>
+  <ol class="import-steps">
+    <li>Tap your book type below.</li>
+    <li>Choose one book or many books from your phone storage.</li>
+    <li>They open inside Afghan Reader and stay on this phone — no other reader needed.</li>
+  </ol>
   <div class="import-grid">
     <button class="import-card" onclick="pickFiles('.pdf')">
       ${formatIcon("pdf")}<span class="ic-t">PDF Books</span>
-      <span class="ic-d">Own PDF reader · real cover from page 1 · search, thumbnails, Contents</span></button>
+      <span class="ic-d">Own PDF reader · real cover from page 1 · tap a word for its meaning</span></button>
     <button class="import-card" onclick="pickFiles('.epub')">
       ${formatIcon("epub")}<span class="ic-t">ePUB Books</span>
-      <span class="ic-d">Beautiful reflow reader · chapters, font & theme control · click a word for meaning</span></button>
-  </div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-    <button class="btn ghost" style="flex:1" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">All book types (PDF, ePUB, TXT, DOCX, MOBI)</button>
-    
+      <span class="ic-d">Beautiful reflow reader · chapters, font & theme control · tap a word for its meaning</span></button>
+    <button class="import-card" onclick="pickFiles('.txt')">
+      ${formatIcon("epub")}<span class="ic-t">TXT Books</span>
+      <span class="ic-d">Plain text books · big readable text · tap a word for its meaning</span></button>
+    <button class="import-card" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">
+      ${formatIcon("pdf")}<span class="ic-t">All book types</span>
+      <span class="ic-d">PDF, ePUB, TXT, DOCX, MOBI — mixed together, many at once</span></button>
   </div>`);
 }
 
@@ -674,6 +734,7 @@ async function openDetail(id){
           <button class="btn ghost small" onclick="toggleFav(${b.id});closeDetail()">${b.favorite?"♥ Favorite":"♡ Favorite"}</button>
           <button class="btn ghost small" onclick="editBook(${b.id})">Edit</button>
           <button class="btn ghost small" onclick="downloadBook(${b.id})">Download</button>
+          <button class="btn ghost small" onclick="shareBook(${b.id})">Share</button>
           <button class="btn ghost small" onclick="exportNotes(${b.id},'md')">Export notes</button>
           <button class="btn danger small" onclick="deleteBook(${b.id})">Delete</button>
         </div>
@@ -771,12 +832,18 @@ async function saveProgress(){
   b.progress=prog;
 }
 async function closeReader(){
+  stopReadAloud();
   const r=readerState;clearInterval(timerInt);PdfReader.destroy();
   if(r){const mins=(Date.now()-r.started)/60000;
     if(mins>0.2)await api("/api/session",{method:"POST",body:{book_id:r.book.id,minutes:Math.round(mins*10)/10,
       pages:r.content.kind==="pdf"?1:0}}).catch(()=>{});
     await saveProgress()}
   readerState=null;$("#reader")?.remove();await loadAll();render();
+}
+function readerHintHtml(){
+  if(localStorage.getItem("afghan_tap_hint")==="done")return "";
+  return `<div class="reader-hint"><span>Tap any word for its meaning in English, پښتو and اردو.</span>
+    <button onclick="localStorage.setItem('afghan_tap_hint','done');this.parentElement.remove()" aria-label="Close hint">✕</button></div>`;
 }
 function renderReader(){
   const r=readerState,b=r.book,c=r.content;
@@ -820,25 +887,32 @@ function renderReader(){
       <button class="btn" onclick="downloadBook(${b.id})">Download original file</button></div></div></div>`;
   }
   el.innerHTML=`<div class="reader-bar">
-    <button class="btn small" onclick="closeReader()">← Library</button>
+    <button class="btn small r-back" onclick="closeReader()" aria-label="Back to Library">←<span class="r-back-label"> Library</span></button>
     <span class="r-title">${esc(b.title)}</span>
-    <span id="readTimer" class="small" style="color:#a08b6d">0:00</span><span style="flex:1"></span>
+    <span id="readTimer" class="small r-timer" style="color:#a08b6d">0:00</span><span style="flex:1"></span>
+    ${c.kind==="chapters"?`<button class="btn small r-font" onclick="readerFont(-1)" aria-label="Smaller text">A−</button>
+    <button class="btn small r-font" onclick="readerFont(1)" aria-label="Bigger text">A+</button>`:""}
+    ${c.kind==="pdf"?`<button class="btn small" onclick="pdfPage(-1)" aria-label="Previous page">←</button>
+      <button class="btn small" onclick="pdfPage(1)" aria-label="Next page">→</button>
+      <button class="btn small" onclick="PdfReader.setZoom('out')" aria-label="Zoom out">−</button>
+      <span class="small desk-only" id="pdfZoomLabel"></span>
+      <button class="btn small" onclick="PdfReader.setZoom('in')" aria-label="Zoom in">+</button>`:""}
+    <button class="btn small ${ttsOn?"on":""}" id="ttsBtn" onclick="toggleReadAloud()"
+      aria-label="Read aloud">${ttsOn?"■ Stop":"▶ Listen"}</button>
     <button class="btn small ${r.showToc?"on":""}" onclick="readerState.showToc=!readerState.showToc;renderReader()">Contents</button>
+    <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
+    <button class="btn small m-only ${r.showMore?"on":""}" onclick="readerState.showMore=!readerState.showMore;renderReader()" aria-label="More reading tools">⋯</button>
+    <div class="reader-more ${r.showMore?"open":""}">
     ${c.kind==="chapters"?`<button class="btn small ${r.showAa?"on":""}" onclick="readerState.showAa=!readerState.showAa;renderReader()" title="Reading settings">Aa</button>
     <span class="pdf-search"><input id="epubSearchInput" placeholder="Search in book…" value="${esc(r.searchQ||"")}"
       onkeydown="if(event.key==='Enter')searchInBook(this.value)">
       <button class="btn small" onclick="searchInBook(document.getElementById('epubSearchInput').value)">Search</button></span>`:""}
-    ${c.kind==="pdf"?`<button class="btn small ${r.showThumbs?"on":""}" onclick="readerState.showThumbs=!readerState.showThumbs;renderReader()">Pages</button>
-      <button class="btn small" onclick="pdfPage(-1)">←</button>
-      <span class="small">Page <input id="pdfPageInput" type="number" min="1" value="${r.page}" style="width:58px"
+    ${c.kind==="pdf"?`<span class="small r-pagebox">Page <input id="pdfPageInput" type="number" min="1" value="${r.page}" style="width:58px"
         onchange="pdfGoto(this.value)"> / <span id="pdfTotal">${c.pages||"?"}</span></span>
-      <button class="btn small" onclick="pdfPage(1)">→</button>
+      <button class="btn small ${r.showThumbs?"on":""}" onclick="readerState.showThumbs=!readerState.showThumbs;renderReader()">Pages</button>
       <button class="btn small" data-pdfmode="scroll" onclick="PdfReader.setMode('scroll')">Scroll</button>
       <button class="btn small" data-pdfmode="single" onclick="PdfReader.setMode('single')">One page</button>
       <button class="btn small" data-pdfmode="two" onclick="PdfReader.setMode('two')">Two pages</button>
-      <button class="btn small" onclick="PdfReader.setZoom('out')">−</button>
-      <span class="small" id="pdfZoomLabel"></span>
-      <button class="btn small" onclick="PdfReader.setZoom('in')">+</button>
       <button class="btn small" onclick="PdfReader.setZoom('fit-page')">Fit page</button>
       <button class="btn small" onclick="PdfReader.setZoom('fit-width')">Fit width</button>
       <button class="btn small" onclick="PdfReader.rotate()" title="Rotate view">⟳</button>
@@ -852,9 +926,9 @@ function renderReader(){
       ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
     <button class="btn small" onclick="addBookmark()">Bookmark</button>
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
-    <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
-    <button class="btn small" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
-  </div>${c.kind==="chapters"&&r.showAa?aaPanelHtml():""}${body}`;
+    <button class="btn small desk-only" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
+    </div>
+  </div>${readerHintHtml()}${c.kind==="chapters"&&r.showAa?aaPanelHtml():""}${body}`;
   document.body.appendChild(el);applyLanguage();
   if(c.kind==="pdf"){PdfReader.mount();
     document.querySelectorAll("[data-pdfmode]").forEach(b=>b.classList.toggle("on",b.dataset.pdfmode===r.pdf.mode))}
@@ -869,7 +943,8 @@ function stripDupHeading(ch){
 function tocPanelHtml(){
   const r=readerState,c=r.content;
   const marks=r.notes.filter(n=>n.kind==="bookmark");
-  return `<aside class="toc" id="tocPanel"><h3>Table of Contents</h3>
+  return `<aside class="toc" id="tocPanel"><button class="panel-x m-only" aria-label="Close Contents"
+    onclick="readerState.showToc=false;renderReader()">✕</button><h3>Table of Contents</h3>
     ${c.kind==="chapters"
       ?c.chapters.map((x,i)=>`<button class="${i===r.chapter?"active":""}" onclick="gotoChapter(${i})">${i+1}. ${esc(x.title)}</button>`).join("")
       :(r.pdf.outline&&r.pdf.outline.length
@@ -889,7 +964,7 @@ function gotoMark(chapter,page){
 function pdfPage(d){PdfReader.goto(readerState.page+d)}
 function pdfGoto(v){PdfReader.goto(Math.max(1,parseInt(v)||1))}
 function readerFont(d){readerState.font=Math.max(13,Math.min(30,readerState.font+d));saveReaderPrefs();renderReader()}
-function gotoChapter(i){const r=readerState;if(i<0||i>=r.content.chapters.length)return;
+function gotoChapter(i){stopReadAloud();const r=readerState;if(i<0||i>=r.content.chapters.length)return;
   r.chapter=i;r.scrollTop=0;r.scrollFrac=0;r.pageIdx=0;renderReader();saveProgress()}
 
 function aaPanelHtml(){
@@ -1026,8 +1101,9 @@ function readerPage(d){
 
 function notesPanelHtml(){
   const r=readerState;
-  return `<aside class="notes-panel"><h3>Notes & Highlights</h3>
-  <p class="small muted">Double-click any difficult word for its meaning in English, پښتو and اردو. Select text, then press Highlight. Or write a note here.</p>
+  return `<aside class="notes-panel"><button class="panel-x m-only" aria-label="Close Notes"
+    onclick="readerState.showNotes=false;renderReader()">✕</button><h3>Notes & Highlights</h3>
+  <p class="small muted">Tap any word for its meaning in English, پښتو and اردو. Press and hold to select text, then press Highlight. Or write a note here.</p>
   <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
   <button class="btn small" style="margin:10px 0 18px" onclick="addNote()">Save note</button>
   ${r.notes.map(n=>`<div class="note-item"><b>${esc(n.kind)}</b> <span class="muted small">
@@ -1065,7 +1141,7 @@ async function vNotes(){
   shell(`<div class="card">Loading notes…</div>`,"Notebook");
   const d=await api("/api/notes/all");const body=$("#viewBody");if(!body||view!=="notes")return;
   window._allNotes=d.notes;
-  body.innerHTML=`<div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
+  body.innerHTML=`${flashcardsHtml(d.notes)}<div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
     oninput="filterNotes(this.value)"><span class="muted small">${d.notes.length} ${d.notes.length===1?"note":"notes"}</span></div>
     <div id="notesList">${notesListHtml(d.notes)}</div>`;
   applyLanguage();
@@ -1214,6 +1290,13 @@ function vSettings(){
     <label style="display:block;margin-top:18px"><input type="checkbox" id="s_auto" ${settings.auto_backup_enabled==="1"?"checked":""}>
       Automatic daily backup (keeps newest 30 automatic backups)</label>
     <button class="btn" style="margin-top:22px" onclick="saveSettings()">Save settings</button></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">More</h3>
+    <div class="more-links">
+      <button class="btn ghost" onclick="go('authors')">Authors</button>
+      <button class="btn ghost" onclick="go('backup')">Backup & Restore</button>
+      <button class="btn ghost" onclick="shareApp()">Share Afghan Reader</button>
+      <button class="btn ghost" onclick="signOut()">Sign out</button>
+    </div></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Updates</h3>
     <p class="muted" style="line-height:1.65">Current version: <b>${esc(settings.app_version||"1.0.0")}</b>
     ${settings.update_last_checked?` · Last checked: ${esc(settings.update_last_checked)}`:" · Not checked yet"}
@@ -1251,7 +1334,7 @@ function vSettings(){
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
     <p class="muted" style="line-height:1.65">With <b>Keep me signed in</b> ticked on the sign-in screen, this phone
     stays signed in for 90 days and renews while you use it — no password every time.
-    Sign out any time from the sidebar.</p>
+    Sign out any time below.</p>
     <button class="btn danger" onclick="signOutEverywhere()">Sign out everywhere</button></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">About</h3>
     <div class="wm" style="font-size:26px">AFGHAN <b>READER</b></div>
@@ -1317,33 +1400,206 @@ window.addEventListener("afghan-open-file",e=>{
   pendingOpenFile=String(e.detail||"");processPendingOpenFile();
 });
 
-/* ---------- dictionary: click a difficult word -> English / Pashto / Urdu ---------- */
+
+/* ---------- mission: daily word + vocabulary flashcards (offline) ----------
+   For readers with no internet and no English course: one useful word a day,
+   and flip-cards from words saved in the Notebook (or a starter deck). */
+const DAILY_WORDS=["achieve","benefit","challenge","develop","education","focus","goal","habit",
+"improve","journey","knowledge","language","memory","opportunity","practice","progress","question",
+"remember","success","understand","vocabulary","wisdom","courage","decision","effort","future",
+"growth","honest","important","learn","meaning","natural","patience","quality","reason","skill",
+"strength","support","thought","useful","value","wonder","ability","attention","believe","create",
+"discover","experience"];
+let dailyWordOffset=0;
+function dailyWord(){
+  const d=new Date(),key=d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();
+  return DAILY_WORDS[(key+dailyWordOffset)%DAILY_WORDS.length];
+}
+function dailyWordHtml(){
+  const w=dailyWord();
+  return `<div class="daily-word">
+    <div><div class="dw-label">Daily word</div><div class="dw-word">${esc(w)}</div></div>
+    <div class="dw-actions">
+      <button class="btn" onclick="lookupWord('${w}')">See meaning</button>
+      <button class="btn ghost" onclick="dailyWordOffset++;render()">Next word</button>
+    </div></div>`;
+}
+let flashIdx=0, flashFlipped=false, flashMeaning="";
+function flashDeck(notes){
+  const vocab=(notes||[]).filter(n=>n.kind==="vocabulary"&&n.quote);
+  if(vocab.length)return vocab.map(n=>({word:n.quote,meaning:n.text||""}));
+  return DAILY_WORDS.map(w=>({word:w,meaning:""}));
+}
+function flashcardsHtml(notes){
+  const deck=flashDeck(notes);
+  flashIdx=((flashIdx%deck.length)+deck.length)%deck.length;
+  const card=deck[flashIdx];
+  const fromNotebook=(notes||[]).some(n=>n.kind==="vocabulary");
+  return `<div class="card flash-card-wrap">
+    <div class="sec-title" style="margin:0 0 6px"><h3>Flashcards</h3><div class="rule"></div>
+      <span class="muted small">${flashIdx+1} / ${deck.length}</span></div>
+    <p class="muted small" style="margin:0 0 12px">${fromNotebook
+      ?"Words you saved while reading. Tap the card to see the meaning."
+      :"Starter words. Tap the card to see the meaning — save words while reading and they will appear here."}</p>
+    <button class="flash-card ${flashFlipped?"flipped":""}" onclick="flipFlashcard()">
+      ${flashFlipped
+        ?`<span class="fc-meaning">${esc(flashMeaning||card.meaning||"Loading meaning…")}</span>`
+        :`<span class="fc-word">${esc(card.word)}</span><span class="fc-hint">Tap to see meaning</span>`}
+    </button>
+    <div class="fc-nav">
+      <button class="btn ghost" onclick="moveFlashcard(-1)">← Previous</button>
+      <button class="btn" onclick="moveFlashcard(1)">Next →</button>
+    </div></div>`;
+}
+async function flipFlashcard(){
+  const deck=flashDeck(window._allNotes||[]);
+  const card=deck[((flashIdx%deck.length)+deck.length)%deck.length];
+  flashFlipped=!flashFlipped;
+  if(flashFlipped&&!card.meaning&&!flashMeaning){
+    render();
+    try{
+      const d=await api("/api/dictionary?word="+encodeURIComponent(card.word.toLowerCase()));
+      const e=d.entry;
+      flashMeaning=[e.en,e.ps&&"پښتو: "+e.ps,e.ur&&"اردو: "+e.ur].filter(Boolean).join(" · ");
+    }catch(err){flashMeaning=err.message}
+  }
+  render();
+}
+function moveFlashcard(d){flashIdx+=d;flashFlipped=false;flashMeaning="";render()}
+
+/* ---------- mission: read aloud with the phone's own voice (offline TTS) ---------- */
+let ttsOn=false;
+function stopReadAloud(){
+  if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
+  if(ttsOn){ttsOn=false;const b=$("#ttsBtn");if(b){b.textContent="▶ Listen";b.classList.remove("on")}}
+}
+function toggleReadAloud(){
+  if(ttsOn)return stopReadAloud();
+  const r=readerState;if(!r)return;
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)
+    return toast("Read aloud is not available on this phone. Install a text-to-speech voice in Android Settings.");
+  let text="";
+  if(r.content.kind==="chapters"){
+    const ch=r.content.chapters[Math.min(r.chapter,r.content.chapters.length-1)];
+    text=chapterText(ch.html);
+  }else if(r.content.kind==="pdf"){
+    text=$$(".textLayer span").map(s=>s.textContent).join(" ");
+    if(!text.trim())return toast("This PDF page has no readable text to read aloud.");
+  }
+  text=text.replace(/\s+/g," ").trim().slice(0,6000);
+  if(!text)return toast("Nothing to read aloud here.");
+  stopReadAloud();
+  const chunks=text.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g)||[text];
+  ttsOn=true;
+  const btn=$("#ttsBtn");if(btn){btn.textContent="■ Stop";btn.classList.add("on")}
+  chunks.forEach((chunk,i)=>{
+    const u=new SpeechSynthesisUtterance(chunk.trim());
+    u.lang="en-US";u.rate=0.92;
+    if(i===chunks.length-1)u.onend=()=>{ttsOn=false;const b=$("#ttsBtn");
+      if(b){b.textContent="▶ Listen";b.classList.remove("on")}};
+    speechSynthesis.speak(u);
+  });
+  toast("Reading aloud — tap Stop any time");
+}
+
+/* ---------- mission: share a book / the app (WhatsApp, Bluetooth, ...) ----------
+   Native Android share sheet via Capacitor Share + Filesystem when present;
+   otherwise the Web Share API, otherwise an honest download/copy fallback.
+   Only the user's own book file is shared — no pirated books are bundled. */
+const APP_SHARE_TEXT="Afghan Reader — read English books offline and tap any word for its Pashto meaning. Free for Afghan readers:";
+const APP_SHARE_URL="https://github.com/NiazAlokozai/LumenBooks/releases";
+async function shareApp(){
+  const share=window.Capacitor?.Plugins?.Share;
+  try{
+    if(share?.share){await share.share({title:"Afghan Reader",text:APP_SHARE_TEXT,url:APP_SHARE_URL,dialogTitle:"Share Afghan Reader"});return}
+    if(navigator.share){await navigator.share({title:"Afghan Reader",text:APP_SHARE_TEXT,url:APP_SHARE_URL});return}
+    await navigator.clipboard.writeText(APP_SHARE_TEXT+" "+APP_SHARE_URL);
+    toast("Share text copied — paste it in WhatsApp");
+  }catch(e){if(e&&e.name!=="AbortError")toast(APP_SHARE_URL)}
+}
+async function shareBook(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  toast("Preparing book to share…");
+  try{
+    const blob=await apiBlob(`/api/books/${id}/download`);
+    const share=window.Capacitor?.Plugins?.Share, fs=window.Capacitor?.Plugins?.Filesystem;
+    if(share?.share&&fs?.writeFile){
+      const buf=new Uint8Array(await blob.arrayBuffer());let bin="";
+      for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));
+      const written=await fs.writeFile({path:b.file_name,data:btoa(bin),directory:"CACHE"});
+      await share.share({title:b.title,text:`${b.title} — shared from Afghan Reader`,
+        files:[written.uri],dialogTitle:"Share book"});
+      return;
+    }
+    const file=new File([blob],b.file_name,{type:blob.type||"application/octet-stream"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({title:b.title,files:[file]});return;
+    }
+    downloadBlob(blob,b.file_name);
+    toast("Book file downloaded — send it with WhatsApp or Bluetooth");
+  }catch(e){if(e&&e.name!=="AbortError")toast(e.message||"Could not share this book")}
+}
+
+/* ---------- dictionary: TAP any word -> bottom sheet, English / Pashto / Urdu ----------
+   Touch-first: one tap works in PDF (text layer), ePUB and TXT (chapter text),
+   including 1-2 letter words (a, I, is, am, of, to...). Double-click / double-tap
+   with a selected short phrase still looks the phrase up. */
+const WORD_CHAR=/[A-Za-z'’-]/;
+function wordFromText(text,i){
+  if(!text)return "";
+  i=Math.max(0,Math.min(i,text.length));
+  /* caret often lands just after the word or on the following space */
+  if(i>0&&!WORD_CHAR.test(text[i]||"")&&WORD_CHAR.test(text[i-1]))i--;
+  let a=i,b=i;
+  while(a>0&&WORD_CHAR.test(text[a-1]))a--;
+  while(b<text.length&&WORD_CHAR.test(text[b]))b++;
+  return text.slice(a,b).replace(/^[-'’]+|[-'’]+$/g,"");
+}
 function wordAtPoint(x,y){
   let range=null;
   if(document.caretRangeFromPoint)range=document.caretRangeFromPoint(x,y);
   else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);
     if(p){range=document.createRange();range.setStart(p.offsetNode,p.offset)}}
-  if(!range||!range.startContainer||range.startContainer.nodeType!==3)return "";
-  const text=range.startContainer.textContent;let i=range.startOffset;
-  let a=i,b=i;
-  while(a>0&&/[A-Za-z'-]/.test(text[a-1]))a--;
-  while(b<text.length&&/[A-Za-z'-]/.test(text[b]))b++;
-  return text.slice(a,b).replace(/^[-']+|[-']+$/g,"");
+  if(range&&range.startContainer&&range.startContainer.nodeType===3){
+    const w=wordFromText(range.startContainer.textContent,range.startOffset);
+    if(w)return w;
+  }
+  /* Fallback (PDF text-layer spans): estimate the character from the tap position. */
+  const el=document.elementFromPoint(x,y);
+  const host=el&&el.closest?el.closest(".textLayer span,#pageText p,#pageText li,#pageText h2,#pageText div"):null;
+  if(host){
+    const rect=host.getBoundingClientRect(),text=host.textContent||"";
+    if(rect.width>0&&text){
+      const i=Math.floor(((x-rect.left)/rect.width)*text.length);
+      return wordFromText(text,i);
+    }
+  }
+  return "";
 }
-let dictEntry=null;
-async function lookupWord(word,x,y){
-  word=(word||"").trim();
-  if(!/^[A-Za-z][A-Za-z0-9' ,.!?/-]{1,59}$/.test(word)||word.split(/\s+/).length>6)return;
+let dictEntry=null, dictSeq=0;
+async function lookupWord(word){
+  word=(word||"").replace(/[’]/g,"'").trim();
+  /* 1-letter words (a, I) are real words too — allow them. */
+  if(!/^[A-Za-z](?:[A-Za-z0-9' ,.!?/-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
   closeDict();
-  const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
-  pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
-    <button class="dict-x" onclick="closeDict()">✕</button></div>
+  const seq=++dictSeq;
+  const backdrop=document.createElement("div");
+  backdrop.className="dict-backdrop";backdrop.id="dictBackdrop";
+  backdrop.onclick=closeDict;
+  document.body.appendChild(backdrop);
+  const pop=document.createElement("div");
+  pop.className="dict-pop dict-sheet";pop.id="dictPop";
+  pop.setAttribute("role","dialog");pop.setAttribute("aria-label",word);
+  pop.innerHTML=`<div class="dict-grab" aria-hidden="true"></div>
+    <div class="dict-head"><b>${esc(word)}</b>
+    <button class="dict-x" onclick="closeDict()" aria-label="Close">✕</button></div>
     <div class="dict-body muted">Looking up meaning…</div>`;
   document.body.appendChild(pop);
-  pop.style.left=Math.min(innerWidth-360,Math.max(12,x-40))+"px";
-  pop.style.top=Math.min(innerHeight-340,Math.max(12,y+16))+"px";
+  applyLanguage();
+  wireDictSwipe(pop);
   try{
     const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
+    if(seq!==dictSeq||!pop.isConnected)return;
     dictEntry=d.entry;const e=d.entry;
     pop.querySelector(".dict-body").innerHTML=`
       ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
@@ -1353,12 +1609,33 @@ async function lookupWord(word,x,y){
       ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
       ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
       <div class="dict-foot"><span class="small muted">${e.source==="ai"?"Your API — saved offline":e.source==="glossary"?"Offline glossary":e.cached?"Saved on this phone":"Online — now saved offline"}</span>
-      <button class="btn small" onclick="saveVocab()">Save to Notebook</button></div>`;
+      ${readerState?`<button class="btn" onclick="saveVocab()">Save to Notebook</button>`:""}</div>`;
+    applyLanguage();
   }catch(err){
+    if(seq!==dictSeq||!pop.isConnected)return;
     pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
   }
 }
-function closeDict(){$("#dictPop")?.remove();dictEntry=null}
+function wireDictSwipe(pop){
+  /* Swipe the sheet down to close it, like a native Android bottom sheet. */
+  let startY=null,dy=0;
+  pop.addEventListener("touchstart",e=>{
+    if(pop.scrollTop>0)return;
+    startY=e.touches[0].clientY;dy=0;
+  },{passive:true});
+  pop.addEventListener("touchmove",e=>{
+    if(startY===null)return;
+    dy=e.touches[0].clientY-startY;
+    if(dy>0)pop.style.transform=`translateY(${dy}px)`;
+  },{passive:true});
+  pop.addEventListener("touchend",()=>{
+    if(startY===null)return;
+    startY=null;
+    if(dy>90)closeDict();else pop.style.transform="";
+    dy=0;
+  });
+}
+function closeDict(){$("#dictPop")?.remove();$("#dictBackdrop")?.remove();dictEntry=null;dictSeq++}
 async function saveVocab(){
   if(!dictEntry||!readerState)return;
   const e=dictEntry;
@@ -1369,24 +1646,31 @@ async function saveVocab(){
   readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
   closeDict();
 }
+/* Tap detection: a real tap, not a scroll or a press-and-hold text selection. */
+let tapStart=null;
+document.addEventListener("pointerdown",e=>{
+  tapStart={x:e.clientX,y:e.clientY,t:Date.now()};
+},{passive:true});
+document.addEventListener("click",e=>{
+  if(!readerState)return;
+  if(e.target.closest(".dict-pop,.dict-backdrop"))return;
+  if(e.target.closest(".reader-bar,.reader-hint,.toc,.notes-panel,.pdf-thumbs,button,a,input,textarea,select"))return;
+  const inText=e.target.closest(".textLayer,#pageText");
+  if(!inText){closeDict();return}
+  if(tapStart&&(Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>14||Date.now()-tapStart.t>700))return;
+  /* If the user just selected text (press-and-hold) for Highlight, do not steal it. */
+  const sel=window.getSelection()?.toString().trim()||"";
+  if(sel&&sel.split(/\s+/).length>1)return;
+  const word=wordAtPoint(e.clientX,e.clientY);
+  if(word)lookupWord(word);
+  else closeDict();
+});
 document.addEventListener("dblclick",e=>{
   if(!readerState)return;
   if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
-  const sel=window.getSelection()?.toString().trim();
-  const word=sel&&sel.split(/\s+/).length<=6?sel:wordAtPoint(e.clientX,e.clientY);
-  if(word)lookupWord(word,e.clientX,e.clientY);
-});
-document.addEventListener("click",e=>{
-  if(e.target.closest(".dict-pop"))return;
-  if(!readerState){closeDict();return}
-  /* single click on a word in the PDF text layer also looks it up */
-  if(e.target.closest(".textLayer")&&e.detail===1){
-    const word=wordAtPoint(e.clientX,e.clientY);
-    if(word&&word.length>2)setTimeout(()=>{if(!window.getSelection()?.toString().trim())
-      lookupWord(word,e.clientX,e.clientY)},260);
-    return;
-  }
-  closeDict();
+  const sel=window.getSelection()?.toString().trim()||"";
+  /* Single words already open on tap; double-click is for a short phrase. */
+  if(sel&&sel.includes(" ")&&sel.split(/\s+/).length<=6)lookupWord(sel);
 });
 
 document.addEventListener("keydown",e=>{
@@ -1395,4 +1679,50 @@ document.addEventListener("keydown",e=>{
   if(e.key==="ArrowRight"){readerState.mode==="page"?readerPage(1):gotoChapter(readerState.chapter+1)}
   if(e.key==="ArrowLeft"){readerState.mode==="page"?readerPage(-1):gotoChapter(readerState.chapter-1)}
 });
+
+/* ---------- Android back button ----------
+   Order: dictionary sheet -> dialog -> book detail -> reader panel -> reader ->
+   back to Dashboard -> press again to exit. Uses the Capacitor App plugin when
+   present (native backButton event); otherwise a history sentinel gives the
+   same behaviour in the WebView/browser. */
+let lastRootBack=0;
+function handleBack(){
+  if($("#dictPop")){closeDict();return true}
+  if($("#overlay")){closeModal();return true}
+  if($("#detailPanel")){closeDetail();return true}
+  if(readerState){
+    const r=readerState;
+    if(r.showToc||r.showNotes||r.showThumbs||r.showAa||r.showMore||r.searchHits){
+      r.showToc=r.showNotes=r.showThumbs=r.showAa=r.showMore=false;r.searchHits=null;
+      renderReader();return true;
+    }
+    closeReader();return true;
+  }
+  if(token&&view!=="dashboard"){view="dashboard";filter.q="";render();return true}
+  const now=Date.now();
+  if(now-lastRootBack<2200){
+    const app=window.Capacitor?.Plugins?.App;
+    if(app?.exitApp){app.exitApp();return true}
+    return false; /* browser: let history do its thing */
+  }
+  lastRootBack=now;
+  toast("Press back again to exit");
+  return true;
+}
+(function wireBackButton(){
+  const app=window.Capacitor?.Plugins?.App;
+  if(app?.addListener){
+    app.addListener("backButton",()=>{handleBack()});
+    return;
+  }
+  try{
+    if(!history.state||history.state.afghan!=="sentinel")
+      history.pushState({afghan:"sentinel"},"");
+  }catch(e){}
+  window.addEventListener("popstate",()=>{
+    if(handleBack()){
+      try{history.pushState({afghan:"sentinel"},"")}catch(e){}
+    }
+  });
+})();
 boot();

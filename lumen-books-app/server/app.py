@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.2"
+VERSION = "1.5.3"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -1012,8 +1012,8 @@ def dictionary_lookup(c, word):
         elif " " not in word:
             word = alt
     offline = _offline_entry(word)
-    if offline and not read_api_key():
-        return offline
+    if offline:
+        return offline  # glossary first: never let old cache/AI hide grammar words
     row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
     if row and (row["source"] == "ai" or not read_api_key()):
         d = dict(row); d["word"] = word; d["cached"] = True; return d
@@ -1209,6 +1209,21 @@ def load_demo(c, user):
         ids.append(cur.lastrowid)
         shelf = c.execute("SELECT id FROM shelves WHERE name=?", (genre,)).fetchone()
         if shelf: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (cur.lastrowid, shelf["id"]))
+    # free public-domain starter books (Project Gutenberg, licence stripped)
+    try:
+        man=json.load(open(os.path.join(ROOT,"starter-books","manifest.json"),encoding="utf-8"))
+        for bk in man.get("books",[]):
+            raw=open(os.path.join(ROOT,"starter-books",bk["file"]),"rb").read(); text=raw.decode("utf-8","replace")
+            stored=f"starter_{secrets.token_hex(6)}.txt"
+            open(os.path.join(FILES_DIR,stored),"wb").write(raw)
+            cur=c.execute("""INSERT INTO books(title,author,genre,description,format,file_name,stored_name,
+              file_size,pages,content_text,demo,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)""",
+              (bk["title"],bk["author"],"English Learning",
+               f"Free public-domain starter book · Level {bk.get('level','')} · Source: {bk.get('source_url','')}",
+               "txt",bk["file"],stored,len(raw),max(1,len(text)//3000),text,now_iso()))
+            ids.append(cur.lastrowid)
+    except Exception:
+        pass
     c.execute("UPDATE books SET status='reading', progress=35 WHERE id=?", (ids[0],))
     c.execute("UPDATE books SET favorite=1 WHERE id=?", (ids[1],))
     log_activity(c, "Loaded demonstration books")

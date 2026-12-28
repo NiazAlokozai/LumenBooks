@@ -1,22 +1,242 @@
-/* Afghan Reader Android — phone layout tweaks on top of the shared design. */
-body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-@media(max-width:760px){
-  .topbar{flex-wrap:wrap;gap:8px}
-  .topbar h2{font-size:19px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:16px 12px}
-  .cover-row{grid-auto-columns:128px}
-  .auth-card{width:min(440px,94vw)}
-  .reader-bar,.aa-panel{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
-  .reader-bar>*{flex:0 0 auto}
-  .modal{width:min(560px,94vw);max-height:92vh;overflow:auto}
-  .detail-panel{width:min(440px,96vw)}
-  .stat-strip{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  button,.nav-item,.book-card{-webkit-tap-highlight-color:transparent}
+/* Afghan Reader Android — proper phone layout.
+   Bottom navigation instead of the desktop sidebar, 44px+ touch targets,
+   compact reader bar, dictionary as a bottom sheet, safe-area insets.
+   Golden/dark identity and EN/PS/DA (RTL) come from app.css + i18n.js. */
+:root{
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --bnav-h:64px;
 }
-@media(max-width:980px){
-  .auth{flex-direction:column;justify-content:flex-start;overflow-y:auto;padding:56px 14px 28px;gap:6px}
-  .auth-map{position:relative;inset:auto;width:min(430px,94vw);opacity:1;display:block}
+html{-webkit-text-size-adjust:100%}
+body{padding-top:var(--safe-top);overscroll-behavior-y:none}
+button,.nav-item,.book-card,.bnav-item,.qchip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#toast{pointer-events:none;opacity:0;transition:transform .32s cubic-bezier(.2,.85,.25,1),opacity .25s}
+#toast.show{opacity:1}
+.m-only{display:none!important}
+.bottom-nav,.quick-chips,.m-searchbar{display:none}
+.reader-more{display:contents}
+.more-links{display:flex;gap:10px;flex-wrap:wrap}
+.more-links .btn{flex:1 1 140px}
+.import-steps{line-height:1.65;color:var(--muted);padding-inline-start:22px;margin:10px 0 4px}
+.import-steps li{margin:4px 0}
+
+/* ---------- dictionary bottom sheet (all widths: this is the Android app) ---------- */
+.dict-backdrop{position:fixed;inset:0;z-index:118;background:rgba(6,4,2,.55);
+  backdrop-filter:blur(2px);animation:fade .18s both}
+.dict-sheet{left:0;right:0;bottom:0;top:auto;width:auto;max-width:640px;margin:0 auto;
+  border-radius:22px 22px 0 0;border-bottom:0;
+  padding:10px 22px calc(20px + var(--safe-bottom));
+  max-height:74dvh;overflow-y:auto;overscroll-behavior:contain;
+  animation:sheetUp .28s cubic-bezier(.2,.85,.25,1) both}
+@keyframes sheetUp{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}
+.dict-grab{width:44px;height:5px;border-radius:99px;background:rgba(242,176,78,.45);margin:2px auto 12px}
+.dict-sheet .dict-head b{font-size:30px}
+.dict-sheet .dict-x{width:44px;height:44px;font-size:19px;border-radius:50%;
+  background:rgba(240,220,190,.08);display:grid;place-items:center}
+.dict-sheet .dict-row{grid-template-columns:112px 1fr;padding:11px 0;font-size:16.5px;line-height:1.55}
+.dict-sheet .dict-rtl{font-size:21px}
+.dict-sheet .dict-foot .btn{min-height:48px;padding:12px 20px}
+.reader-hint{display:flex;align-items:center;gap:10px;padding:8px 14px;
+  background:rgba(224,138,46,.16);color:#ffd9a3;font-size:14px;line-height:1.45;
+  border-bottom:1px solid rgba(242,176,78,.3)}
+.reader-hint span{flex:1}
+.reader-hint button{background:none;border:0;color:#ffd9a3;width:44px;height:44px;font-size:17px;flex:0 0 44px}
+
+/* ---------- phones & small tablets ---------- */
+@media(max-width:860px){
+  .m-only{display:revert!important}
+  .fab.m-only,.m-icon-btn.m-only{display:grid!important}
+  .reader-bar .btn.m-only{display:inline-flex!important}
+  .desk-only{display:none!important}
+  /* desktop sidebar squeeze is gone */
+  .sidebar{display:none!important}
+  .shell{display:block;min-height:100dvh}
+  .main{padding:0 16px calc(var(--bnav-h) + var(--safe-bottom) + 34px);
+    padding-inline-start:calc(16px + var(--safe-left));
+    padding-inline-end:calc(16px + var(--safe-right))}
+
+  /* compact top app bar */
+  .topbar{gap:8px;padding:calc(10px + var(--safe-top)) 0 12px;margin-bottom:14px;flex-wrap:nowrap}
+  .m-brand{background:none;border:0;padding:6px 2px;min-height:44px;text-align:start}
+  .m-brand .wm{font-size:14.5px;letter-spacing:.13em;color:#f4e9d4;white-space:nowrap}
+  html[data-theme="light"] .m-brand .wm{color:#2c2114}
+  .topbar h2{display:none}
+  .topbar .view-toggle,.topbar .searchbox{display:none}
+  .m-icon-btn{width:48px;height:48px;flex:0 0 48px;border-radius:12px;display:grid;place-items:center;
+    background:var(--surface2);color:var(--text);border:1px solid var(--border2)}
+  .m-icon-btn svg.ic{width:21px;height:21px}
+  .import-btn{min-height:48px;padding:10px 16px;border-radius:12px;white-space:nowrap}
+
+  /* swipeable section chips (all sidebar destinations) */
+  .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .quick-chips::-webkit-scrollbar{display:none}
+  .qchip{flex:0 0 auto;min-height:44px;padding:10px 16px;border-radius:99px;font-weight:650;font-size:14px;
+    background:var(--surface);color:var(--muted);border:1px solid var(--border2)}
+  .qchip.active{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--accent-ink);border-color:transparent}
+
+  /* search screen */
+  .m-searchbar{display:flex;gap:10px;margin-bottom:16px}
+  .m-searchbox{flex:1;width:auto;min-width:0}
+  .m-searchbar .btn{min-height:52px;padding:12px 20px}
+
+  /* bottom navigation */
+  .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;
+    background:linear-gradient(180deg,#1d1611,#120e0b);
+    border-top:1px solid #3a2b1d;box-shadow:0 -12px 34px rgba(0,0,0,.5);
+    padding:6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left))}
+  .bnav-item{flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    background:none;border:0;border-radius:14px;color:#a08b6d;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+  .bnav-item svg.ic{width:23px;height:23px}
+  .bnav-item.active{color:#ffd9a3;background:rgba(224,138,46,.16)}
+  .bnav-item:active{background:rgba(224,138,46,.24)}
+
+  /* import FAB */
+  .fab{position:fixed;inset-inline-end:calc(18px + var(--safe-right));
+    bottom:calc(var(--bnav-h) + var(--safe-bottom) + 18px);z-index:49;
+    width:60px;height:60px;border-radius:50%;border:0;display:grid;place-items:center;
+    background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--accent-ink);
+    box-shadow:0 14px 34px rgba(224,138,46,.45)}
+  .fab svg.ic{width:28px;height:28px;stroke-width:2.4}
+
+  /* touch targets everywhere */
+  .btn{min-height:48px}
+  .btn.small{min-height:44px;padding:10px 14px;font-size:14px}
+  .input,select.input,textarea.input{min-height:52px;font-size:16px;padding:13px 14px}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1;min-height:48px}
+  .see{min-height:44px;padding:10px 6px!important}
+  .chip{min-height:36px;padding:7px 13px}
+  .lang-select{min-height:48px;font-size:16px}
+  label.f{margin-top:20px}
+
+  /* library */
+  .dash-head h2{font-size:27px}
+  .dash-head p{font-size:15px}
+  .stat-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;padding:16px 2px}
+  .stat-strip .st{padding:0 8px;border-inline-end:0}
+  .stat-strip .n{font-size:24px}
+  .grid{grid-template-columns:repeat(2,1fr);gap:22px 14px}
+  .row-scroll{grid-auto-columns:150px;gap:14px}
+  .row-scroll.wide{grid-auto-columns:164px}
+  .book-under .t{font-size:15.5px}
+  .fav-btn{width:44px;height:44px;opacity:1;font-size:19px}
+  .continue-btn{opacity:1;transform:none;min-height:44px}
+  .toolbar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+  .toolbar::-webkit-scrollbar{display:none}
+  .toolbar .input{flex:0 0 auto;min-height:48px;font-size:15px}
+  .list-row{gap:12px;padding:12px}
+  .list-row .cover-wrap{width:62px;flex-basis:62px}
+  .author-grid{grid-template-columns:1fr}
+  .author-card{min-height:76px;padding:15px}
+  .empty{padding:40px 14px}
+  .fmt-pick{min-height:60px;padding:12px 20px}
+  .dropzone{padding:22px 16px}
+  .card{padding:18px 16px}
+  .card:has(table.tbl){overflow-x:auto}
+  table.tbl{min-width:520px}
+  .update-banner{margin:12px 0 0}
+
+  /* dialogs become bottom sheets; detail becomes a full screen */
+  .overlay{align-items:flex-end;padding:0}
+  .modal,.modal.wide{width:100%;max-width:none;max-height:92dvh;overflow-y:auto;
+    border-radius:22px 22px 0 0;padding:24px 20px calc(24px + var(--safe-bottom))}
+  .import-grid{grid-template-columns:1fr 1fr;gap:12px}
+  .import-card{min-height:150px;padding:20px 12px}
+  .detail-panel{width:100%;padding:calc(16px + var(--safe-top)) 18px calc(40px + var(--safe-bottom))}
+  .detail-cover{width:150px;flex-basis:150px}
+  .detail-panel h2{font-size:25px}
+  .meta-rows .mk{width:112px;flex-basis:112px}
+
+  /* auth / welcome (golden map stays) */
+  .auth{flex-direction:column;justify-content:flex-start;overflow-y:auto;
+    padding:calc(52px + var(--safe-top)) 14px calc(28px + var(--safe-bottom));gap:6px}
+  .auth-map{position:relative;inset:auto;width:min(400px,94vw);opacity:1;display:block}
   .auth-map svg{width:100%}
   .map-caption{display:block;text-align:center}
-  .auth-card{width:min(440px,94vw);padding:30px 24px 26px}
+  .auth-card{width:min(440px,96vw);padding:28px 22px 24px}
+  .auth-card .btn{min-height:54px;font-size:16.5px}
+  .auth-lang{top:calc(12px + var(--safe-top))}
+
+  /* ---------- reader: compact bar + More panel ---------- */
+  .reader{height:100dvh}
+  .reader-bar{flex-wrap:wrap;gap:6px;padding:calc(6px + var(--safe-top)) 10px 8px}
+  .reader-bar .btn.small{min-height:44px;min-width:44px;padding:9px 12px}
+  .reader-bar select{min-height:44px;font-size:15px}
+  .r-back-label{display:none}
+  .r-title{max-width:104px;font-size:15px}
+  .r-timer{display:none}
+  .r-pagebox input{min-height:44px;font-size:16px}
+  .r-font{font-weight:800}
+  .reader-more{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;align-items:center;
+    padding-top:8px;border-top:1px solid rgba(240,220,190,.14)}
+  .reader-more.open{display:flex}
+  .pdf-search{flex:1 1 220px}
+  .pdf-search input{flex:1;min-height:44px;font-size:16px;width:auto;min-width:120px}
+  .aa-panel{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;padding:16px}
+  .aa-panel .btn.small{min-height:48px;min-width:56px;font-size:16px}
+  .aa-field select{width:100%;min-height:48px;font-size:15px}
+  .page-wrap{padding:16px 10px calc(44px + var(--safe-bottom))}
+  .reader[data-rtheme="sepia"] .page,
+  .reader[data-rtheme="light"] .page,
+  .reader[data-rtheme="dark"] .page{padding:30px 20px}
+  .page{max-width:100%}
+  .reader-foot{gap:8px;flex-wrap:wrap}
+  .reader-foot .btn{min-height:52px;flex:1}
+  .pdf-scroll{padding:16px 6px calc(30px + var(--safe-bottom))}
+  /* reader panels slide over the page instead of squeezing it */
+  .toc,.notes-panel{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:95;
+    width:min(360px,92vw);flex:none;
+    padding:calc(18px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
+    box-shadow:24px 0 60px rgba(0,0,0,.55)}
+  .notes-panel{inset-inline-start:auto;inset-inline-end:0;box-shadow:-24px 0 60px rgba(0,0,0,.55)}
+  [dir="rtl"] .toc{box-shadow:-24px 0 60px rgba(0,0,0,.55)}
+  [dir="rtl"] .notes-panel{box-shadow:24px 0 60px rgba(0,0,0,.55)}
+  .toc button{min-height:52px;font-size:15.5px}
+  .panel-x{float:inline-end;width:44px;height:44px;border-radius:50%;border:1px solid var(--border2);
+    background:var(--surface2);color:var(--text);font-size:17px}
+  .pdf-thumbs{position:fixed;left:0;right:0;bottom:0;z-index:94;width:auto;flex:none;
+    flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:12px 12px calc(12px + var(--safe-bottom));
+    background:rgba(18,14,11,.96)}
+  .pdf-thumb{min-height:44px}
+  .pdf-thumb canvas{width:76px}
+
+  #toast{bottom:calc(var(--bnav-h) + var(--safe-bottom) + 22px);width:max-content}
+  .cover-note{bottom:calc(var(--bnav-h) + var(--safe-bottom) + 16px)!important}
+}
+@media(max-width:380px){
+  .import-grid{grid-template-columns:1fr}
+  .import-card{min-height:0}
+  .r-title{max-width:76px}
+  .stat-strip{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ---------- mission: onboarding, daily word, flashcards ---------- */
+.onboard{margin:16px 0 4px;padding:14px 16px;border:1px solid rgba(242,176,78,.35);border-radius:14px;
+  background:rgba(224,138,46,.09);text-align:start;line-height:1.9;font-size:14.5px;color:#f0e2c8}
+.onboard span[dir="rtl"]{color:#f2b04e}
+.onboard-note{color:#c9b896;font-size:13px}
+.daily-word{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0 4px;padding:18px 20px;
+  border:1px solid rgba(242,176,78,.4);border-radius:16px;
+  background:linear-gradient(120deg,rgba(224,138,46,.18),rgba(224,138,46,.05))}
+.dw-label{font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--accent2)}
+.dw-word{font-family:var(--serif);font-size:34px;font-weight:700;line-height:1.15;color:var(--text)}
+.dw-actions{display:flex;gap:10px;flex-wrap:wrap;margin-inline-start:auto}
+.flash-card-wrap{margin-bottom:18px}
+.flash-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  width:100%;min-height:190px;padding:26px 20px;border-radius:18px;cursor:pointer;text-align:center;
+  border:1.5px solid rgba(242,176,78,.45);color:#f3e7cf;
+  background:linear-gradient(160deg,#2b1f10,#1a130c);box-shadow:var(--card-shadow)}
+.flash-card:active{transform:scale(.99)}
+.fc-word{font-family:var(--serif);font-size:42px;font-weight:700;color:#ffd9a3}
+.fc-hint{color:#a08b6d;font-size:14px}
+.fc-meaning{font-size:18px;line-height:1.75}
+.fc-nav{display:flex;gap:10px;margin-top:14px}
+.fc-nav .btn{flex:1;min-height:52px}
+@media(max-width:860px){
+  .dw-actions{margin-inline-start:0;width:100%}
+  .dw-actions .btn{flex:1;min-height:52px}
+  .fc-word{font-size:38px}
 }
