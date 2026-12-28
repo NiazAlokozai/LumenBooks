@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -820,9 +820,19 @@ def _ai_dictionary(c, word):
     except Exception:
         return None
 def dictionary_lookup(c, word):
-    word = re.sub(r"[^A-Za-z'\-]", "", (word or "").strip().lower()).strip("'-")
-    if not word or len(word) > 40:
-        raise ApiError(400, "Select one English word first.")
+    # One word by click, or a short phrase by selecting text in the reader.
+    word = re.sub(r"\s+", " ", (word or "").strip().lower()).strip("'- ")
+    if not word or len(word) > 60 or len(word.split()) > 6:
+        raise ApiError(400, "Select one English word or a short phrase first.")
+    # Glossary keys keep their original punctuation (e.g. "good idea.");
+    # also try the punctuation-free form a reader selection would give.
+    if word not in glossary():
+        alt = re.sub(r"[^a-z0-9' \-]", "", word).strip("'- ")
+        alt = re.sub(r"\s+", " ", alt)
+        if alt in glossary():
+            word = alt
+        elif " " not in word:
+            word = alt
     row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
     if row and (row["source"] == "ai" or not read_api_key()):
         d = dict(row); d["word"] = word; d["cached"] = True; return d

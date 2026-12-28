@@ -201,10 +201,12 @@ def main():
         # dictionary: offline glossary + cache
         import json as _json
         gloss = _json.load(open(os.path.join(ROOT,"server","glossary.json"), encoding="utf-8"))
-        check("glossary 500+ words", len(gloss) >= 500, str(len(gloss)))
+        check("glossary 10000+ words", len(gloss) >= 10000, str(len(gloss)))
         ent = req("/api/dictionary?word=remarkable")["entry"]
         check("dictionary epub word en/ps/ur", bool(ent.get("en")) and bool(ent.get("ps")) and bool(ent.get("ur")), str(ent))
         check("dictionary glossary ps/ur", bool(ent["en"]) and bool(ent["ps"]) and bool(ent["ur"]))
+        phrase = req("/api/dictionary?word=figure%20out")["entry"]
+        check("dictionary phrase offline", bool(phrase.get("ps")) and bool(phrase.get("ur")), str(phrase))
         ent2 = req("/api/dictionary?word=Remarkable")["entry"]
         check("dictionary cached", bool(ent2.get("cached")) and ent2["ps"] == ent["ps"])
         # dictionary API key: save masked, never in backup, remove

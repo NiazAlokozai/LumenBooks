@@ -76,6 +76,11 @@ Automatic checking can be turned off in Settings → Updates.
    short notes — installed apps will remind their users to update.
 
 
+## Version 1.4.0 — big offline dictionary
+
+- Offline dictionary now has **10,283 words and phrases** with English, Pashto and Urdu meanings (user vocabulary file merged: 9,349 rows).
+- Select a short phrase in the reader (up to 6 words) and double-click to see its meaning offline too.
+
 ## Version 1.3.0 — ePUB first-class
 
 - Import Books shows **PDF** and **ePUB** options with their icons; both open inside Afghan Reader.

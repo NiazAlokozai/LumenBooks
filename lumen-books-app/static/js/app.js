@@ -1238,7 +1238,7 @@ function wordAtPoint(x,y){
 let dictEntry=null;
 async function lookupWord(word,x,y){
   word=(word||"").trim();
-  if(!/^[A-Za-z][A-Za-z'-]{1,39}$/.test(word))return;
+  if(!/^[A-Za-z][A-Za-z0-9' ,.!?/-]{1,59}$/.test(word)||word.split(/\s+/).length>6)return;
   closeDict();
   const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
   pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
@@ -1277,7 +1277,7 @@ document.addEventListener("dblclick",e=>{
   if(!readerState)return;
   if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
   const sel=window.getSelection()?.toString().trim();
-  const word=sel&&!/\s/.test(sel)?sel:wordAtPoint(e.clientX,e.clientY);
+  const word=sel&&sel.split(/\s+/).length<=6?sel:wordAtPoint(e.clientX,e.clientY);
   if(word)lookupWord(word,e.clientX,e.clientY);
 });
 document.addEventListener("click",e=>{
