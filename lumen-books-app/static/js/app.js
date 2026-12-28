@@ -4,7 +4,7 @@
    Dark by default; light is an option in Settings. No lamp, no mascot. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let token=localStorage.getItem("lumen_token")||"", me="", books=[], shelves=[], dash=null, settings={};
+let token=localStorage.getItem("lumen_token")||sessionStorage.getItem("lumen_token")||"", me="", books=[], shelves=[], dash=null, settings={};
 let view="dashboard", filter={status:"",shelf:"",format:"",genre:"",author:"",sort:"added",mode:"grid",q:""};
 let navSeq=0, readerState=null, timerInt=null;
 /* Appearance: dark default for everyone; only an explicit saved "light" stays light. */
@@ -114,7 +114,7 @@ async function boot(){
   const st=await api("/api/status").catch(()=>({setup_done:false}));
   if(!st.setup_done) return renderAuth(true);
   if(!token) return renderAuth(false);
-  try{await loadAll();render()}catch(e){token="";localStorage.removeItem("lumen_token");renderAuth(false)}
+  try{await loadAll();render()}catch(e){token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
 }
 async function loadBooks(){const d=await api("/api/books");books=d.books;shelves=d.shelves}
 async function loadAll(){await loadBooks();const d=await api("/api/dashboard");dash=d.dashboard;settings=d.settings;
@@ -241,25 +241,37 @@ function renderAuth(setup){
       :"Welcome back to your library."}</p>
     ${setup?`<label class="f">Your name</label><input class="input" id="au_name" placeholder="Reader">
     <label class="f">Library name</label><input class="input" id="au_app" value="My Library">`:""}
-    <label class="f">Username</label><input class="input" id="au_user" value="admin" autocomplete="username">
+    <label class="f">Username</label><input class="input" id="au_user" value="${esc(localStorage.getItem("lumen_username")||"admin")}" autocomplete="username">
     <label class="f">Password</label><input class="input" id="au_pass" type="password" autocomplete="${setup?"new-password":"current-password"}"
       onkeydown="if(event.key==='Enter')doAuth(${setup})">
-    <button class="btn" style="width:100%;margin-top:24px;padding:13px" onclick="doAuth(${setup})">${setup?"Create my library":"Sign in"}</button>
+    <label style="display:flex;gap:9px;align-items:flex-start;margin-top:18px;cursor:pointer;line-height:1.5;text-align:left">
+      <input type="checkbox" id="au_keep" checked style="margin-top:3px;width:17px;height:17px;accent-color:#f5a623">
+      <span>Keep me signed in on this computer<br>
+      <span class="small" style="color:#8d7a5c">No password needed next time. Untick on a shared computer.</span></span></label>
+    <button class="btn" style="width:100%;margin-top:20px;padding:13px" onclick="doAuth(${setup})">${setup?"Create my library":"Sign in"}</button>
     <p class="small" style="color:#8d7a5c;margin-top:18px">Private and offline — nothing leaves this computer.</p>
   </div></div>`;
   applyLanguage();
 }
 async function doAuth(setup){
   try{
-    const body={username:$("#au_user").value,password:$("#au_pass").value};
+    const keep=$("#au_keep")?$("#au_keep").checked:true;
+    const body={username:$("#au_user").value,password:$("#au_pass").value,keep_signed_in:keep};
     if(setup){body.name=$("#au_name").value;body.app_name=$("#au_app").value}
     const d=await api(setup?"/api/setup":"/api/login",{method:"POST",body});
-    token=d.token;me=d.name;localStorage.setItem("lumen_token",token);
+    token=d.token;me=d.name;
+    localStorage.setItem("lumen_username",body.username.trim());
+    if(keep){localStorage.setItem("lumen_token",token);sessionStorage.removeItem("lumen_token")}
+    else{sessionStorage.setItem("lumen_token",token);localStorage.removeItem("lumen_token")}
     await loadAll();view="dashboard";render();toast("Welcome to your library");
   }catch(e){toast(e.message)}
 }
 async function signOut(){await api("/api/logout",{method:"POST",body:{}}).catch(()=>{});
-  token="";localStorage.removeItem("lumen_token");renderAuth(false)}
+  token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
+async function signOutEverywhere(){
+  if(!confirm("Sign out on every computer? You will need your password next time, everywhere."))return;
+  await api("/api/logout-all",{method:"POST",body:{}}).catch(()=>{});
+  token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
 /* ---------- shell: dark library sidebar + top bar ---------- */
 function navBtn(v,icon,label,count){
   return `<button class="nav-item ${view===v?"active":""}" onclick="go('${v}')">${ic(icon)}<span>${label}</span>
@@ -954,6 +966,11 @@ function vSettings(){
       ${settings.dict_api_key_set?`<button class="btn danger" onclick="removeDictApi()">Remove key</button>`:""}
     </div>
     <p class="small muted" id="dictApiMsg" style="margin-top:11px"></p></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
+    <p class="muted" style="line-height:1.65">With <b>Keep me signed in</b> ticked on the sign-in screen, this computer
+    stays signed in for 90 days and renews while you use it — no password every time.
+    Sign out any time from the sidebar.</p>
+    <button class="btn danger" onclick="signOutEverywhere()">Sign out everywhere</button></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">About</h3>
     <div class="wm" style="font-size:26px">AFGHAN <b>READER</b></div>
     <p class="muted" style="line-height:1.7;margin-top:10px">

@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -51,7 +51,7 @@ def init_db():
         c.executescript("""
         CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, name TEXT,
           password_hash TEXT, salt TEXT, role TEXT DEFAULT 'admin', created_at TEXT);
-        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT, expires_at TEXT DEFAULT '', persistent INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY, title TEXT, author TEXT DEFAULT '',
           publisher TEXT DEFAULT '', year TEXT DEFAULT '', isbn TEXT DEFAULT '', language TEXT DEFAULT '',
@@ -72,6 +72,18 @@ def init_db():
           ps TEXT DEFAULT '', ur TEXT DEFAULT '', phonetic TEXT DEFAULT '', example TEXT DEFAULT '',
           source TEXT DEFAULT '', created_at TEXT);
         """)
+        scols = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
+        if "expires_at" not in scols:
+            c.execute("ALTER TABLE sessions ADD COLUMN expires_at TEXT DEFAULT ''")
+        if "persistent" not in scols:
+            c.execute("ALTER TABLE sessions ADD COLUMN persistent INTEGER DEFAULT 0")
+        # Migrate legacy plaintext session tokens to SHA-256 hashes in place,
+        # so an already signed-in computer stays signed in after the update.
+        for r in c.execute("SELECT token FROM sessions").fetchall():
+            t = r[0]
+            if t and not re.fullmatch(r"[0-9a-f]{64}", t):
+                c.execute("UPDATE OR IGNORE sessions SET token=? WHERE token=?",
+                          (hashlib.sha256(t.encode()).hexdigest(), t))
         cols = {r[1] for r in c.execute("PRAGMA table_info(books)")}
         if "cover_source" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN cover_source TEXT DEFAULT ''")
@@ -110,6 +122,18 @@ def public_settings(c):
 def hash_password(pw, salt=None):
     salt = salt or secrets.token_hex(16)
     return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 120000).hex(), salt
+# --- sessions: random token to the client, only its SHA-256 hash is stored.
+# "Keep me signed in" = persistent 90-day session; otherwise 12-hour session.
+SESSION_DAYS_PERSISTENT = 90
+SESSION_HOURS = 12
+def token_hash(tok): return hashlib.sha256((tok or "").encode()).hexdigest()
+def create_session(c, user_id, keep):
+    tok = secrets.token_urlsafe(32)
+    exp = datetime.now() + (timedelta(days=SESSION_DAYS_PERSISTENT) if keep
+                            else timedelta(hours=SESSION_HOURS))
+    c.execute("INSERT INTO sessions(token,user_id,created_at,expires_at,persistent) VALUES(?,?,?,?,?)",
+              (token_hash(tok), user_id, now_iso(), exp.strftime("%Y-%m-%d %H:%M:%S"), 1 if keep else 0))
+    return tok, exp
 class ApiError(Exception):
     def __init__(self, code, msg): self.code, self.msg = code, msg
 def log_activity(c, text): c.execute("INSERT INTO activity(text,created_at) VALUES(?,?)", (text, now_iso()))
@@ -1126,8 +1150,23 @@ class Handler(BaseHTTPRequestHandler):
         token = (self.headers.get("Authorization") or "").replace("Bearer ", "").strip()
         if not token:
             q = parse_qs(urlparse(self.path).query); token = (q.get("token") or [""])[0]
-        r = c.execute("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?", (token,)).fetchone()
-        return dict(r) if r else None
+        if not token: return None
+        th = token_hash(token)
+        r = c.execute("SELECT u.*, s.expires_at AS _exp, s.persistent AS _pers FROM sessions s "
+                      "JOIN users u ON u.id=s.user_id WHERE s.token=?", (th,)).fetchone()
+        if not r: return None
+        exp = r["_exp"] or ""
+        if exp and exp < now_iso():
+            c.execute("DELETE FROM sessions WHERE token=?", (th,)); return None
+        if r["_pers"]:
+            # Sliding renewal: keep an actively used sign-in alive (90 days).
+            try:
+                left = datetime.strptime(exp, "%Y-%m-%d %H:%M:%S") - datetime.now()
+                if left < timedelta(days=30):
+                    new_exp = (datetime.now() + timedelta(days=SESSION_DAYS_PERSISTENT)).strftime("%Y-%m-%d %H:%M:%S")
+                    c.execute("UPDATE sessions SET expires_at=? WHERE token=?", (new_exp, th))
+            except Exception: pass
+        d = dict(r); d.pop("_exp", None); d.pop("_pers", None); return d
     def require(self, c):
         u = self.user(c)
         if not u: raise ApiError(401, "Please sign in.")
@@ -1175,23 +1214,27 @@ class Handler(BaseHTTPRequestHandler):
                             (username, name, h, salt, now_iso()))
             set_setting(c, "setup_done", "1")
             if data.get("app_name"): set_setting(c, "app_name", data["app_name"].strip())
-            token = secrets.token_hex(24)
-            c.execute("INSERT INTO sessions VALUES(?,?,?)", (token, cur.lastrowid, now_iso()))
+            keep = data.get("keep_signed_in", True) is not False
+            token, exp = create_session(c, cur.lastrowid, keep)
             maybe_auto_backup(c)
-            return self.send_json({"token": token, "name": name})
+            return self.send_json({"token": token, "name": name, "keep_signed_in": keep, "expires_at": exp.strftime("%Y-%m-%d %H:%M:%S")})
         if path == "/api/login" and method == "POST":
             r = c.execute("SELECT * FROM users WHERE username=?", ((data.get("username") or "").strip(),)).fetchone()
             if not r: raise ApiError(401, "Wrong username or password.")
             h, _ = hash_password(data.get("password") or "", r["salt"])
             if not secrets.compare_digest(h, r["password_hash"]): raise ApiError(401, "Wrong username or password.")
-            token = secrets.token_hex(24)
-            c.execute("INSERT INTO sessions VALUES(?,?,?)", (token, r["id"], now_iso()))
+            keep = data.get("keep_signed_in", True) is not False
+            token, exp = create_session(c, r["id"], keep)
             maybe_auto_backup(c, dict(r))
-            return self.send_json({"token": token, "name": r["name"]})
+            return self.send_json({"token": token, "name": r["name"], "keep_signed_in": keep, "expires_at": exp.strftime("%Y-%m-%d %H:%M:%S")})
         user = self.require(c)
         if path == "/api/logout":
-            token = (self.headers.get("Authorization") or "").replace("Bearer ", "")
-            c.execute("DELETE FROM sessions WHERE token=?", (token,)); return self.send_json({"ok": True})
+            token = (self.headers.get("Authorization") or "").replace("Bearer ", "").strip()
+            c.execute("DELETE FROM sessions WHERE token=?", (token_hash(token),))
+            return self.send_json({"ok": True})
+        if path == "/api/logout-all" and method == "POST":
+            c.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],))
+            return self.send_json({"ok": True})
         if path == "/api/dashboard":
             maybe_auto_backup(c, user)
             return self.send_json({"dashboard": dashboard(c), "settings": public_settings(c)})

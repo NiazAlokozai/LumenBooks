@@ -292,6 +292,36 @@ def main():
             try: proc2.wait(timeout=5)
             except Exception: proc2.kill()
             mock.shutdown(); shutil.rmtree(tmp2, ignore_errors=True)
+        # --- Keep me signed in ---
+        import sqlite3 as _sq, hashlib as _hl
+        keep = req("/api/login", {"username": "admin", "password": "test1234", "keep_signed_in": True})
+        check("keep-signed-in login", keep.get("keep_signed_in") is True and bool(keep.get("expires_at")))
+        sess = req("/api/login", {"username": "admin", "password": "test1234", "keep_signed_in": False})
+        check("session-only login", sess.get("keep_signed_in") is False)
+        check("persistent expiry ~90d, session ~12h", keep["expires_at"] > sess["expires_at"])
+        _c = _sq.connect(os.path.join(app, "data", "lumen.db"))
+        _rows = [r[0] for r in _c.execute("SELECT token FROM sessions")]
+        check("tokens stored hashed only", keep["token"] not in _rows and sess["token"] not in _rows
+              and _hl.sha256(keep["token"].encode()).hexdigest() in _rows)
+        _saved = token; token = keep["token"]
+        check("persistent token works", req("/api/status").get("user") == "Reader")
+        token = sess["token"]
+        req("/api/logout", {})
+        try:
+            req("/api/books"); check("sign out clears session", False)
+        except AssertionError:
+            check("sign out clears session", True)
+        token = keep["token"]
+        check("other session survives one sign-out", req("/api/status").get("user") == "Reader")
+        # expiry: force-expire then token must be rejected and removed
+        _c.execute("UPDATE sessions SET expires_at='2000-01-01 00:00:00' WHERE token=?",
+                   (_hl.sha256(keep["token"].encode()).hexdigest(),)); _c.commit()
+        check("expired persistent token rejected", req("/api/status").get("user") is None)
+        # sign out everywhere
+        k2 = req("/api/login", {"username": "admin", "password": "test1234", "keep_signed_in": True})
+        token = k2["token"]; req("/api/logout-all", {})
+        check("sign out everywhere revokes", req("/api/status").get("user") is None)
+        _c.close(); token = _saved
         # offline: unreachable update URL never raises, no banner
         tmp3 = tempfile.mkdtemp(prefix="lumen-off-")
         env = dict(os.environ, LUMEN_UPDATE_API_URL="http://127.0.0.1:9/latest",

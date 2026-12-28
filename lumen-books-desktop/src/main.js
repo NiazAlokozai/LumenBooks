@@ -85,7 +85,21 @@ function stagePayload(src) {
 }
 
 // -------------------------------------------------------------- backend
-function freePort() {
+// Prefer a FIXED port: the sign-in token lives in localStorage, which the
+// browser scopes to the origin (127.0.0.1:<port>). A random port every
+// launch would lose "Keep me signed in" and ask for the password again.
+function tryPort(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(null));
+    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(port)));
+  });
+}
+async function freePort() {
+  for (let port = 8777; port <= 8786; port++) {
+    const got = await tryPort(port);
+    if (got) return got;
+  }
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.once('error', reject);
