@@ -32,6 +32,12 @@ cd lumen-books-app && python server/app.py   # http://127.0.0.1:8777
 ```
 
 
+## Version 1.5.0 — 12,880-word offline dictionary + golden map login
+
+- Offline dictionary now has **12,880 words** with English, Pashto and Urdu meanings — about **2,000 more reader words** added, all available offline (EN/PS/UR).
+- Login screen now shows a **golden animated map of Afghanistan**.
+- Final polish and bug fixes across the library, readers and splash screen. Library, login and settings are preserved.
+
 ## Version 1.4.1 — name fix
 
 - Starting (splash) screen now says **AFGHAN READER**; remaining old-name text in the PDF reader and launcher cleaned up. Library, login and settings are preserved.

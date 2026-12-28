@@ -93,7 +93,7 @@ function bookCard(b,opts={}){
   const prog=Math.round(b.progress||0);
   const pill=b.status==="reading"?`<span class="status-pill reading">Reading</span>`
     :b.status==="completed"?`<span class="status-pill finished">Finished ✓</span>`:"";
-  return `<article class="book-card" style="animation-delay:${(opts.i||0)*35}ms" onclick="openDetail(${b.id})">
+  return `<article class="book-card" style="animation-delay:${Math.min(opts.i||0,12)*35}ms" onclick="openDetail(${b.id})">
     <div class="cover-wrap">${coverHtml(b)}
       <span class="fmt-chip">${esc(b.format.toUpperCase())}</span>
       <button class="fav-btn ${b.favorite?"on":""}" title="Favorite"
@@ -231,8 +231,87 @@ async function backfillPdfCovers(){
   note.remove();coverQueueRunning=false;
   if(done){await loadBooks();render();toast(`Real book covers added: ${done}`)}
 }
+/* ---------- golden Afghanistan map for the welcome screen ----------
+   Hand-drawn simplified outline (lon/lat projected), layered SVG:
+   land + graticule, rivers, animated routes, Hindu Kush, trees, cities.
+   Subtle 3D tilt + parallax follows the mouse; the form stays on top. */
+function afghanMapSvg(){
+  const land="M41 334 L20 285 L17 220 L27 163 L41 137 L65 118 L95 103 L129 76 L173 57 L218 42 L252 46 L289 38 L313 27 L347 49 L374 61 L411 53 L459 46 L445 65 L425 87 L391 110 L377 141 L391 163 L357 186 L323 205 L299 243 L282 281 L221 319 L139 338 Z";
+  const mt=(x,y,s=1)=>`<g class="map-mt" transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-13 9 L0 -13 L13 9 Z"/><path class="snow" d="M-4.5 -5 L0 -13 L4.5 -5 L1.8 -7 L0 -4.6 L-1.8 -7 Z"/></g>`;
+  const tree=(x,y)=>`<g class="map-tree" transform="translate(${x} ${y})">
+    <circle cx="0" cy="-7" r="6"/><circle cx="-5" cy="-3" r="4"/><circle cx="5" cy="-3" r="4"/>
+    <path d="M0 -2 V7"/></g>`;
+  const city=(x,y,name,anchor="middle",dy=-11)=>`<g class="map-city">
+    <circle cx="${x}" cy="${y}" r="3.4"/><text x="${x}" y="${y+dy}" text-anchor="${anchor}">${name}</text></g>`;
+  return `<div class="auth-map" aria-hidden="true"><div class="map-stage">
+  <svg viewBox="0 0 483 365" role="img" aria-label="Golden map of Afghanistan">
+    <defs>
+      <radialGradient id="landFill" cx="58%" cy="38%" r="85%">
+        <stop offset="0%" stop-color="#8a5a1d" stop-opacity=".55"/>
+        <stop offset="55%" stop-color="#5c3c14" stop-opacity=".38"/>
+        <stop offset="100%" stop-color="#2e1e0b" stop-opacity=".5"/>
+      </radialGradient>
+      <linearGradient id="landEdge" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffe1a1"/><stop offset="45%" stop-color="#f2b04e"/>
+        <stop offset="100%" stop-color="#b96f16"/>
+      </linearGradient>
+      <clipPath id="landClip"><path d="${land}"/></clipPath>
+      <filter id="landGlow" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="7" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g class="map-layer" style="--d:4px">
+      <path class="map-land" d="${land}" filter="url(#landGlow)"/>
+      <g clip-path="url(#landClip)" class="map-grid">
+        ${[60,120,180,240,300].map(y=>`<path d="M0 ${y} H483"/>`).join("")}
+        ${[70,140,210,280,350,420].map(x=>`<path d="M${x} 0 V365"/>`).join("")}
+      </g>
+    </g>
+    <g class="map-layer" style="--d:9px">
+      <path class="map-river" d="M184 49 L241 42 L303 30 L347 49 L374 61"/>
+      <path class="map-river" d="M279 129 L241 171 L201 217 L143 262 L75 281 L48 270"/>
+      <path class="map-river" d="M286 141 L299 144 L340 148 L377 160"/>
+      ${mt(252,106,.9)}${mt(279,94,1.1)}${mt(306,86,1.25)}${mt(333,84,1.1)}${mt(360,72,.95)}${mt(388,65,.8)}
+      ${tree(75,179)}${tree(102,209)}${tree(150,293)}${tree(197,300)}${tree(265,232)}${tree(326,179)}
+    </g>
+    <g class="map-layer" style="--d:15px">
+      <path class="map-route" d="M299 144 L241 148 L173 156 L105 152 L61 152"/>
+      <path class="map-route" d="M299 144 L258 182 L218 220 L180 255"/>
+      <path class="map-route" d="M299 144 L275 103 L252 76 L228 61"/>
+      <path class="map-route" d="M299 144 L323 146 L340 148"/>
+      ${city(61,152,"Herat")}${city(180,255,"Kandahar","middle",20)}
+      ${city(228,61,"Mazar-i-Sharif","middle",-12)}${city(340,148,"Jalalabad","middle",20)}
+      <g class="map-kabul">
+        <circle class="pulse p1" cx="299" cy="144" r="10"/>
+        <circle class="pulse p2" cx="299" cy="144" r="10"/>
+        <path class="star" d="M299 132 l3.2 7.6 8.2.7 -6.2 5.4 1.9 8 -7.1-4.3 -7.1 4.3 1.9-8 -6.2-5.4 8.2-.7 Z"/>
+        <text x="299" y="124" text-anchor="middle">KABUL</text>
+      </g>
+    </g>
+  </svg>
+  <div class="map-caption">AFGHANISTAN · افغانستان</div>
+  </div></div>`;
+}
+function wireAuthMap(){
+  const auth=$(".auth");if(!auth)return;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!matchMedia("(hover: hover) and (pointer: fine)").matches)return;
+  let raf=0;
+  auth.addEventListener("mousemove",e=>{
+    if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;
+      const r=auth.getBoundingClientRect();
+      auth.style.setProperty("--mx",(((e.clientX-r.left)/r.width)-.5).toFixed(3));
+      auth.style.setProperty("--my",(((e.clientY-r.top)/r.height)-.5).toFixed(3));
+    });
+  });
+  auth.addEventListener("mouseleave",()=>{
+    auth.style.setProperty("--mx",0);auth.style.setProperty("--my",0)});
+}
 function renderAuth(setup){
-  $("#app").innerHTML=`<div class="auth"><div class="auth-lang">${langSelectHtml()}</div>
+  $("#app").innerHTML=`<div class="auth"><div class="auth-lang">${langSelectHtml()}</div>${afghanMapSvg()}
   <div class="auth-card">
     <div class="wm">AFGHAN <b>READER</b></div>
     <div class="wm-sub">Personal Library</div>
@@ -251,7 +330,7 @@ function renderAuth(setup){
     <button class="btn" style="width:100%;margin-top:20px;padding:13px" onclick="doAuth(${setup})">${setup?"Create my library":"Sign in"}</button>
     <p class="small" style="color:#8d7a5c;margin-top:18px">Private and offline — nothing leaves this computer.</p>
   </div></div>`;
-  applyLanguage();
+  applyLanguage();wireAuthMap();
 }
 async function doAuth(setup){
   try{
@@ -274,7 +353,7 @@ async function signOutEverywhere(){
   token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
 /* ---------- shell: dark library sidebar + top bar ---------- */
 function navBtn(v,icon,label,count){
-  return `<button class="nav-item ${view===v?"active":""}" onclick="go('${v}')">${ic(icon)}<span>${label}</span>
+  return `<button class="nav-item ${view===v?"active":""}" title="${label}" aria-label="${label}" onclick="go('${v}')">${ic(icon)}<span>${label}</span>
   ${count!==undefined?`<span class="count">${count}</span>`:""}</button>`;
 }
 function authorsList(){
@@ -301,7 +380,7 @@ function shell(content,title){
     ${navBtn("authors","authors","Authors",authorsList().length)}
     ${navBtn("notes","notebook","Notebook",notesTotal)}
     <div class="nav-sec">Libraries</div>
-    ${shelves.map(s=>`<button class="nav-item ${view==="shelf:"+s.name?"active":""}"
+    ${shelves.map(s=>`<button class="nav-item ${view==="shelf:"+s.name?"active":""}" title="${esc(s.name)}" aria-label="${esc(s.name)}"
       onclick="goShelf('${esc(s.name).replace(/'/g,"\\'")}')">
       <span class="dot" style="background:${esc(s.color)}"></span><span>${esc(s.name)}</span>
       <span class="count">${books.filter(b=>b.shelves.includes(s.name)).length}</span></button>`).join("")}
@@ -393,7 +472,7 @@ function vDashboard(){
     <div class="st"><div class="n">${d.reading||0}</div><div class="l">Reading</div></div>
     <div class="st"><div class="n">${d.completed||0}</div><div class="l">Finished</div></div>
     <div class="st"><div class="n">${d.minutes_today||0}<span class="unit"> / ${d.goal_minutes||30} min</span></div><div class="l">Today · Goal</div></div>
-    <div class="st"><div class="n">${d.streak||0}<span class="unit"> days</span></div><div class="l">Reading streak</div></div>
+    <div class="st"><div class="n">${d.streak||0}<span class="unit"> ${(d.streak||0)===1?"day":"days"}</span></div><div class="l">Reading streak</div></div>
     <div class="st"><div class="n">${d.pages_read||0}</div><div class="l">Pages read</div></div>
   </div>`;
   shell(`
@@ -406,8 +485,8 @@ function vDashboard(){
     <button class="see" onclick="go('library')">All Books</button></div>${coverRow(recent)}`
     :`<div class="empty"><div class="big">❦</div><h3>Your library is empty</h3>
      <p>Import your first <b>PDF</b> or <b>ePUB</b> book, or load demonstration books to practise.</p>
-     <div class="empty-fmts"><button class="fmt-chip" onclick="pickFiles('.pdf')">${formatIcon("pdf")} PDF</button>
-     <button class="fmt-chip" onclick="pickFiles('.epub')">${formatIcon("epub")} ePUB</button></div>
+     <div class="empty-fmts"><button class="fmt-pick" onclick="pickFiles('.pdf')">${formatIcon("pdf")} PDF</button>
+     <button class="fmt-pick" onclick="pickFiles('.epub')">${formatIcon("epub")} ePUB</button></div>
      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap">
        <button class="btn" onclick="openImport()">Import Books</button>
        <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button></div></div>`}
@@ -420,7 +499,7 @@ function vDashboard(){
   </div>
   ${(d.activity||[]).length?`<div class="sec-title"><h3>Recent activity</h3><div class="rule"></div></div>
     <div class="card" style="padding:8px 22px">${d.activity.map(a=>`<div style="padding:9px 0;border-bottom:1px solid var(--border)">
-      <span class="muted small">${esc(a.created_at)}</span> · ${esc(a.text)}</div>`).join("")}</div>`:""}
+      <span class="muted small">${esc((a.created_at||"").slice(0,16))}</span> · ${esc(a.text)}</div>`).join("")}</div>`:""}
   `,"Dashboard");
   wireDropzone();
 }
@@ -457,9 +536,18 @@ function vLibrary(list,title){
       <div style="flex:1;min-width:0"><b class="serif" style="font-size:17px">${esc(b.title)}</b>
       <div class="muted small">${esc(b.author||"Unknown author")}${b.genre?" · "+esc(b.genre):""} · ${b.format.toUpperCase()} · ${b.pages||"?"} pages</div>
       <div class="progress" style="max-width:320px;margin-top:9px"><i style="width:${Math.round(b.progress||0)}%"></i></div></div>
-      <span class="chip">${esc(statusLabel(b.status))}</span><span style="color:#f7b733">${b.favorite?"♥":""}</span>
+      <span class="chip">${esc(statusLabel(b.status))}</span>${b.favorite?'<span style="color:#f7b733;font-size:17px" title="Favorite">♥</span>':""}
       <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`).join(""))
-    :`<div class="empty"><div class="big">❦</div><h3>No books here yet</h3><p>Import books or change the filters.</p></div>`;
+    :(view==="search"
+      ?`<div class="empty"><div class="big">❦</div><h3>No results for “${esc(filter.q)}”</h3>
+        <p>Check the spelling, or search by author, genre or ISBN.</p>
+        <button class="btn ghost" style="margin-top:14px" onclick="filter.q='';go('library')">Clear search</button></div>`
+      :(filter.format||filter.genre||filter.author)
+      ?`<div class="empty"><div class="big">❦</div><h3>No books match these filters</h3>
+        <p>Try a different format, genre or author.</p>
+        <button class="btn ghost" style="margin-top:14px" onclick="filter.format=filter.genre=filter.author='';render()">Clear filters</button></div>`
+      :`<div class="empty"><div class="big">❦</div><h3>No books here yet</h3><p>Import books and they will appear here.</p>
+        <button class="btn" style="margin-top:14px" onclick="openImport()">Import Books</button></div>`);
   shell(`<div class="toolbar">
     <select class="input" onchange="filter.sort=this.value;render()">
       ${[["added","Sort: Recently added"],["title","Sort: Title"],["author","Sort: Author"],["opened","Sort: Last opened"],["progress","Sort: Progress"]]
@@ -471,7 +559,7 @@ function vLibrary(list,title){
     <select class="input" onchange="filter.author=this.value;render()"><option value="">All authors</option>
       ${authors.map(a=>`<option ${filter.author===a?"selected":""}>${esc(a)}</option>`).join("")}</select>
     <div style="flex:1"></div>
-    <span class="muted small">${shown.length} books</span></div>
+    <span class="muted small">${shown.length} ${shown.length===1?"book":"books"}</span></div>
     ${body}`,title);
 }
 function wireDropzone(){
@@ -531,8 +619,8 @@ function openImport(){
       <span class="ic-d">Beautiful reflow reader · chapters, font & theme control · click a word for meaning</span></button>
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-    <button class="btn ghost" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">All book types (PDF, ePUB, TXT, DOCX, MOBI)</button>
-    <button class="btn ghost" onclick="closeModal();document.getElementById('folderPicker').click()">Import a whole folder</button>
+    <button class="btn ghost" style="flex:1" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">All book types (PDF, ePUB, TXT, DOCX, MOBI)</button>
+    <button class="btn ghost" style="flex:1" onclick="closeModal();document.getElementById('folderPicker').click()">Import a whole folder</button>
   </div>`);
 }
 
@@ -677,6 +765,7 @@ async function saveProgress(){
     if(r.chapter>=r.content.chapters.length-1&&(r.scrollFrac||0)>0.97)prog=100;
   }
   if(r.content.kind==="pdf"&&r.content.pages)prog=Math.round((r.page/r.content.pages)*100);
+  prog=Math.max(b.progress||0,prog); /* just opening/closing never loses progress */
   await api(`/api/books/${b.id}/update`,{method:"POST",body:{progress:prog,
     status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page,scroll:r.scrollFrac||0}}}).catch(()=>{});
   b.progress=prog;
@@ -691,6 +780,7 @@ async function closeReader(){
 }
 function renderReader(){
   const r=readerState,b=r.book,c=r.content;
+  const _t=$("#toast");if(_t)_t.classList.remove("show");
   $("#reader")?.remove();
   const el=document.createElement("div");el.className="reader";el.id="reader";el.dataset.rtheme=r.rtheme;
   let body="";
@@ -710,7 +800,7 @@ function renderReader(){
         <div class="page-clip" id="pageClip" style="max-width:${r.two?1160:r.margin}px">
         <div class="page ${r.two&&r.mode!=="page"?"two":""}" id="pageText"
         style="font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px;--para:${r.para}em;--align:${r.align}">
-        <h2>${esc(ch.title)}</h2>${ch.html}</div></div>
+        <h2>${esc(ch.title)}</h2>${stripDupHeading(ch)}</div></div>
         <div class="reader-foot">
           ${r.mode==="page"
             ?`<button class="btn ghost" onclick="readerPage(-1)">← Previous page</button>
@@ -769,6 +859,12 @@ function renderReader(){
   if(c.kind==="pdf"){PdfReader.mount();
     document.querySelectorAll("[data-pdfmode]").forEach(b=>b.classList.toggle("on",b.dataset.pdfmode===r.pdf.mode))}
   if(c.kind==="chapters")setupChapterReader();
+}
+function stripDupHeading(ch){
+  /* Many ePUBs repeat the chapter title as their first heading; show it once. */
+  return (ch.html||"").replace(/^\s*<h[12][^>]*>([\s\S]*?)<\/h[12]>\s*/i,(m,inner)=>{
+    const txt=inner.replace(/<[^>]+>/g,"").trim().toLowerCase();
+    return txt&&txt===(ch.title||"").trim().toLowerCase()?"":m;});
 }
 function tocPanelHtml(){
   const r=readerState,c=r.content;
@@ -872,8 +968,9 @@ function updateReaderProgressLabel(){
   const ws=r.content.chapters.map(x=>x.words||Math.max(1,(x.html||"").length/6));
   const total=ws.reduce((a,x)=>a+x,0)||1;
   const before=ws.slice(0,r.chapter).reduce((a,x)=>a+x,0);
-  const pct=Math.min(100,Math.round(((before+(ws[r.chapter]||0)*(r.scrollFrac||0))/total)*100));
-  r.book.progress=pct;
+  const pct=Math.max(r.book.progress||0,
+    Math.min(100,Math.round(((before+(ws[r.chapter]||0)*(r.scrollFrac||0))/total)*100)));
+  r.book.progress=pct; /* never lower saved progress just by opening the book */
   const bar=$("#readerProgBar"),lab=$("#readerProgLabel");
   if(bar)bar.style.width=pct+"%";
   if(lab)lab.textContent=`${r.book.format.toUpperCase()} · Chapter ${r.chapter+1} of ${r.content.chapters.length} · ${pct}% read`;
@@ -969,7 +1066,7 @@ async function vNotes(){
   const d=await api("/api/notes/all");const body=$("#viewBody");if(!body||view!=="notes")return;
   window._allNotes=d.notes;
   body.innerHTML=`<div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
-    oninput="filterNotes(this.value)"><span class="muted small">${d.notes.length} notes</span></div>
+    oninput="filterNotes(this.value)"><span class="muted small">${d.notes.length} ${d.notes.length===1?"note":"notes"}</span></div>
     <div id="notesList">${notesListHtml(d.notes)}</div>`;
   applyLanguage();
 }
@@ -977,8 +1074,8 @@ function notesListHtml(notes){
   if(!notes.length)return `<div class="empty"><div class="big">❦</div><h3>No notes yet</h3>
     <p>Open a book, select text, press Highlight — or add a note in the reader.</p></div>`;
   return notes.map(n=>`<div class="note-item" style="cursor:pointer" onclick="openDetail(${n.book_id})">
-    <b class="serif" style="font-size:16.5px">${esc(n.book_title)}</b> <span class="chip">${esc(n.kind)}</span>
-    <span class="muted small">${n.page?"page "+n.page:"chapter "+(n.chapter+1)} · ${esc(n.created_at)}</span>
+    <b class="serif" style="font-size:16.5px">${esc(n.book_title)}</b> <span class="chip">${esc(n.kind.charAt(0).toUpperCase()+n.kind.slice(1))}</span>
+    <span class="muted small">${n.page?"page "+n.page:"chapter "+(n.chapter+1)} · ${esc((n.created_at||"").slice(0,16))}</span>
     ${n.quote?`<blockquote>${esc(n.quote)}</blockquote>`:""}<div>${esc(n.text)}</div></div>`).join("");
 }
 function filterNotes(q){q=q.toLowerCase();
@@ -1049,7 +1146,7 @@ function vStats(){
     <div class="st"><div class="n">${d.completed||0}</div><div class="l">Finished</div></div>
     <div class="st"><div class="n">${d.minutes_total||0}</div><div class="l">Total minutes</div></div>
     <div class="st"><div class="n">${d.minutes_week||0}</div><div class="l">Minutes this week</div></div>
-    <div class="st"><div class="n">${d.streak||0}<span class="unit"> days</span></div><div class="l">Reading streak</div></div>
+    <div class="st"><div class="n">${d.streak||0}<span class="unit"> ${(d.streak||0)===1?"day":"days"}</span></div><div class="l">Reading streak</div></div>
     <div class="st"><div class="n">${d.pages_read||0}</div><div class="l">Pages read</div></div></div>
   <div class="sec-title"><h3>Last 7 days</h3><div class="rule"></div></div>
   <div class="card"><div class="bar-chart">${(d.daily||[]).map(x=>`<div class="bar-col">
@@ -1192,17 +1289,15 @@ async function clearDemo(){
   await loadAll();render();toast(`Removed ${d.removed} demonstration book(s)`);
 }
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){closeDetail();closeModal()}
+  if(e.key==="Escape"){closeDetail();closeModal();closeDict()}
   if(!readerState)return;
   if(e.key==="Escape")closeReader();
-  if(readerState.content.kind==="chapters"){
-    if(e.key==="ArrowRight")gotoChapter(readerState.chapter+1);
-    if(e.key==="ArrowLeft")gotoChapter(readerState.chapter-1);
-  }
+  if(e.target.closest&&e.target.closest("input,textarea,select"))return;
   if(readerState.content.kind==="pdf"){
     if(e.key==="ArrowRight")pdfPage(1);
     if(e.key==="ArrowLeft")pdfPage(-1);
   }
+  /* chapter arrows are handled once, by the chapter-reader key handler below */
 });
 
 
