@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Afghan Reader</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/android.css">
+<script>/* Dark library is the default; only an explicit saved light choice applies. */
+document.documentElement.dataset.theme=localStorage.getItem("lumen_theme")==="light"?"light":"dark";</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<input type="file" id="filePicker" multiple accept=".pdf,.epub,.txt,.docx,.mobi,.azw3" hidden>
+<input type="file" id="folderPicker" hidden>
+<script src="js/android-api.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pdf-reader.js"></script>
+</body>
+</html>

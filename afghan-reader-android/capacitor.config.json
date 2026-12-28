@@ -1,0 +1,1 @@
+{"android":{"allowMixedContent":false},"appId":"app.afghanreader.android","appName":"Afghan Reader","backgroundColor":"#141110","plugins":{"SplashScreen":{"androidSplashResourceName":"splash","backgroundColor":"#141110","launchShowDuration":1200,"showSpinner":false},"StatusBar":{"backgroundColor":"#141110","style":"DARK"}},"webDir":"www"}

@@ -1,0 +1,22 @@
+/* Afghan Reader Android — phone layout tweaks on top of the shared design. */
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:760px){
+  .topbar{flex-wrap:wrap;gap:8px}
+  .topbar h2{font-size:19px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:16px 12px}
+  .cover-row{grid-auto-columns:128px}
+  .auth-card{width:min(440px,94vw)}
+  .reader-bar,.aa-panel{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  .reader-bar>*{flex:0 0 auto}
+  .modal{width:min(560px,94vw);max-height:92vh;overflow:auto}
+  .detail-panel{width:min(440px,96vw)}
+  .stat-strip{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  button,.nav-item,.book-card{-webkit-tap-highlight-color:transparent}
+}
+@media(max-width:980px){
+  .auth{flex-direction:column;justify-content:flex-start;overflow-y:auto;padding:56px 14px 28px;gap:6px}
+  .auth-map{position:relative;inset:auto;width:min(430px,94vw);opacity:1;display:block}
+  .auth-map svg{width:100%}
+  .map-caption{display:block;text-align:center}
+  .auth-card{width:min(440px,94vw);padding:30px 24px 26px}
+}

@@ -1,0 +1,566 @@
+"use strict";
+/* Afghan Reader Android — on-phone backend.
+   Developer: Niaz Ur Rehman Alokozai.
+   Replaces the desktop Python /api/* server with IndexedDB storage so the
+   same premium UI runs fully offline inside the Android app. Books, notes,
+   settings and the 12,880-word glossary live on the phone only. */
+(function(){
+const VERSION="1.0.0", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
+const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
+  auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
+  accent:"violet",dict_provider:"gemini",dict_model:"",dict_base_url:"",update_auto_check:"1",
+  update_last_checked:"",update_snooze_until:"",update_skip_version:""};
+const DEFAULT_SHELVES=[["Computer Science","#38bdf8"],["English Learning","#34d399"],["Psychology","#f472b6"],
+  ["Philosophy","#a78bfa"],["Business","#fbbf24"],["Science","#22d3ee"],["Personal Development","#fb923c"],
+  ["Fiction","#f87171"],["History","#d4a373"]];
+const DEMO_BOOKS=[
+ ["The Art of Focus (DEMO)","Demo Author","Personal Development",
+  "Chapter 1\nAttention is a skill. Like a muscle, it grows when you use it every day in small, honest steps.\nPut the phone in another room. Open one book. Read ten pages. That is enough for today.\nChapter 2\nSmall steps compound. Ten pages a day is more than three thousand pages in a year.\nDo not wait for a perfect day. Begin with the page in front of you.\nChapter 3\nWhen your mind wanders, notice it kindly and return to the sentence. Returning is the exercise.\nFocus is not force. Focus is returning, again and again."],
+ ["Computer Science Basics (DEMO)","Demo Author","Computer Science",
+  "Chapter 1\nA computer follows instructions. A program is a list of instructions written so clearly that a machine can follow them.\nVariables remember values. Loops repeat work. Conditions choose a path.\nChapter 2\nData structures organize information: lists, dictionaries, stacks and queues.\nChoose the structure that makes the next step simple.\nChapter 3\nGood programmers read more code than they write. Read, test small pieces, and improve step by step."],
+ ["English Stories for Learners (DEMO)","Demo Author","English Learning",
+  "Chapter 1\nAli woke before the sun. He made tea, opened his notebook, and wrote three new English words.\nHe read them aloud. He made a sentence with each word. Then he smiled and began his day.\nChapter 2\nAt the market, Ali asked for bread in English. The shopkeeper understood him.\nSmall courage, used every day, becomes confidence.\nChapter 3\nIn the evening Ali read one short story. He did not understand every word, but he understood the heart of it.\nThat is how reading grows."]];
+class ApiError extends Error{constructor(code,msg){super(msg);this.code=code}}
+const nowIso=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
+const kabulToday=()=>new Date(Date.now()+4.5*3600e3).toISOString().slice(0,10);
+const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function b64ToBytes(b64){const bin=atob(b64||"");const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+function bytesToB64(bytes){let s="";const CH=0x8000;
+  for(let i=0;i<bytes.length;i+=CH)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return btoa(s)}
+async function sha256Hex(buf){const h=await crypto.subtle.digest("SHA-256",buf);
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+async function hashPassword(pw,saltHex){
+  const salt=saltHex?Uint8Array.from(saltHex.match(/../g).map(x=>parseInt(x,16)))
+                     :crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);
+  const hex=a=>[...new Uint8Array(a)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  return {hash:hex(bits),salt:hex(salt)}}
+/* ---------- IndexedDB ---------- */
+let dbPromise=null;
+function openDb(){
+  if(dbPromise)return dbPromise;
+  dbPromise=new Promise((res,rej)=>{
+    const rq=indexedDB.open("afghan-reader",1);
+    rq.onupgradeneeded=()=>{const db=rq.result;
+      for(const s of ["users","sessions","settings","books","files","covers","shelves","notes","reading_sessions","activity","backups","dict_cache"])
+        db.createObjectStore(s,{keyPath:"id",autoIncrement:true});};
+    rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)});
+  return dbPromise}
+function tx(store,mode,fn){return openDb().then(db=>new Promise((res,rej)=>{
+  const t=db.transaction(store,mode),os=t.objectStore(store);let out;
+  Promise.resolve(fn(os)).then(v=>{out=v}).catch(rej);
+  t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
+const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const all=async s=>tx(s,"readonly",os=>reqP(os.getAll()));
+const getOne=async(s,id)=>tx(s,"readonly",os=>reqP(os.get(id)));
+const put=async(s,v)=>tx(s,"readwrite",os=>reqP(os.put(v)));
+const del=async(s,id)=>tx(s,"readwrite",os=>reqP(os.delete(id)));
+const clearStore=async s=>tx(s,"readwrite",os=>reqP(os.clear()));
+let seeded=false;
+async function seed(){
+  if(seeded)return;seeded=true;
+  const settings=await all("settings");
+  if(!settings.length){
+    for(const [k,v] of Object.entries(DEFAULT_SETTINGS))await put("settings",{id:k,key:k,value:v});
+    for(const [name,color] of DEFAULT_SHELVES)await put("shelves",{name,color,created_at:nowIso()});
+  }}
+async function getSettings(){await seed();const o={};
+  for(const r of await all("settings"))o[r.key]=r.value;return o}
+async function setSetting(k,v){await put("settings",{id:k,key:k,value:String(v)})}
+async function publicSettings(){const d=await getSettings();
+  d.app_version=VERSION;d.app_display_name=APP_NAME;d.developer=DEVELOPER;
+  d.update_repo="NiazAlokozai/LumenBooks";
+  const key=localStorage.getItem("afghan_dict_api_key")||"";
+  d.dict_api_key_set=!!key;d.dict_api_key_masked=key?("••••"+key.slice(-4)):"";return d}
+async function logActivity(text){await put("activity",{text,created_at:nowIso()})}
+/* ---------- sessions ---------- */
+async function createSession(userId,keep){
+  const tok=bytesToB64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g,"");
+  const exp=new Date(Date.now()+(keep?90*86400e3:12*3600e3));
+  await put("sessions",{id:await sha256Hex(new TextEncoder().encode(tok)),user_id:userId,
+    created_at:nowIso(),expires_at:exp.toISOString(),persistent:keep?1:0});
+  return {token:tok,expires_at:exp.toISOString()}}
+async function currentUser(headers){
+  const tok=(headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
+  if(!tok)return null;
+  const s=await getOne("sessions",await sha256Hex(new TextEncoder().encode(tok)));
+  if(!s)return null;
+  if(s.expires_at&&new Date(s.expires_at)<new Date()){await del("sessions",s.id);return null}
+  if(s.persistent){s.expires_at=new Date(Date.now()+90*86400e3).toISOString();await put("sessions",s)}
+  return (await getOne("users",s.user_id))||null}
+async function requireUser(headers){const u=await currentUser(headers);
+  if(!u)throw new ApiError(401,"Please sign in again.");return u}
+/* ---------- zip reader (EPUB/DOCX), deflate via DecompressionStream ---------- */
+async function unzip(bytes){
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let eocd=-1;
+  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--)
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}
+  if(eocd<0)throw new Error("Not a valid zip-based book file.");
+  const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);
+  const entries={};
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(off,true)!==0x02014b50)break;
+    const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+    const lho=dv.getUint32(off+42,true);
+    const name=new TextDecoder().decode(bytes.subarray(off+46,off+46+nlen));
+    entries[name]={method,csize,lho};off+=46+nlen+elen+clen}
+  async function read(name){
+    const e=entries[name];if(!e)return null;
+    const nlen=dv.getUint16(e.lho+26,true),elen=dv.getUint16(e.lho+28,true);
+    const start=e.lho+30+nlen+elen,comp=bytes.subarray(start,start+e.csize);
+    if(e.method===0)return comp.slice();
+    if(e.method!==8)throw new Error("Unsupported compression in book file.");
+    const stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer())}
+  return {names:Object.keys(entries),read}}
+const xmlText=b=>b?new TextDecoder("utf-8").decode(b):"";
+function stripTags(s){return String(s||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim()}
+function sanitizeHtml(s){
+  return String(s||"")
+    .replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<style[\s\S]*?<\/style>/gi,"")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi,"").replace(/\son\w+="[^"]*"/gi,"")
+    .replace(/\son\w+='[^']*'/gi,"").replace(/href\s*=\s*"javascript:[^"]*"/gi,'href="#"')}
+function resolvePath(base,href){
+  href=decodeURIComponent((href||"").split("#")[0]);
+  if(!href)return "";
+  const parts=(base?base.split("/").slice(0,-1):[]).concat(href.split("/")),out=[];
+  for(const p of parts){if(p===".." )out.pop();else if(p&&p!==".")out.push(p)}
+  return out.join("/")}
+async function epubParse(raw){
+  const zip=await unzip(raw);
+  const container=xmlText(await zip.read("META-INF/container.xml"));
+  const opfPath=(container.match(/full-path="([^"]+)"/)||[])[1]||"content.opf";
+  const opf=xmlText(await zip.read(opfPath));
+  const dc=tag=>{const m=opf.match(new RegExp(`<dc:${tag}[^>]*>([\\s\\S]*?)</dc:${tag}>`,"i"));
+    return m?stripTags(m[1]):""};
+  const meta={title:dc("title"),author:dc("creator"),publisher:dc("publisher"),
+    language:dc("language"),isbn:dc("identifier"),description:dc("description"),
+    year:(dc("date")||"").slice(0,4)};
+  const manifest={};
+  for(const m of opf.matchAll(/<item\s+[^>]*>/gi)){
+    const tag=m[0],id=(tag.match(/\bid="([^"]+)"/)||[])[1],
+      href=(tag.match(/\bhref="([^"]+)"/)||[])[1],
+      type=(tag.match(/\bmedia-type="([^"]+)"/)||[])[1]||"",
+      props=(tag.match(/\bproperties="([^"]+)"/)||[])[1]||"";
+    if(id&&href)manifest[id]={href:resolvePath(opfPath,href),type,props}}
+  const spine=[...opf.matchAll(/<itemref\s+[^>]*idref="([^"]+)"/gi)].map(m=>m[1]);
+  /* chapter titles from nav / NCX */
+  const titles={};
+  for(const item of Object.values(manifest)){
+    if(item.props.includes("nav")||item.type.includes("ncx")){
+      const t=xmlText(await zip.read(item.href));
+      for(const m of t.matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi))
+        titles[resolvePath(item.href,m[1])]=stripTags(m[2]);
+      for(const m of t.matchAll(/<navPoint[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content[^>]+src="([^"]+)"/gi))
+        titles[resolvePath(item.href,m[2])]=stripTags(m[1]);
+    }}
+  /* cover image */
+  let cover=null;
+  const coverId=(opf.match(/<meta[^>]+name="cover"[^>]+content="([^"]+)"/i)||[])[1];
+  const coverItem=(coverId&&manifest[coverId])||
+    Object.values(manifest).find(i=>i.props.includes("cover-image"))||
+    Object.values(manifest).find(i=>/cover/i.test(i.href)&&i.type.startsWith("image/"));
+  if(coverItem){const b=await zip.read(coverItem.href);
+    if(b&&b.length)cover={bytes:b,mime:coverItem.type||"image/jpeg"}}
+  const chapters=[];
+  for(const id of spine){
+    const item=manifest[id];if(!item||!/html|xml/.test(item.type))continue;
+    let html=xmlText(await zip.read(item.href));if(!html)continue;
+    const body=(html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)||[])[1]||html;
+    let clean=sanitizeHtml(body);
+    /* inline chapter images so they show offline */
+    const imgRefs=[...clean.matchAll(/<img[^>]+src="([^"]+)"/gi)];
+    for(const m of imgRefs){
+      if(/^(data:|https?:)/i.test(m[1]))continue;
+      const p=resolvePath(item.href,m[1]),b=await zip.read(p);
+      if(b&&b.length<3e6){
+        const mime=/\.png$/i.test(p)?"image/png":/\.gif$/i.test(p)?"image/gif":
+          /\.svg$/i.test(p)?"image/svg+xml":"image/jpeg";
+        clean=clean.split(m[1]).join(`data:${mime};base64,${bytesToB64(b)}`)}}
+    const heading=stripTags((clean.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i)||[])[1]||"");
+    chapters.push({title:titles[item.href]||heading||`Chapter ${chapters.length+1}`,html:clean})}
+  if(!chapters.length)throw new Error("No readable chapters found in this EPUB.");
+  return {meta,chapters,cover}}
+async function docxParse(raw){
+  const zip=await unzip(raw);
+  const xml=xmlText(await zip.read("word/document.xml"));
+  const paras=[...xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>/g)].map(p=>
+    [...p[0].matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(t=>t[1]).join(""))
+    .map(s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'))
+    .filter(s=>s.trim());
+  return {meta:{},paras}}
+function chaptersFromText(text){
+  const lines=String(text||"").split(/\r?\n/),chapters=[];let cur=null;
+  for(const line of lines){
+    if(/^\s*(chapter|part|section)\s+[\dIVX]+/i.test(line)||(cur&&cur.paras.length>60&&line.trim()&&line.length<70&&line===line.toUpperCase())){
+      cur={title:line.trim()||`Chapter ${chapters.length+1}`,paras:[]};chapters.push(cur);continue}
+    if(!cur){cur={title:"Chapter 1",paras:[]};chapters.push(cur)}
+    if(line.trim())cur.paras.push(line.trim())}
+  if(!chapters.length)chapters.push({title:"Chapter 1",paras:["(Empty book)"]});
+  return chapters.map(c=>({title:c.title,
+    html:c.paras.map(p=>`<p>${escHtml(p)}</p>`).join("")}))}
+function cleanTitle(fn){return fn.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").replace(/\s+/g," ").trim()||"Untitled"}
+function pdfPageCount(raw){
+  const s=new TextDecoder("latin1").decode(raw);
+  const counts=[...s.matchAll(/\/Count\s+(\d+)/g)].map(m=>+m[1]);
+  const pages=(s.match(/\/Type\s*\/Page[^s]/g)||[]).length;
+  return Math.max(0,...counts,pages)}
+function pdfMeta(raw){
+  const s=new TextDecoder("latin1").decode(raw.slice(0,400000));
+  const grab=k=>{const m=s.match(new RegExp(`/${k}\\s*\\(([^)]{1,200})\\)`));
+    return m?m[1].replace(/\\([()\\])/g,"$1").trim():""};
+  return {title:grab("Title"),author:grab("Author")}}
+/* ---------- books ---------- */
+async function bookDict(b){
+  const shelves=await all("shelves"),notes=await all("notes");
+  return {...b,content_text:undefined,
+    shelves:(b.shelf_ids||[]).map(id=>(shelves.find(s=>s.id===id)||{}).name).filter(Boolean),
+    notes_count:notes.filter(n=>n.book_id===b.id).length,
+    position:b.position||{}}}
+async function importBook(item){
+  const name=String(item.name||"book").split(/[\\/]/).pop();
+  const ext=(name.split(".").pop()||"").toLowerCase();
+  if(!FORMATS.includes(ext))throw new ApiError(400,`Unsupported file type: ${name}. Use PDF, EPUB, TXT, DOCX or MOBI.`);
+  const raw=b64ToBytes(item.data||"");
+  if(!raw.length)throw new ApiError(400,`${name} is empty.`);
+  if(raw.length>200*1024*1024)throw new ApiError(400,`${name} is too large (max 200 MB).`);
+  const hash=await sha256Hex(raw);
+  const books=await all("books");
+  const dup=books.find(b=>b.file_hash===hash&&b.format===ext);
+  if(dup)return dup.id;
+  let meta={},content="",pages=0,cover=null;
+  try{
+    if(ext==="epub"){const r=await epubParse(raw);meta=r.meta;cover=r.cover;
+      content=r.chapters.map(c=>stripTags(c.html)).join(" ").slice(0,400000);pages=r.chapters.length}
+    else if(ext==="docx"){const r=await docxParse(raw);content=r.paras.join("\n").slice(0,400000);
+      pages=Math.max(1,Math.floor(content.length/1800))}
+    else if(ext==="txt"){content=new TextDecoder().decode(raw).slice(0,400000);
+      pages=Math.max(1,Math.floor(content.length/1800))}
+    else if(ext==="pdf"){
+      if(new TextDecoder().decode(raw.slice(0,4))!=="%PDF")
+        throw new ApiError(400,`${name} is not a real PDF file.`);
+      meta=pdfMeta(raw);pages=pdfPageCount(raw)}
+  }catch(e){if(e instanceof ApiError)throw e;meta=meta||{}}
+  const title=(meta.title||"").trim()||cleanTitle(name);
+  const book={title,author:meta.author||"",publisher:meta.publisher||"",year:meta.year||"",
+    isbn:meta.isbn||"",language:meta.language||"",genre:item.genre||"",description:meta.description||"",
+    format:ext,file_name:name,stored_name:name,cover_name:cover?"cover":"",cover_source:cover?"epub":"",
+    file_size:raw.length,pages,progress:0,position:{},status:"want",favorite:0,rating:0,
+    content_text:content,demo:0,added_at:nowIso(),last_opened:"",file_hash:hash,shelf_ids:[]};
+  const id=await put("books",book);
+  await put("files",{id,bytes:raw,mime:ext==="pdf"?"application/pdf":
+    ext==="epub"?"application/epub+zip":"application/octet-stream"});
+  if(cover)await put("covers",{id,bytes:cover.bytes,mime:cover.mime});
+  await logActivity(`Imported “${title}”`);
+  return id}
+async function readContent(book){
+  const f=await getOne("files",book.id);
+  if(!f)throw new ApiError(404,"Book file is missing from the library.");
+  const raw=f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes);
+  if(book.format==="epub"){const r=await epubParse(raw);
+    return {kind:"chapters",format:"epub",chapters:r.chapters}}
+  if(book.format==="docx"){const r=await docxParse(raw);
+    return {kind:"chapters",chapters:chaptersFromText(r.paras.join("\n"))}}
+  if(book.format==="txt")return {kind:"chapters",
+    chapters:chaptersFromText(new TextDecoder().decode(raw))};
+  if(book.format==="pdf")return {kind:"pdf",pages:book.pages,text:(book.content_text||"").slice(0,200000)};
+  return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
+async function dashboard(){
+  const books=await all("books"),sessions=await all("reading_sessions"),s=await getSettings();
+  const today=kabulToday(),weekAgo=new Date(Date.parse(today)-6*86400e3).toISOString().slice(0,10);
+  const sum=fn=>sessions.filter(fn).reduce((a,x)=>a+(x.minutes||0),0);
+  const days=new Set(sessions.filter(x=>x.minutes>0).map(x=>x.day));
+  let streak=0,d=new Date(Date.parse(today));
+  if(!days.has(d.toISOString().slice(0,10)))d=new Date(d-86400e3);
+  while(days.has(d.toISOString().slice(0,10))){streak++;d=new Date(d-86400e3)}
+  const daily=[];for(let i=6;i>=0;i--){const day=new Date(Date.parse(today)-i*86400e3).toISOString().slice(0,10);
+    daily.push({day,minutes:Math.round(sum(x=>x.day===day)*10)/10})}
+  const activity=(await all("activity")).sort((a,b)=>b.id-a.id).slice(0,12);
+  return {total:books.length,reading:books.filter(b=>b.status==="reading").length,
+    completed:books.filter(b=>b.status==="completed").length,
+    favorites:books.filter(b=>b.favorite).length,
+    minutes_today:Math.round(sum(x=>x.day===today)*10)/10,
+    minutes_week:Math.round(sum(x=>x.day>=weekAgo)*10)/10,
+    minutes_total:Math.round(sum(()=>true)*10)/10,
+    pages_read:sessions.reduce((a,x)=>a+(x.pages||0),0),streak,daily,
+    goal_minutes:parseInt(s.daily_goal_minutes)||30,goal_pages:parseInt(s.daily_goal_pages)||20,
+    activity}}
+/* ---------- dictionary ---------- */
+let glossaryCache=null;
+async function glossary(){
+  if(glossaryCache)return glossaryCache;
+  const r=await realFetch("glossary.json");glossaryCache=await r.json();return glossaryCache}
+async function dictionaryLookup(wordIn){
+  let word=String(wordIn||"").replace(/\s+/g," ").trim().toLowerCase().replace(/^['\- ]+|['\- ]+$/g,"");
+  if(!word||word.length>60||word.split(" ").length>6)
+    throw new ApiError(400,"Select one English word or a short phrase first.");
+  const g=await glossary();
+  if(!g[word]){const alt=word.replace(/[^a-z0-9' \-]/g,"").replace(/\s+/g," ").trim();
+    if(g[alt])word=alt;else if(!word.includes(" "))word=alt}
+  const cached=await getOne("dict_cache",word).catch(()=>null);
+  if(cached&&cached.source==="ai")return {...cached,word,cached:true};
+  if(g[word]){const e=g[word];
+    return {word,en:e.en||"",ps:e.ps||"",ur:e.ur||"",phonetic:e.phonetic||"",
+      example:e.ex||"",source:"glossary"}}
+  if(cached)return {...cached,word,cached:true};
+  /* online fallback only when internet is available; result cached offline */
+  let en="",phonetic="",example="",ps="",ur="";
+  try{const r=await realFetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));
+    if(r.ok){const data=await r.json(),entry=data[0]||{};phonetic=entry.phonetic||"";
+      for(const m of entry.meanings||[])for(const dfn of m.definitions||[]){
+        if(dfn.definition&&!en)en=dfn.definition;
+        if(dfn.example&&!example)example=dfn.example}}}
+  catch(e){}
+  const translate=async target=>{try{
+    const r=await realFetch("https://api.mymemory.translated.net/get?q="+
+      encodeURIComponent(word)+"&langpair=en|"+target);
+    const d=await r.json();const t=(d.responseData||{}).translatedText||"";
+    return /[A-Za-z]{3,}/.test(t)?"":t}catch(e){return ""}};
+  [ps,ur]=await Promise.all([translate("ps"),translate("ur")]);
+  if(!en&&!ps&&!ur)throw new ApiError(404,
+    `No meaning found for “${word}”. It is not in the offline glossary, and online lookup needs internet. Connect to internet once and the word will be saved for offline use.`);
+  const entry={id:word,word,en,ps,ur,phonetic,example,source:"online"};
+  await put("dict_cache",entry);return entry}
+/* ---------- backup (JSON export inside the phone) ---------- */
+async function makeBackup(label){
+  const books=await all("books"),files=await all("files"),covers=await all("covers");
+  const data={app:"afghan-reader-android",version:VERSION,created_at:nowIso(),
+    books,shelves:await all("shelves"),notes:await all("notes"),
+    reading_sessions:await all("reading_sessions"),
+    files:files.map(f=>({id:f.id,mime:f.mime,data:bytesToB64(f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes))})),
+    covers:covers.map(c=>({id:c.id,mime:c.mime,data:bytesToB64(c.bytes instanceof Uint8Array?c.bytes:new Uint8Array(c.bytes))}))};
+  const raw=new TextEncoder().encode(JSON.stringify(data));
+  const stamp=nowIso().replace(/[-: ]/g,"").slice(0,14);
+  const name=`afghan-reader-backup-${label||"manual"}-${stamp}.json`;
+  await put("backups",{name,bytes:raw,size:raw.length,created_at:nowIso()});
+  return name}
+async function restoreBackup(name){
+  const backups=await all("backups"),b=backups.find(x=>x.name===name);
+  if(!b)throw new ApiError(404,"Backup not found.");
+  const safety=await makeBackup("before-restore");
+  const data=JSON.parse(new TextDecoder().decode(b.bytes instanceof Uint8Array?b.bytes:new Uint8Array(b.bytes)));
+  if(data.app!=="afghan-reader-android")throw new ApiError(400,"This is not an Afghan Reader Android backup.");
+  for(const s of ["books","files","covers","shelves","notes","reading_sessions"])await clearStore(s);
+  for(const x of data.books||[])await put("books",x);
+  for(const x of data.shelves||[])await put("shelves",x);
+  for(const x of data.notes||[])await put("notes",x);
+  for(const x of data.reading_sessions||[])await put("reading_sessions",x);
+  for(const f of data.files||[])await put("files",{id:f.id,mime:f.mime,bytes:b64ToBytes(f.data)});
+  for(const c of data.covers||[])await put("covers",{id:c.id,mime:c.mime,bytes:b64ToBytes(c.data)});
+  await logActivity("Restored library backup");
+  return safety}
+/* ---------- demo ---------- */
+async function loadDemo(){
+  const books=await all("books");
+  if(books.some(b=>b.demo))throw new ApiError(400,"Demonstration books are already loaded.");
+  const shelves=await all("shelves"),ids=[];
+  for(const [title,author,genre,text] of DEMO_BOOKS){
+    const raw=new TextEncoder().encode(text);
+    const shelf=shelves.find(s=>s.name===genre);
+    const id=await put("books",{title,author,publisher:"",year:"",isbn:"",language:"en",genre,
+      description:"Demonstration book — delete it any time. Clean demo before real library counts matter.",
+      format:"txt",file_name:title+".txt",stored_name:title+".txt",cover_name:"",cover_source:"",
+      file_size:raw.length,pages:3,progress:0,position:{},status:"want",favorite:0,rating:0,
+      content_text:text,demo:1,added_at:nowIso(),last_opened:"",file_hash:"demo"+ids.length,
+      shelf_ids:shelf?[shelf.id]:[]});
+    await put("files",{id,bytes:raw,mime:"text/plain"});ids.push(id)}
+  const b0=await getOne("books",ids[0]);b0.status="reading";b0.progress=35;await put("books",b0);
+  const b1=await getOne("books",ids[1]);b1.favorite=1;await put("books",b1);
+  await logActivity("Loaded demonstration books");return ids}
+async function clearDemo(){
+  const books=(await all("books")).filter(b=>b.demo);
+  for(const b of books){await del("books",b.id);await del("files",b.id);await del("covers",b.id);
+    for(const n of (await all("notes")).filter(n=>n.book_id===b.id))await del("notes",n.id)}
+  await logActivity("Removed demonstration books");return books.length}
+/* ---------- router ---------- */
+function jsonResponse(obj,code){return new Response(JSON.stringify(obj),
+  {status:code||200,headers:{"Content-Type":"application/json"}})}
+async function handleApi(path,method,body,headers,query){
+  await seed();
+  if(path==="/api/status"){const s=await getSettings(),u=await currentUser(headers);
+    return {setup_done:s.setup_done==="1",app_name:s.app_name,app_version:VERSION,
+      app_display_name:APP_NAME,developer:DEVELOPER,user:u?u.name:null}}
+  if(path==="/api/setup"&&method==="POST"){
+    const s=await getSettings();
+    if(s.setup_done==="1")throw new ApiError(400,"Setup is already done. Sign in.");
+    const name=(body.name||"Reader").trim(),username=(body.username||"admin").trim(),pw=body.password||"";
+    if(pw.length<4)throw new ApiError(400,"Password must be at least 4 characters.");
+    const {hash,salt}=await hashPassword(pw);
+    const id=await put("users",{username,name,password_hash:hash,salt,role:"admin",created_at:nowIso()});
+    await setSetting("setup_done","1");
+    if(body.app_name)await setSetting("app_name",String(body.app_name).trim());
+    const keep=body.keep_signed_in!==false,sess=await createSession(id,keep);
+    return {token:sess.token,name,keep_signed_in:keep,expires_at:sess.expires_at}}
+  if(path==="/api/login"&&method==="POST"){
+    const u=(await all("users")).find(x=>x.username===(body.username||"").trim());
+    if(!u)throw new ApiError(401,"Wrong username or password.");
+    const {hash}=await hashPassword(body.password||"",u.salt);
+    if(hash!==u.password_hash)throw new ApiError(401,"Wrong username or password.");
+    const keep=body.keep_signed_in!==false,sess=await createSession(u.id,keep);
+    return {token:sess.token,name:u.name,keep_signed_in:keep,expires_at:sess.expires_at}}
+  const user=await requireUser(headers);
+  if(path==="/api/logout"){const tok=(headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
+    await del("sessions",await sha256Hex(new TextEncoder().encode(tok)));return {ok:true}}
+  if(path==="/api/logout-all"){for(const s of await all("sessions"))
+      if(s.user_id===user.id)await del("sessions",s.id);return {ok:true}}
+  if(path==="/api/dashboard")return {dashboard:await dashboard(),settings:await publicSettings()};
+  if(path==="/api/books"&&method==="GET"){
+    const books=(await all("books")).sort((a,b)=>String(b.added_at).localeCompare(String(a.added_at))||b.id-a.id);
+    const out=[];for(const b of books)out.push(await bookDict(b));
+    return {books:out,shelves:(await all("shelves")).sort((a,b)=>a.name.localeCompare(b.name))}}
+  if(path==="/api/books/import"&&method==="POST"){
+    const ids=[],errors=[];
+    for(const item of body.files||[]){
+      try{ids.push(await importBook(item))}catch(e){errors.push(e.message)}}
+    if(!ids.length&&errors.length)throw new ApiError(400,errors[0]);
+    return {imported:ids,errors}}
+  if(path==="/api/search"){
+    const q=(query.get("q")||"").toLowerCase(),notes=await all("notes");
+    const books=(await all("books")).filter(b=>
+      [b.title,b.author,b.file_name,b.genre,b.content_text].some(v=>String(v||"").toLowerCase().includes(q))||
+      notes.some(n=>n.book_id===b.id&&((n.text||"").toLowerCase().includes(q)||(n.quote||"").toLowerCase().includes(q))));
+    const out=[];for(const b of books)out.push(await bookDict(b));return {books:out}}
+  let m=path.match(/^\/api\/books\/(\d+)(?:\/(\w+))?$/);
+  if(m){
+    const bid=+m[1],action=m[2],book=await getOne("books",bid);
+    if(!book)throw new ApiError(404,"Book not found.");
+    if(!action&&method==="GET")return {book:await bookDict(book)};
+    if(action==="file"||action==="download"){
+      const f=await getOne("files",bid);if(!f)throw new ApiError(404,"Book file is missing.");
+      return new Response(f.bytes,{headers:{"Content-Type":f.mime||"application/octet-stream"}})}
+    if(action==="cover"){
+      const c=await getOne("covers",bid);if(!c)throw new ApiError(404,"No cover image.");
+      return new Response(c.bytes,{headers:{"Content-Type":c.mime||"image/jpeg"}})}
+    if(action==="content"){
+      book.last_opened=nowIso();if(book.status==="want")book.status="reading";
+      await put("books",book);return readContent(book)}
+    if(action==="update"&&method==="POST"){
+      for(const f of ["title","author","publisher","year","isbn","language","genre","description",
+                      "status","favorite","rating","progress"])
+        if(f in body)book[f]=body[f];
+      if("position" in body)book.position=body.position;
+      if("shelves" in body){const shelves=await all("shelves");
+        book.shelf_ids=body.shelves.map(n=>(shelves.find(s=>s.name===n)||{}).id).filter(Boolean)}
+      if(body.cover_data){
+        const raw=b64ToBytes(String(body.cover_data).split(",").pop());
+        const mime=raw[0]===0x89?"image/png":raw[0]===0x52?"image/webp":"image/jpeg";
+        await put("covers",{id:bid,bytes:raw,mime});
+        book.cover_name="cover";
+        book.cover_source=["pdf-page","upload"].includes(body.cover_source)?body.cover_source:"upload"}
+      else if(["failed","pdf-image-final"].includes(body.cover_source)){
+        if(!book.cover_name||body.cover_source==="pdf-image-final")book.cover_source=body.cover_source}
+      await put("books",book);return {book:await bookDict(book)}}
+    if(action==="delete"&&method==="POST"){
+      await del("books",bid);await del("files",bid);await del("covers",bid);
+      for(const n of (await all("notes")).filter(n=>n.book_id===bid))await del("notes",n.id);
+      await logActivity(`Deleted “${book.title}” from library`);return {ok:true}}
+    if(action==="notes"&&method==="GET"){
+      const notes=(await all("notes")).filter(n=>n.book_id===bid)
+        .sort((a,b)=>(a.page-b.page)||(a.chapter-b.chapter)||(a.id-b.id));
+      return {notes}}
+    if(action==="notes"&&method==="POST"){
+      const id=await put("notes",{book_id:bid,kind:body.kind||"note",page:+body.page||0,
+        chapter:+body.chapter||0,quote:body.quote||"",text:body.text||"",
+        color:body.color||"yellow",created_at:nowIso()});
+      return {id}}
+    if(action==="export_notes"){
+      const notes=(await all("notes")).filter(n=>n.book_id===bid).sort((a,b)=>a.id-b.id);
+      const lines=[`# Notes — ${book.title}`,`Author: ${book.author}`,""];
+      for(const n of notes){
+        const loc=n.page?`page ${n.page}`:(n.chapter?`chapter ${n.chapter+1}`:"");
+        lines.push(`## ${n.kind[0].toUpperCase()+n.kind.slice(1)} ${loc}`.trim());
+        if(n.quote)lines.push(`> ${n.quote}`);
+        if(n.text)lines.push(n.text);lines.push("")}
+      return new Response(lines.join("\n"),{headers:{"Content-Type":"text/markdown; charset=utf-8"}})}}
+  m=path.match(/^\/api\/notes\/(\d+)\/delete$/);
+  if(m&&method==="POST"){await del("notes",+m[1]);return {ok:true}}
+  if(path==="/api/dictionary")return {entry:await dictionaryLookup(query.get("word")||"")};
+  if(path==="/api/notes/all"){
+    const books=await all("books");
+    const notes=(await all("notes")).sort((a,b)=>b.id-a.id)
+      .map(n=>({...n,book_title:(books.find(b=>b.id===n.book_id)||{}).title||""}));
+    return {notes}}
+  if(path==="/api/shelves"&&method==="POST"){
+    const name=(body.name||"").trim();if(!name)throw new ApiError(400,"Shelf name is empty.");
+    if(!(await all("shelves")).some(s=>s.name===name))
+      await put("shelves",{name,color:body.color||"#7c5cff",created_at:nowIso()});
+    return {shelves:(await all("shelves")).sort((a,b)=>a.name.localeCompare(b.name))}}
+  m=path.match(/^\/api\/shelves\/(\d+)\/delete$/);
+  if(m&&method==="POST"){await del("shelves",+m[1]);return {ok:true}}
+  if(path==="/api/session"&&method==="POST"){
+    await put("reading_sessions",{book_id:body.book_id,minutes:+body.minutes||0,
+      pages:+body.pages||0,day:kabulToday(),created_at:nowIso()});
+    return {dashboard:await dashboard()}}
+  if(path==="/api/settings"&&method==="POST"){
+    for(const k of ["app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages",
+                    "accent","dict_provider","dict_model","dict_base_url","update_auto_check"])
+      if(k in body)await setSetting(k,body[k]);
+    if(body.dict_api_key==="__REMOVE__")localStorage.removeItem("afghan_dict_api_key");
+    else if(body.dict_api_key)localStorage.setItem("afghan_dict_api_key",String(body.dict_api_key));
+    return {settings:await publicSettings()}}
+  if(path==="/api/dictionary/test"&&method==="POST")
+    throw new ApiError(400,"On Android the offline glossary (12,880 words) is used. AI dictionary keys are a desktop option for now.");
+  if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};
+  if(path==="/api/demo/clear"&&method==="POST")return {removed:await clearDemo()};
+  if(path==="/api/update/check"){
+    /* Android updates come as a new APK from the same GitHub release page;
+       never confuse the desktop .exe checker. Report honestly, no banner. */
+    return {update_available:false,current_version:VERSION,latest_version:VERSION,
+      last_checked:nowIso(),message:"Android version "+VERSION}}
+  if(path==="/api/update/action")return {ok:true};
+  if(path==="/api/backup/list"){
+    const s=await getSettings(),backups=(await all("backups")).sort((a,b)=>b.id-a.id)
+      .map(b=>({name:b.name,size:b.size,created_at:b.created_at}));
+    return {backups,auto_enabled:s.auto_backup_enabled==="1",auto_last:s.auto_backup_last_file||""}}
+  if(path==="/api/backup/create"&&method==="POST"){
+    const name=await makeBackup("manual");
+    return {name,backups:(await all("backups")).map(b=>({name:b.name,size:b.size,created_at:b.created_at}))}}
+  if(path==="/api/backup/restore"&&method==="POST")
+    return {ok:true,safety:await restoreBackup(body.name)};
+  m=path.match(/^\/api\/backup\/download\/(.+)$/);
+  if(m){const name=decodeURIComponent(m[1]);
+    const b=(await all("backups")).find(x=>x.name===name);
+    if(!b)throw new ApiError(404,"Backup not found.");
+    return new Response(b.bytes,{headers:{"Content-Type":"application/json"}})}
+  if(path==="/api/tools/pdf")
+    throw new ApiError(400,"PDF Tools are on the computer version for now. On Android you can read, search, bookmark and take notes in every PDF.");
+  throw new ApiError(404,"Not found.")}
+const realFetch=window.fetch.bind(window);
+window.fetch=async function(input,init){
+  const url=typeof input==="string"?input:(input&&input.url)||"";
+  const parsed=new URL(url,location.href);
+  if(!parsed.pathname.startsWith("/api/"))return realFetch(input,init);
+  const method=((init&&init.method)||(input&&input.method)||"GET").toUpperCase();
+  const headers=new Headers((init&&init.headers)||(input&&input.headers)||{});
+  let body={};
+  if(init&&init.body){try{body=JSON.parse(init.body)}catch(e){body={}}}
+  try{
+    const out=await handleApi(parsed.pathname,method,body,headers,parsed.searchParams);
+    return out instanceof Response?out:jsonResponse(out);
+  }catch(e){
+    return jsonResponse({error:e.message||"Something went wrong"},e.code||500)}};
+/* Real covers: <img src="/api/books/ID/cover"> cannot use fetch, so swap in
+   a blob URL from IndexedDB whenever such an image appears. */
+const coverUrls=new Map();
+async function fixCoverImg(img){
+  const m=(img.getAttribute("src")||"").match(/^\/api\/books\/(\d+)\/cover/);
+  if(!m)return;
+  const id=+m[1];
+  if(!coverUrls.has(id)){
+    const c=await getOne("covers",id).catch(()=>null);
+    coverUrls.set(id,c?URL.createObjectURL(new Blob([c.bytes],{type:c.mime||"image/jpeg"})):"")}
+  const u=coverUrls.get(id);if(u)img.src=u;else img.remove()}
+new MutationObserver(muts=>{
+  for(const mu of muts)for(const node of mu.addedNodes){
+    if(node.nodeType!==1)continue;
+    if(node.tagName==="IMG")fixCoverImg(node);
+    if(node.querySelectorAll)node.querySelectorAll("img").forEach(fixCoverImg)}
+}).observe(document.documentElement,{childList:true,subtree:true});
+window.__afghanAndroid={version:VERSION,glossarySize:async()=>Object.keys(await glossary()).length};
+})();
