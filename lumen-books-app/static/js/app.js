@@ -400,7 +400,7 @@ function audioPlayerHtml(b){
     <div class="cover-wrap audio-cover">${coverHtml(b)}</div>
     <h2 class="serif" style="margin:16px 0 2px">${esc(b.title)}</h2>
     <div class="muted">${esc(b.author||"Unknown author")} · 🎧 Audiobook · ${esc((b.format||"").toUpperCase())}</div>
-    <audio id="audioEl" controls preload="metadata" style="width:min(640px,92vw);margin:22px auto 6px;display:block"></audio>
+    <audio id="audioEl" controls preload="auto" playsinline style="width:min(640px,92vw);margin:22px auto 6px;display:block"></audio>
     <div class="audio-times"><span id="audioNow">0:00</span>
       <input type="range" id="audioSeek" min="0" max="1000" value="0" style="flex:1"
         oninput="audioSeekTo(this.value)">
@@ -426,13 +426,28 @@ function audioPlayerHtml(b){
       </div>`:""}
   </div>`;
 }
+const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};
 async function setupAudio(){
   const r=readerState,b=r.book,el=document.getElementById("audioEl");
   if(!el)return;
   try{
-    const blob=await apiBlob(`/api/books/${b.id}/file`);
-    el.src=URL.createObjectURL(blob);
+    if(window.__afghanAndroid){
+      /* Phone: file lives in IndexedDB. Give the blob the real audio type —
+         application/octet-stream makes Android WebView refuse to play. */
+      const blob=await apiBlob(`/api/books/${b.id}/file`);
+      const mime=AUDIO_MIME[b.format]||blob.type||"audio/mpeg";
+      el.src=URL.createObjectURL(blob.type===mime?blob:new Blob([blob],{type:mime}));
+    }else{
+      /* Computer: stream straight from the local server with Range support,
+         so a long audiobook starts at once and seeking works. Downloading
+         the whole file as a blob first made Play appear to do nothing. */
+      el.src=`/api/books/${b.id}/file?token=${encodeURIComponent(token)}`;
+    }
   }catch(e){toast("Audio file could not be loaded: "+e.message);return}
+  el.addEventListener("error",()=>{
+    const st=document.getElementById("audioStatus");
+    const msg="This audio file could not be played. It may be damaged or in a codec this device cannot decode — try MP3 or M4A.";
+    if(st)st.textContent=msg;toast(msg)});
   const savedSpeed=parseFloat(localStorage.getItem("afghan_audio_speed")||"1");
   el.playbackRate=savedSpeed;
   const sel=document.getElementById("audioSpeed");if(sel)sel.value=String(savedSpeed);
@@ -474,12 +489,15 @@ async function audioSavePosition(finished){
   if(prog>=100&&!was)maybeCelebrate(r.book.id,false);
 }
 function audioToggle(){const el=document.getElementById("audioEl");if(!el)return;
-  if(el.paused)el.play();else el.pause()}
+  if(el.paused){const p=el.play();if(p&&p.catch)p.catch(e=>{
+    const st=document.getElementById("audioStatus");
+    if(st)st.textContent="Tap Play again — audio is still loading…";
+    toast("Audio could not start: "+(e&&e.message||e))})}else el.pause()}
 function audioSkip(d){const el=document.getElementById("audioEl");if(el)el.currentTime=Math.max(0,el.currentTime+d)}
 function audioSeekTo(v){const el=document.getElementById("audioEl");
   if(el&&el.duration)el.currentTime=el.duration*v/1000}
 function audioGoto(sec){const el=document.getElementById("audioEl");
-  if(el){el.currentTime=sec;el.play()}}
+  if(el){el.currentTime=sec;const p=el.play();if(p&&p.catch)p.catch(()=>{})}}
 function audioSetSpeed(v){const el=document.getElementById("audioEl");
   if(el)el.playbackRate=parseFloat(v);localStorage.setItem("afghan_audio_speed",v)}
 function audioSetSleep(min){

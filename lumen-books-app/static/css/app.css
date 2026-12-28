@@ -563,6 +563,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 mark.tts-hl{background:#f2b04e;color:#241a0f;border-radius:3px;padding:0 2px}
 .audio-wrap{text-align:center;padding:34px 18px 60px;color:var(--text)}
 .audio-cover{width:210px;margin:0 auto}
+.reader[data-rtheme="sepia"] .audio-wrap{color:#3a2c17}
+.reader[data-rtheme="light"] .audio-wrap{color:#26221c}
 .audio-times{display:flex;gap:12px;align-items:center;width:min(640px,92vw);margin:4px auto;color:var(--muted);font-size:14px}
 .audio-controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .audio-marks{margin-top:22px}

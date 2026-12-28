@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.2"
+VERSION = "1.6.3"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -133,6 +133,10 @@ def detect_mime(raw, file_name="", stored=""):
     if raw[:3] == b"\xff\xd8\xff": return "image/jpeg"
     if raw[:6] in (b"GIF87a", b"GIF89a"): return "image/gif"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP": return "image/webp"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE": return "audio/wav"
+    if raw[:3] == b"ID3" or (len(raw) > 1 and raw[0] == 0xFF and (raw[1] & 0xE0) == 0xE0): return "audio/mpeg"
+    if raw[4:8] == b"ftyp": return "audio/mp4"
+    if raw[:4] == b"OggS": return "audio/ogg"
     ext = os.path.splitext(file_name or "")[1].lower()
     return {".pdf":"application/pdf",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
       ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".mp3":"audio/mpeg",".m4a":"audio/mp4",".m4b":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",
@@ -1908,6 +1912,47 @@ class Handler(BaseHTTPRequestHandler):
             disp = "inline" if inline else "attachment"
             self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
         self.end_headers(); self.wfile.write(raw)
+    def send_file(self, fp, mime, filename=None, inline=True):
+        """Stream a library file with HTTP Range support so audiobooks (and
+        large PDFs) start playing immediately and can seek, instead of the
+        player waiting for the whole file to download first."""
+        size = os.path.getsize(fp)
+        start, end, code = 0, size - 1, 200
+        rng = (self.headers.get("Range") or "").strip()
+        m = re.match(r"bytes=(\d*)-(\d*)$", rng)
+        if m and size:
+            a, b = m.group(1), m.group(2)
+            if a == "" and b != "":  # suffix range: last N bytes
+                start = max(0, size - int(b))
+            elif a != "":
+                start = int(a); end = min(size - 1, int(b)) if b != "" else size - 1
+            if start > end or start >= size:
+                self.send_response(416); self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0"); self.end_headers(); return
+            code = 206
+        length = max(0, end - start + 1) if size else 0
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if code == 206: self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if filename:
+            disp = "inline" if inline else "attachment"
+            self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
+        self.end_headers()
+        if getattr(self, "command", "") == "HEAD" or not length: return
+        # Do not hold the DB lock while streaming: a paused/slow player must
+        # never freeze the rest of the app.
+        DB_LOCK.release()
+        try:
+            with open(fp, "rb") as fh:
+                fh.seek(start); left = length
+                while left > 0:
+                    chunk = fh.read(min(262144, left))
+                    if not chunk: break
+                    self.wfile.write(chunk); left -= len(chunk)
+        finally:
+            DB_LOCK.acquire()
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 260 * 1024 * 1024: raise ApiError(413, "File too large.")
@@ -1940,6 +1985,7 @@ class Handler(BaseHTTPRequestHandler):
         if not u: raise ApiError(401, "Please sign in.")
         return u
     def do_GET(self): self.handle_req("GET")
+    def do_HEAD(self): self.handle_req("GET")
     def do_POST(self): self.handle_req("POST")
     def handle_req(self, method):
         parsed = urlparse(self.path); path = parsed.path; q = parse_qs(parsed.query)
@@ -2061,16 +2107,17 @@ class Handler(BaseHTTPRequestHandler):
             r = c.execute("SELECT * FROM books WHERE id=?", (bid,)).fetchone()
             if not r: raise ApiError(404, "Book not found.")
             if action is None and method == "GET": return self.send_json({"book": book_dict(c, r)})
-            if action == "file":
-                raw = open(book_file_path(r), "rb").read()
-                return self.send_bytes(raw, detect_mime(raw, r["file_name"]), r["file_name"], inline=True)
-            if action == "download":
-                raw = open(book_file_path(r), "rb").read()
-                return self.send_bytes(raw, detect_mime(raw, r["file_name"]), r["file_name"], inline=False)
+            if action in ("file", "download"):
+                fp = book_file_path(r)
+                if not os.path.exists(fp): raise ApiError(404, "Book file is missing from the library folder.")
+                with open(fp, "rb") as fh: head = fh.read(16)
+                return self.send_file(fp, detect_mime(head, r["file_name"]), r["file_name"],
+                                      inline=(action == "file"))
             if action == "cover":
                 if not r["cover_name"]: raise ApiError(404, "No cover image.")
-                raw = open(os.path.join(FILES_DIR, r["cover_name"]), "rb").read()
-                return self.send_bytes(raw, detect_mime(raw, r["cover_name"]))
+                fp = os.path.join(FILES_DIR, r["cover_name"])
+                with open(fp, "rb") as fh: head = fh.read(16)
+                return self.send_file(fp, detect_mime(head, r["cover_name"]))
             if action == "content":
                 c.execute("UPDATE books SET last_opened=?, status=CASE WHEN status='want' THEN 'reading' ELSE status END WHERE id=?", (now_iso(), bid))
                 return self.send_json(read_book_content(c, r))

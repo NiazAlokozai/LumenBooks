@@ -5,9 +5,12 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.2.0", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.2.3", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav"];
 const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav"];
+const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};
+const mimeFor=(ext,fallback)=>AUDIO_MIME[ext]||(ext==="pdf"?"application/pdf":
+  ext==="epub"?"application/epub+zip":fallback||"application/octet-stream");
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
   accent:"violet",update_auto_check:"1",
@@ -286,8 +289,7 @@ async function importBookResult(item,fast){
     book.shelf_ids=[_sh.id];
   }
   const id=await put("books",book);
-  await put("files",{id,bytes:raw,mime:ext==="pdf"?"application/pdf":
-    ext==="epub"?"application/epub+zip":"application/octet-stream"});
+  await put("files",{id,bytes:raw,mime:mimeFor(ext)});
   if(cover)await put("covers",{id,bytes:cover.bytes,mime:cover.mime});
   await logActivity(`Imported “${title}”`);
   return {id,duplicate:false}}
@@ -902,7 +904,8 @@ async function handleApi(path,method,body,headers,query){
     if(!action&&method==="GET")return {book:await bookDict(book)};
     if(action==="file"||action==="download"){
       const f=await getOne("files",bid);if(!f)throw new ApiError(404,"Book file is missing.");
-      return new Response(f.bytes,{headers:{"Content-Type":f.mime||"application/octet-stream"}})}
+      return new Response(f.bytes,{headers:{"Content-Type":mimeFor(book.format,f.mime),
+        "Accept-Ranges":"bytes"}})}
     if(action==="cover"){
       const c=await getOne("covers",bid);if(!c)throw new ApiError(404,"No cover image.");
       return new Response(c.bytes,{headers:{"Content-Type":c.mime||"image/jpeg"}})}

@@ -428,6 +428,27 @@ def main():
         if _ab:
             _ac = req(f"/api/books/{_ab[0]['id']}/content")
             check("audiobook content kind", _ac.get("kind") == "audio", str(_ac))
+            # Range streaming: player must get 206 + exact bytes, not whole file
+            _rq = urllib.request.Request(base + f"/api/books/{_ab[0]['id']}/file",
+                headers={"Authorization": "Bearer " + token, "Range": "bytes=4-11"})
+            with urllib.request.urlopen(_rq, timeout=20) as _resp:
+                _chunk = _resp.read()
+                check("audio range 206", _resp.status == 206 and _chunk == _wav[4:12]
+                      and (_resp.headers.get("Content-Range") or "").startswith("bytes 4-11/")
+                      and _resp.headers.get("Accept-Ranges") == "bytes",
+                      f"{_resp.status} {_resp.headers.get('Content-Range')} {_chunk!r}")
+                check("audio mime wav", (_resp.headers.get("Content-Type") or "") == "audio/wav",
+                      str(_resp.headers.get("Content-Type")))
+            _mp3 = b"ID3" + b"\x00" * 5000
+            req("/api/books/import", {"files": [{"name": "Story.mp3",
+                "data": base64.b64encode(_mp3).decode()}]})
+            _mb = [b for b in req("/api/books")["books"] if b["format"] == "mp3"][0]
+            _st, _data, _hd = req(f"/api/books/{_mb['id']}/file", raw=True)
+            check("audio mime mp3", (_hd.get("Content-Type") or "") == "audio/mpeg"
+                  and _data == _mp3, str(_hd.get("Content-Type")))
+            _appjs2 = open(os.path.join(app, "static", "js", "app.js"), encoding="utf-8").read()
+            check("audio streams not blob-download", "/file?token=" in _appjs2
+                  and "AUDIO_MIME" in _appjs2)
         _q = req("/api/dashboard")["dashboard"].get("quote") or {}
         check("quote of the day", bool(_q.get("text")) and bool(_q.get("title")), str(_q)[:200])
         _garbled = "These oft)(en ser)(v)e as formativ(e ) (as)(ses)(sments, helping students t(o c)(onsider ho)(w the)(y ) (hav)(e gr)(o)(wn and t(o plan next st)(eps."
