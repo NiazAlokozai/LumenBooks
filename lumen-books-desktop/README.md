@@ -1,0 +1,142 @@
+# Lumen Books — Desktop (Electron)
+
+Installable Windows app for **Lumen Books**, the offline personal library &
+reader (`../lumen-books-app`: Python stdlib + SQLite server + `static/`
+frontend). The end user needs **no Python, sees no black window, and no
+browser** — double-click the desktop icon and the library opens.
+
+## How it works
+
+```
+Lumen Books.exe (Electron shell, src/main.js)
+  ├─ stages server/ + static/  →  %APPDATA%\Lumen Books\app-runtime\
+  │     (refreshed every launch; data\ and backups\ beside them are
+  │      never touched, so the library survives updates + uninstall)
+  ├─ spawns bundled Python:  resources\python\python.exe server\app.py
+  │     --port <free 127.0.0.1 port> --no-browser   (windowsHide: no console)
+  ├─ shows a splash, polls http://127.0.0.1:<port>/ until ready
+  └─ opens the library window; kills the backend on quit
+```
+
+Why staging into userData? `server/app.py` derives `DATA_DIR`, `BACKUP_DIR`
+and `STATIC_DIR` from its own location (`ROOT` = parent of `server/`) and
+has no environment override yet. The install folder must not hold the
+user's library, so the shell copies the (tiny) code + frontend next to the
+data. A redesigned `static/` drops in unchanged — it is re-copied on every
+launch, and the shell loads the app generically over localhost.
+
+The shell also passes `LUMEN_DATA_DIR`, `LUMEN_BACKUP_DIR` and
+`LUMEN_STATIC_DIR` pointing at the staged locations. They are ignored by
+today's `app.py`; if the change below is applied later, nothing moves.
+
+### Proposed app.py change (optional, not required)
+
+In `lumen-books-app/server/app.py`, replace lines 15–17:
+
+```python
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(ROOT, "data"); FILES_DIR = os.path.join(DATA_DIR, "files")
+BACKUP_DIR = os.path.join(ROOT, "backups"); STATIC_DIR = os.path.join(ROOT, "static")
+```
+
+with:
+
+```python
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.environ.get("LUMEN_DATA_DIR") or os.path.join(ROOT, "data")
+FILES_DIR = os.path.join(DATA_DIR, "files")
+BACKUP_DIR = os.environ.get("LUMEN_BACKUP_DIR") or os.path.join(ROOT, "backups")
+STATIC_DIR = os.environ.get("LUMEN_STATIC_DIR") or os.path.join(ROOT, "static")
+```
+
+(`os` is already imported.) Default behaviour is identical; the desktop
+shell's env vars then take effect with zero data migration, because they
+already point at the staged folders.
+
+## Where the library lives
+
+| What | Path (Windows) |
+|---|---|
+| Program | `%LOCALAPPDATA%\Programs\Lumen Books\` (per-user install, no admin) |
+| Library data (DB + book files) | `%APPDATA%\Lumen Books\app-runtime\data\` |
+| Backups | `%APPDATA%\Lumen Books\app-runtime\backups\` |
+| Backend log | `%APPDATA%\Lumen Books\logs\backend.log` |
+
+File → **Open Library Data Folder** opens the data folder from inside the
+app. Uninstalling does **not** delete the library
+(`deleteAppDataOnUninstall: false`).
+
+## Build the Windows installer
+
+On Windows (or via GitHub Actions, see below):
+
+```bat
+cd lumen-books-desktop
+npm install
+npm run dist:win
+```
+
+`dist:win` runs, in order:
+
+1. `scripts/sync-app.js` — copies `server/` + `static/` from
+   `../lumen-books-app` (override with `LUMEN_APP_DIR`) into `app-payload/`.
+2. `scripts/fetch-python.js` — downloads the pinned CPython **3.12.8
+   embeddable amd64** zip from python.org into `resources/python/`
+   (stdlib-only app; the embeddable build includes sqlite3).
+3. `electron-builder --win nsis` — produces
+   `dist\LumenBooks-Setup-<version>.exe`.
+
+Installer behaviour (NSIS): assisted wizard (`oneClick: false`), per-user
+(`perMachine: false`, no admin prompt), changeable install folder, desktop
++ Start Menu shortcuts, standard uninstaller.
+
+### GitHub Actions
+
+`.github/workflows/build-windows.yml` builds on `windows-latest`
+(Node 20, `npm ci`, sync payload, fetch Python, electron-builder) and
+uploads the `.exe` as an artifact. GitHub only runs workflows from the
+**repository root**, so either keep `lumen-books-app/` and
+`lumen-books-desktop/` side by side in one repo and copy the workflow to
+the root (default `DESKTOP_DIR=lumen-books-desktop`), or make this folder
+the repo root, commit a synced `app-payload/`, and set `DESKTOP_DIR=.`.
+Nothing here pushes anywhere by itself.
+
+## Sizes (estimate)
+
+| Piece | Size |
+|---|---|
+| Electron runtime (Chromium + Node) | ~170 MB unpacked, the bulk of the installer |
+| Python 3.12 embeddable | ~11 MB zip / ~17 MB unpacked |
+| App payload (server + static) | < 1 MB today |
+| **Installer (.exe)** | **~85–100 MB** |
+| **Installed** | **~200 MB** + the user's books |
+
+That is the normal Electron trade-off: a big download in exchange for a
+real double-click app with no Python/browser setup. (For scale, the
+sibling Farman Electron build's Windows portable zip is 110 MB.)
+
+## Develop / test
+
+```bash
+npm install
+npm start            # dev run; uses ../lumen-books-app + system python3
+npm run check        # node --check on shell + scripts
+```
+
+Dev overrides: `LUMEN_APP_DIR=/path/to/lumen-books-app`,
+`LUMEN_PYTHON=/path/to/python`. Smoke test (headless-friendly):
+
+```bash
+LUMEN_SMOKE_TEST=1 LUMEN_SCREENSHOT=/tmp/lumen.png xvfb-run -a npx electron . --no-sandbox
+```
+
+A Linux AppImage can be built with `npm run dist:linux` (uses system
+`python3` at runtime; the bundled Python is Windows-only).
+
+## Updating
+
+Bump `version` in `package.json`, rebuild, and ship the new
+`LumenBooks-Setup-<version>.exe`. Installing over the old version keeps
+shortcuts and — because data lives in `%APPDATA%`, outside the program
+folder — the whole library, settings and backups. On first launch the new
+`server/` + `static/` are staged over the old code automatically.

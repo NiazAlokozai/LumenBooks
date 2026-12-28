@@ -1,0 +1,8498 @@
+{
+"abandon": {
+"en": "to leave something completely",
+"ex": "Do not abandon your goal.",
+"ps": "پرېښودل",
+"ur": "چھوڑ دینا"
+},
+"ability": {
+"en": "the power or skill to do something",
+"ex": "Reading improves your ability.",
+"ps": "وړتیا",
+"ur": "صلاحیت"
+},
+"absorb": {
+"en": "to take in or soak up",
+"ex": "A sponge absorbs water.",
+"ps": "جذبول",
+"ur": "جذب کرنا"
+},
+"abstract": {
+"en": "not concrete; an idea",
+"ex": "Freedom is an abstract idea.",
+"ps": "انتزاعي",
+"ur": "تجريدي"
+},
+"absurd": {
+"en": "very silly; not logical",
+"ex": "That is an absurd idea.",
+"ps": "بې معنا",
+"ur": "بے ہودہ"
+},
+"abundant": {
+"en": "existing in large amounts",
+"ex": "The region has abundant water.",
+"ps": "ډېر، پرېمانه",
+"ur": "کثیر"
+},
+"accept": {
+"en": "to agree to receive something",
+"ex": "Please accept my thanks.",
+"ps": "منل",
+"ur": "قبول کرنا"
+},
+"access": {
+"en": "the way to enter or use something",
+"ex": "Students have access to books.",
+"ps": "لاسرسی",
+"ur": "رسائی"
+},
+"accident": {
+"en": "something bad that happens by chance",
+"ex": "He was hurt in an accident.",
+"ps": "پېښه، حادثه",
+"ur": "حادثہ"
+},
+"accomplish": {
+"en": "to succeed in doing something",
+"ex": "She accomplished her goal.",
+"ps": "سرته رسول",
+"ur": "پورا کرنا"
+},
+"account": {
+"en": "a record; an explanation",
+"ex": "Open a bank account.",
+"ps": "حساب",
+"ur": "کھاتہ، حساب"
+},
+"accurate": {
+"en": "correct and exact",
+"ex": "Give an accurate answer.",
+"ps": "دقیق",
+"ur": "درست"
+},
+"achieve": {
+"en": "to succeed in reaching a goal",
+"ex": "You can achieve success.",
+"ps": "ترلاسه کول",
+"ur": "حاصل کرنا"
+},
+"acknowledge": {
+"en": "to accept that something is true",
+"ex": "He acknowledged his mistake.",
+"ps": "منل، اقرار کول",
+"ur": "تسلیم کرنا"
+},
+"acquire": {
+"en": "to get or learn something",
+"ex": "Acquire new skills daily.",
+"ps": "ترلاسه کول",
+"ur": "حاصل کرنا"
+},
+"adapt": {
+"en": "to change to fit a new situation",
+"ex": "Animals adapt to weather.",
+"ps": "عادت کول، برابرول",
+"ur": "ڈھالنا"
+},
+"adequate": {
+"en": "enough; satisfactory",
+"ex": "We have adequate time.",
+"ps": "کافي",
+"ur": "کافی"
+},
+"adjust": {
+"en": "to change something a little",
+"ex": "Adjust the chair height.",
+"ps": "برابرول",
+"ur": "درست کرنا"
+},
+"admire": {
+"en": "to respect and like someone",
+"ex": "I admire your courage.",
+"ps": "ستایل",
+"ur": "تعریف کرنا"
+},
+"admit": {
+"en": "to agree something is true",
+"ex": "Admit your mistake honestly.",
+"ps": "منل",
+"ur": "ماننا"
+},
+"adopt": {
+"en": "to take and use something",
+"ex": "Adopt good habits.",
+"ps": "خپلول",
+"ur": "اپنانا"
+},
+"advance": {
+"en": "to move forward; progress",
+"ex": "Technology advances fast.",
+"ps": "پرمختګ",
+"ur": "ترقی"
+},
+"advantage": {
+"en": "something that helps you",
+"ex": "Reading gives an advantage.",
+"ps": "ګټه، برتري",
+"ur": "فائدہ"
+},
+"adventure": {
+"en": "an exciting journey or experience",
+"ex": "Travel is an adventure.",
+"ps": "ماجراجويي",
+"ur": "مہم جوئی"
+},
+"advice": {
+"en": "helpful words about what to do",
+"ex": "Listen to good advice.",
+"ps": "مشوره",
+"ur": "مشورہ"
+},
+"affect": {
+"en": "to influence or change something",
+"ex": "Weather affects mood.",
+"ps": "اغېز کول",
+"ur": "اثر ڈالنا"
+},
+"afford": {
+"en": "to have enough money for something",
+"ex": "I cannot afford a car.",
+"ps": "توان لرل",
+"ur": "برداشت کرنا"
+},
+"afraid": {
+"en": "feeling fear",
+"ex": "Do not be afraid.",
+"ps": "وېرېدلی",
+"ur": "ڈرا ہوا"
+},
+"agency": {
+"en": "an organization that does work",
+"ex": "The agency helps people.",
+"ps": "اداره، استازیتوب",
+"ur": "ادارہ"
+},
+"agenda": {
+"en": "a list of things to discuss",
+"ex": "Read the meeting agenda.",
+"ps": "اجنډا",
+"ur": "ایجنڈا"
+},
+"agent": {
+"en": "a person who acts for others",
+"ex": "He is a travel agent.",
+"ps": "استازی",
+"ur": "نمائندہ"
+},
+"aggressive": {
+"en": "ready to attack or argue",
+"ex": "An aggressive dog barked.",
+"ps": "یرغلګر",
+"ur": "جارحانہ"
+},
+"aid": {
+"en": "help",
+"ex": "They sent aid to villages.",
+"ps": "مرسته",
+"ur": "مدد"
+},
+"aim": {
+"en": "a goal; to point at a target",
+"ex": "Aim for success.",
+"ps": "موخه، هدف",
+"ur": "مقصد"
+},
+"alarm": {
+"en": "a warning sound; fear",
+"ex": "The alarm rang loudly.",
+"ps": "خبرداری، زنګ",
+"ur": "خطرے کی گھنٹی"
+},
+"alert": {
+"en": "watchful; a warning",
+"ex": "Stay alert while driving.",
+"ps": "ځیرک، خبرداری",
+"ur": "چوکنا، انتباہ"
+},
+"alive": {
+"en": "living; not dead",
+"ex": "The plant is alive.",
+"ps": "ژوندی",
+"ur": "زندہ"
+},
+"allow": {
+"en": "to permit something",
+"ex": "Allow me to help.",
+"ps": "اجازه ورکول",
+"ur": "اجازت دینا"
+},
+"almost": {
+"en": "nearly; not quite",
+"ex": "It is almost finished.",
+"ps": "نږدې",
+"ur": "تقریباً"
+},
+"alone": {
+"en": "without other people",
+"ex": "He lives alone.",
+"ps": "یوازې",
+"ur": "اکیلا"
+},
+"alter": {
+"en": "to change something",
+"ex": "Alter your plan.",
+"ps": "بدلول",
+"ur": "بدلنا"
+},
+"amazing": {
+"en": "very surprising and good",
+"ex": "An amazing view.",
+"ps": "حیرانونکی",
+"ur": "حیرت انگیز"
+},
+"ambition": {
+"en": "a strong desire to succeed",
+"ex": "His ambition is to teach.",
+"ps": "هيله، ارمان",
+"ur": "عزم، خواہش"
+},
+"amount": {
+"en": "how much of something",
+"ex": "A small amount of sugar.",
+"ps": "مقدار",
+"ur": "مقدار"
+},
+"analyse": {
+"en": "to study something carefully",
+"ex": "Analyse the problem first.",
+"ps": "څېړل، تحلیل کول",
+"ur": "تجزیہ کرنا"
+},
+"ancestor": {
+"en": "a family member long ago",
+"ex": "Our ancestors lived here.",
+"ps": "نیکه، پلرونه",
+"ur": "آباؤ اجداد"
+},
+"ancient": {
+"en": "very old",
+"ex": "An ancient city.",
+"ps": "لرغونی",
+"ur": "قدیم"
+},
+"anger": {
+"en": "a strong feeling of being mad",
+"ex": "Control your anger.",
+"ps": "غوسه",
+"ur": "غصہ"
+},
+"angle": {
+"en": "the space between two lines",
+"ex": "A right angle.",
+"ps": "زاویه",
+"ur": "زاویہ"
+},
+"announce": {
+"en": "to tell people officially",
+"ex": "They announced the results.",
+"ps": "اعلانول",
+"ur": "اعلان کرنا"
+},
+"annual": {
+"en": "happening every year",
+"ex": "An annual meeting.",
+"ps": "کلنی",
+"ur": "سالانہ"
+},
+"anxious": {
+"en": "worried and nervous",
+"ex": "She feels anxious.",
+"ps": "اندېښمن",
+"ur": "پریشان"
+},
+"apparent": {
+"en": "clear to see or understand",
+"ex": "The reason is apparent.",
+"ps": "ښکاره، څرګند",
+"ur": "ظاہر"
+},
+"appeal": {
+"en": "a serious request; attraction",
+"ex": "His appeal was heard.",
+"ps": "غوښتنه، کشش",
+"ur": "اپیل، کشش"
+},
+"appear": {
+"en": "to become visible; to seem",
+"ex": "Stars appear at night.",
+"ps": "ښکاره کېدل",
+"ur": "ظاہر ہونا"
+},
+"apply": {
+"en": "to ask officially; to use",
+"ex": "Apply for the job.",
+"ps": "غوښتنه کول، کارول",
+"ur": "درخواست دینا"
+},
+"appoint": {
+"en": "to choose someone for a job",
+"ex": "Appoint a new manager.",
+"ps": "ټاکل",
+"ur": "مقرر کرنا"
+},
+"appreciate": {
+"en": "to value; to be thankful",
+"ex": "I appreciate your help.",
+"ps": "قدر کول",
+"ur": "قدر کرنا"
+},
+"approach": {
+"en": "to come near; a method",
+"ex": "A new approach to learning.",
+"ps": "نږدې کېدل، طریقه",
+"ur": "قریب آنا، طریقہ"
+},
+"appropriate": {
+"en": "suitable; right for the situation",
+"ex": "Wear appropriate clothes.",
+"ps": "مناسب",
+"ur": "مناسب"
+},
+"approve": {
+"en": "to agree officially",
+"ex": "Approve the plan.",
+"ps": "منظورول",
+"ur": "منظور کرنا"
+},
+"area": {
+"en": "a place or region",
+"ex": "A quiet area.",
+"ps": "سیمه، ځای",
+"ur": "علاقہ"
+},
+"argue": {
+"en": "to disagree with words",
+"ex": "They argue often.",
+"ps": "بحث کول",
+"ur": "بحث کرنا"
+},
+"argument": {
+"en": "a disagreement; a reason",
+"ex": "A strong argument.",
+"ps": "بحث، دلیل",
+"ur": "بحث، دلیل"
+},
+"arise": {
+"en": "to happen; to get up",
+"ex": "Problems arise sometimes.",
+"ps": "راپورته کېدل",
+"ur": "پیدا ہونا"
+},
+"arrange": {
+"en": "to put in order; to plan",
+"ex": "Arrange the books.",
+"ps": "ترتیبول",
+"ur": "ترتیب دینا"
+},
+"arrest": {
+"en": "to catch by police",
+"ex": "Police arrested the thief.",
+"ps": "نیول",
+"ur": "گرفتار کرنا"
+},
+"arrive": {
+"en": "to reach a place",
+"ex": "We arrive at noon.",
+"ps": "رارسېدل",
+"ur": "پہنچنا"
+},
+"article": {
+"en": "a piece of writing; an object",
+"ex": "Read this article.",
+"ps": "مقاله",
+"ur": "مضمون"
+},
+"artificial": {
+"en": "made by humans, not natural",
+"ex": "Artificial intelligence.",
+"ps": "مصنوعي",
+"ur": "مصنوعی"
+},
+"ashamed": {
+"en": "feeling guilt or embarrassment",
+"ex": "He felt ashamed.",
+"ps": "شرمېدلی",
+"ur": "شرمندہ"
+},
+"aspect": {
+"en": "one part or side of something",
+"ex": "Every aspect matters.",
+"ps": "اړخ",
+"ur": "پہلو"
+},
+"assess": {
+"en": "to judge the value or quality",
+"ex": "Assess your progress.",
+"ps": "ارزول",
+"ur": "جانچنا"
+},
+"assign": {
+"en": "to give a task to someone",
+"ex": "Assign homework today.",
+"ps": "سپارل",
+"ur": "سونپنا"
+},
+"assist": {
+"en": "to help",
+"ex": "Assist your friend.",
+"ps": "مرسته کول",
+"ur": "مدد کرنا"
+},
+"associate": {
+"en": "to connect in the mind",
+"ex": "Associate words with pictures.",
+"ps": "تړل، ملګری",
+"ur": "منسلک کرنا"
+},
+"assume": {
+"en": "to believe without proof",
+"ex": "Do not assume too much.",
+"ps": "ګومان کول",
+"ur": "فرض کرنا"
+},
+"assure": {
+"en": "to promise; to make sure",
+"ex": "I assure you it is safe.",
+"ps": "ډاډ ورکول",
+"ur": "یقین دلانا"
+},
+"attach": {
+"en": "to join or connect",
+"ex": "Attach the file.",
+"ps": "نښلول",
+"ur": "منسلک کرنا"
+},
+"attempt": {
+"en": "to try to do something",
+"ex": "Attempt the question.",
+"ps": "هڅه کول",
+"ur": "کوشش کرنا"
+},
+"attend": {
+"en": "to be present; to pay attention",
+"ex": "Attend the class.",
+"ps": "ګډون کول، پام کول",
+"ur": "حاضر ہونا"
+},
+"attention": {
+"en": "careful listening or watching",
+"ex": "Pay attention please.",
+"ps": "پام، توجه",
+"ur": "توجہ"
+},
+"attitude": {
+"en": "way of thinking or feeling",
+"ex": "A positive attitude helps.",
+"ps": "چلند، نظر",
+"ur": "رویہ"
+},
+"attract": {
+"en": "to pull towards; to interest",
+"ex": "Flowers attract bees.",
+"ps": "راښکل، جذب کول",
+"ur": "متوجہ کرنا"
+},
+"audience": {
+"en": "people watching or listening",
+"ex": "The audience clapped.",
+"ps": "نندارچیان، اورېدونکي",
+"ur": "سامعین"
+},
+"author": {
+"en": "a writer of a book",
+"ex": "The author wrote well.",
+"ps": "لیکوال",
+"ur": "مصنف"
+},
+"authority": {
+"en": "power to control; an expert",
+"ex": "Respect authority.",
+"ps": "واک، چارواکي",
+"ur": "اختیار، حاکم"
+},
+"available": {
+"en": "ready to use; free",
+"ex": "Books are available here.",
+"ps": "موجود، شته",
+"ur": "دستیاب"
+},
+"average": {
+"en": "usual; middle value",
+"ex": "An average day.",
+"ps": "اوسط",
+"ur": "اوسط"
+},
+"avoid": {
+"en": "to stay away from",
+"ex": "Avoid bad habits.",
+"ps": "ډډه کول",
+"ur": "بچنا"
+},
+"aware": {
+"en": "knowing about something",
+"ex": "Be aware of danger.",
+"ps": "خبر، پوه",
+"ur": "آگاہ"
+},
+"awful": {
+"en": "very bad",
+"ex": "Awful weather today.",
+"ps": "ډېر خراب",
+"ur": "بہت برا"
+},
+"awkward": {
+"en": "difficult or embarrassing",
+"ex": "An awkward silence.",
+"ps": "ناراحته، ستونزمن",
+"ur": "عجیب، مشکل"
+},
+"background": {
+"en": "past experience; behind",
+"ex": "His background is science.",
+"ps": "شالید، مخینه",
+"ur": "پس منظر"
+},
+"balance": {
+"en": "equal weight; money left",
+"ex": "Keep your balance.",
+"ps": "توازن، بیلانس",
+"ur": "توازن"
+},
+"ban": {
+"en": "to officially forbid",
+"ex": "They banned smoking.",
+"ps": "بندیز لګول",
+"ur": "پابندی لگانا"
+},
+"barely": {
+"en": "almost not; only just",
+"ex": "I barely passed.",
+"ps": "په سختۍ",
+"ur": "مشکل سے"
+},
+"bargain": {
+"en": "a good price; an agreement",
+"ex": "This is a bargain.",
+"ps": "معامله، ارزانه",
+"ur": "سودا"
+},
+"barrier": {
+"en": "something that blocks",
+"ex": "A language barrier.",
+"ps": "خنډ",
+"ur": "رکاوٹ"
+},
+"basic": {
+"en": "simple and necessary",
+"ex": "Basic English words.",
+"ps": "بنسټیز",
+"ur": "بنیادی"
+},
+"battle": {
+"en": "a fight",
+"ex": "The battle ended.",
+"ps": "جګړه",
+"ur": "لڑائی"
+},
+"behaviour": {
+"en": "the way a person acts",
+"ex": "Good behaviour matters.",
+"ps": "چلند",
+"ur": "رویہ"
+},
+"belief": {
+"en": "something you think is true",
+"ex": "Respect every belief.",
+"ps": "عقیده، باور",
+"ur": "عقیدہ"
+},
+"belong": {
+"en": "to be owned by; to fit",
+"ex": "This book belongs to me.",
+"ps": "تړاو لرل",
+"ur": "تعلق رکھنا"
+},
+"benefit": {
+"en": "an advantage; to help",
+"ex": "Exercise has benefits.",
+"ps": "ګټه",
+"ur": "فائدہ"
+},
+"besides": {
+"en": "in addition to",
+"ex": "Besides English, learn Pashto.",
+"ps": "سربېره پر دې",
+"ur": "اس کے علاوہ"
+},
+"betray": {
+"en": "to break trust",
+"ex": "Never betray a friend.",
+"ps": "خیانت کول",
+"ur": "دھوکا دینا"
+},
+"beyond": {
+"en": "further than; more than",
+"ex": "Beyond the mountains.",
+"ps": "له... هاخوا",
+"ur": "سے آگے"
+},
+"bitter": {
+"en": "having a sharp taste; angry",
+"ex": "Bitter medicine.",
+"ps": "تريخ",
+"ur": "کڑوا"
+},
+"blame": {
+"en": "to say someone caused a problem",
+"ex": "Do not blame others.",
+"ps": "ملامتول",
+"ur": "الزام دینا"
+},
+"blank": {
+"en": "empty; without writing",
+"ex": "A blank page.",
+"ps": "تش، سپین",
+"ur": "خالی"
+},
+"blend": {
+"en": "to mix together",
+"ex": "Blend the colours.",
+"ps": "ګډول",
+"ur": "ملانا"
+},
+"bless": {
+"en": "to wish good; to make holy",
+"ex": "God bless you.",
+"ps": "برکت ورکول",
+"ur": "دعا دینا"
+},
+"blind": {
+"en": "unable to see",
+"ex": "A blind man.",
+"ps": "ړوند",
+"ur": "اندھا"
+},
+"block": {
+"en": "to stop movement; a piece",
+"ex": "A block of wood.",
+"ps": "بندول، ټوټه",
+"ur": "روکنا"
+},
+"bold": {
+"en": "brave; strong and clear",
+"ex": "Bold letters.",
+"ps": "زړور، څرګند",
+"ur": "بہادر، نمایاں"
+},
+"bond": {
+"en": "a strong connection",
+"ex": "A bond of friendship.",
+"ps": "اړیکه، تړون",
+"ur": "رشتہ"
+},
+"bonus": {
+"en": "extra money or benefit",
+"ex": "A yearly bonus.",
+"ps": "اضافي ګټه",
+"ur": "اضافی انعام"
+},
+"border": {
+"en": "the edge between places",
+"ex": "The border is near.",
+"ps": "پوله، سرحد",
+"ur": "سرحد"
+},
+"bother": {
+"en": "to disturb; to worry",
+"ex": "Do not bother him.",
+"ps": "ځورول",
+"ur": "پریشان کرنا"
+},
+"bound": {
+"en": "certain; tied; limit",
+"ex": "Bound to succeed.",
+"ps": "یقيني، تړلی",
+"ur": "پابند، یقینی"
+},
+"brave": {
+"en": "not afraid; courageous",
+"ex": "A brave soldier.",
+"ps": "زړور",
+"ur": "بہادر"
+},
+"brief": {
+"en": "short in time or words",
+"ex": "A brief meeting.",
+"ps": "لنډ",
+"ur": "مختصر"
+},
+"brilliant": {
+"en": "very clever; very bright",
+"ex": "A brilliant idea.",
+"ps": "ځلېدونکی، هوښیار",
+"ur": "شاندار"
+},
+"budget": {
+"en": "a plan for spending money",
+"ex": "Make a monthly budget.",
+"ps": "بودیجه",
+"ur": "بجٹ"
+},
+"burden": {
+"en": "a heavy load or duty",
+"ex": "A heavy burden.",
+"ps": "بوج، دروند بار",
+"ur": "بوجھ"
+},
+"business": {
+"en": "trade; work of buying and selling",
+"ex": "Start a small business.",
+"ps": "سوداګري، کاروبار",
+"ur": "کاروبار"
+},
+"calculate": {
+"en": "to find a number by maths",
+"ex": "Calculate the total.",
+"ps": "شمېرل، حسابول",
+"ur": "حساب کرنا"
+},
+"campaign": {
+"en": "organized actions for a goal",
+"ex": "A health campaign.",
+"ps": "کمپاین، مبارزه",
+"ur": "مہم"
+},
+"cancel": {
+"en": "to stop something planned",
+"ex": "Cancel the meeting.",
+"ps": "لغوه کول",
+"ur": "منسوخ کرنا"
+},
+"capable": {
+"en": "able to do something well",
+"ex": "She is capable.",
+"ps": "توان لرونکی",
+"ur": "قابل"
+},
+"capacity": {
+"en": "how much something can hold",
+"ex": "The hall capacity is 100.",
+"ps": "ظرفیت",
+"ur": "گنجائش"
+},
+"capture": {
+"en": "to catch; to record",
+"ex": "Capture the moment.",
+"ps": "نیول، ثبتول",
+"ur": "پکڑنا"
+},
+"career": {
+"en": "a person's working life",
+"ex": "A teaching career.",
+"ps": "مسلک، دنده",
+"ur": "پیشہ"
+},
+"careful": {
+"en": "taking care to avoid mistakes",
+"ex": "Be careful on the road.",
+"ps": "پام لرونکی",
+"ur": "محتاط"
+},
+"carry": {
+"en": "to hold and move something",
+"ex": "Carry the bag.",
+"ps": "وړل",
+"ur": "اٹھانا"
+},
+"category": {
+"en": "a group of similar things",
+"ex": "A book category.",
+"ps": "ډله، کټګوري",
+"ur": "زمرہ"
+},
+"cause": {
+"en": "the reason something happens",
+"ex": "The cause of rain.",
+"ps": "سبب، لامل",
+"ur": "وجہ"
+},
+"caution": {
+"en": "care to avoid danger",
+"ex": "Use caution here.",
+"ps": "احتیاط",
+"ur": "احتیاط"
+},
+"celebrate": {
+"en": "to enjoy a special day",
+"ex": "Celebrate your success.",
+"ps": "لمانځل",
+"ur": "منانا"
+},
+"century": {
+"en": "one hundred years",
+"ex": "The last century.",
+"ps": "پېړۍ",
+"ur": "صدی"
+},
+"certain": {
+"en": "sure; particular",
+"ex": "I am certain.",
+"ps": "یقيني، ځانګړی",
+"ur": "یقینی"
+},
+"challenge": {
+"en": "a difficult task",
+"ex": "A new challenge.",
+"ps": "ننګونه",
+"ur": "چیلنج"
+},
+"champion": {
+"en": "a winner",
+"ex": "A chess champion.",
+"ps": "اتل",
+"ur": "چیمپئن"
+},
+"chance": {
+"en": "possibility; opportunity",
+"ex": "Take the chance.",
+"ps": "چانس، موقع",
+"ur": "موقع"
+},
+"character": {
+"en": "personality; a person in a story",
+"ex": "A strong character.",
+"ps": "شخصیت، کرکټر",
+"ur": "کردار"
+},
+"charge": {
+"en": "price; to ask payment",
+"ex": "Free of charge.",
+"ps": "بیه، تور",
+"ur": "قیمت، الزام"
+},
+"charity": {
+"en": "help given to the poor",
+"ex": "Give charity.",
+"ps": "خیرات، مرسته",
+"ur": "خیرات"
+},
+"chase": {
+"en": "to run after something",
+"ex": "Chase your dreams.",
+"ps": "پسې منډې وهل",
+"ur": "پیچھا کرنا"
+},
+"cheap": {
+"en": "low in price",
+"ex": "A cheap book.",
+"ps": "ارزانه",
+"ur": "سستا"
+},
+"check": {
+"en": "to examine; to verify",
+"ex": "Check your answers.",
+"ps": "کتنه کول",
+"ur": "جانچنا"
+},
+"choice": {
+"en": "the act of choosing",
+"ex": "Make a good choice.",
+"ps": "انتخاب",
+"ur": "انتخاب"
+},
+"choose": {
+"en": "to pick one",
+"ex": "Choose wisely.",
+"ps": "غوره کول",
+"ur": "چننا"
+},
+"circumstance": {
+"en": "conditions around an event",
+"ex": "In these circumstances.",
+"ps": "حالات، شرایط",
+"ur": "حالات"
+},
+"cite": {
+"en": "to mention as proof",
+"ex": "Cite your source.",
+"ps": "حواله ورکول",
+"ur": "حوالہ دینا"
+},
+"citizen": {
+"en": "a member of a country",
+"ex": "A good citizen.",
+"ps": "تبعه، اوسېدونکی",
+"ur": "شہری"
+},
+"civil": {
+"en": "related to citizens; polite",
+"ex": "Civil rights.",
+"ps": "مدني، مهذب",
+"ur": "شہری، مہذب"
+},
+"claim": {
+"en": "to say something is true",
+"ex": "He claims success.",
+"ps": "ادعا کول",
+"ur": "دعویٰ کرنا"
+},
+"clarify": {
+"en": "to make clear",
+"ex": "Clarify your point.",
+"ps": "روښانه کول",
+"ur": "واضح کرنا"
+},
+"classic": {
+"en": "of high quality; traditional",
+"ex": "A classic book.",
+"ps": "کلاسیک، غوره",
+"ur": "کلاسیکی"
+},
+"clause": {
+"en": "part of a sentence; a rule part",
+"ex": "Read the clause.",
+"ps": "جمله، ماده",
+"ur": "شق"
+},
+"clear": {
+"en": "easy to see or understand",
+"ex": "Clear writing.",
+"ps": "روښانه، څرګند",
+"ur": "واضح"
+},
+"client": {
+"en": "a customer of a service",
+"ex": "A happy client.",
+"ps": "پېرودونکی، مراجع",
+"ur": "موکل، گاہک"
+},
+"climate": {
+"en": "usual weather of a place",
+"ex": "A warm climate.",
+"ps": "اقلیم، هوا",
+"ur": "آب و ہوا"
+},
+"climb": {
+"en": "to go up",
+"ex": "Climb the mountain.",
+"ps": "ختل",
+"ur": "چڑھنا"
+},
+"close": {
+"en": "near; to shut",
+"ex": "Close the door.",
+"ps": "نږدې، بندول",
+"ur": "قریب، بند کرنا"
+},
+"clue": {
+"en": "a hint that helps solve",
+"ex": "A useful clue.",
+"ps": "نښه، سرنخ",
+"ur": "سراغ"
+},
+"coast": {
+"en": "land beside the sea",
+"ex": "The sea coast.",
+"ps": "ساحل",
+"ur": "ساحل"
+},
+"collapse": {
+"en": "to fall down suddenly",
+"ex": "The wall collapsed.",
+"ps": "نړېدل",
+"ur": "گرنا"
+},
+"collect": {
+"en": "to gather things together",
+"ex": "Collect stamps.",
+"ps": "راټولول",
+"ur": "جمع کرنا"
+},
+"college": {
+"en": "a school for higher study",
+"ex": "Go to college.",
+"ps": "پوهنځی، کالج",
+"ur": "کالج"
+},
+"combine": {
+"en": "to join together",
+"ex": "Combine both ideas.",
+"ps": "یوځای کول",
+"ur": "ملانا"
+},
+"comfort": {
+"en": "a feeling of ease",
+"ex": "Live in comfort.",
+"ps": "ارام، هوساینه",
+"ur": "آرام"
+},
+"command": {
+"en": "an order; control",
+"ex": "Obey the command.",
+"ps": "امر، قومانده",
+"ur": "حکم"
+},
+"comment": {
+"en": "a remark or opinion",
+"ex": "Write a comment.",
+"ps": "تبصره، نظر",
+"ur": "تبصرہ"
+},
+"commercial": {
+"en": "related to business",
+"ex": "A commercial centre.",
+"ps": "سوداګریز",
+"ur": "تجارتی"
+},
+"commit": {
+"en": "to promise; to do (a crime)",
+"ex": "Commit to learning.",
+"ps": "ژمنه کول، کول",
+"ur": "عہد کرنا"
+},
+"common": {
+"en": "usual; shared by many",
+"ex": "A common word.",
+"ps": "عام، ګډ",
+"ur": "عام"
+},
+"communicate": {
+"en": "to share information",
+"ex": "Communicate clearly.",
+"ps": "اړیکه نیول",
+"ur": "بات چیت کرنا"
+},
+"community": {
+"en": "people living together",
+"ex": "Our community helps.",
+"ps": "ټولنه",
+"ur": "برادری"
+},
+"compare": {
+"en": "to look at differences",
+"ex": "Compare the two books.",
+"ps": "پرتله کول",
+"ur": "موازنہ کرنا"
+},
+"compete": {
+"en": "to try to win against others",
+"ex": "Teams compete fairly.",
+"ps": "سیالي کول",
+"ur": "مقابلہ کرنا"
+},
+"competent": {
+"en": "able to do well",
+"ex": "A competent teacher.",
+"ps": "وړ، تکړه",
+"ur": "قابل"
+},
+"complain": {
+"en": "to say you are unhappy",
+"ex": "Do not complain much.",
+"ps": "شکایت کول",
+"ur": "شکایت کرنا"
+},
+"complete": {
+"en": "whole; to finish",
+"ex": "Complete the work.",
+"ps": "بشپړ، بشپړول",
+"ur": "مکمل"
+},
+"complex": {
+"en": "complicated; many parts",
+"ex": "A complex problem.",
+"ps": "پېچلی",
+"ur": "پیچیدہ"
+},
+"complicated": {
+"en": "difficult to understand",
+"ex": "A complicated story.",
+"ps": "پېچلی، ستونزمن",
+"ur": "پیچیدہ"
+},
+"component": {
+"en": "a part of a whole",
+"ex": "An important component.",
+"ps": "برخه، جز",
+"ur": "جزو"
+},
+"compose": {
+"en": "to write or create",
+"ex": "Compose a poem.",
+"ps": "لیکلي، جوړول",
+"ur": "ترتیب دینا"
+},
+"comprehensive": {
+"en": "complete and detailed",
+"ex": "A comprehensive guide.",
+"ps": "هراړخیز، بشپړ",
+"ur": "جامع"
+},
+"concentrate": {
+"en": "to focus attention",
+"ex": "Concentrate on reading.",
+"ps": "تمرکز کول",
+"ur": "توجہ دینا"
+},
+"concept": {
+"en": "an idea",
+"ex": "A new concept.",
+"ps": "مفهوم، نظر",
+"ur": "تصور"
+},
+"concern": {
+"en": "worry; something important",
+"ex": "My main concern.",
+"ps": "اندېښنه، اړیکه",
+"ur": "فکر، تعلق"
+},
+"conclude": {
+"en": "to finish; to decide",
+"ex": "Conclude the lesson.",
+"ps": "پایله اخیستل",
+"ur": "نتیجہ نکالنا"
+},
+"condition": {
+"en": "state; a requirement",
+"ex": "In good condition.",
+"ps": "حالت، شرط",
+"ur": "حالت، شرط"
+},
+"conduct": {
+"en": "to organize; behaviour",
+"ex": "Conduct a survey.",
+"ps": "ترسره کول، چلند",
+"ur": "منعقد کرنا"
+},
+"confident": {
+"en": "sure of yourself",
+"ex": "Be confident.",
+"ps": "باوري، ډاډمن",
+"ur": "پراعتماد"
+},
+"confirm": {
+"en": "to make sure; to approve",
+"ex": "Confirm the booking.",
+"ps": "تاییدول",
+"ur": "تصدیق کرنا"
+},
+"conflict": {
+"en": "a fight or disagreement",
+"ex": "A conflict of ideas.",
+"ps": "شخړه، ټکر",
+"ur": "تنازع"
+},
+"confuse": {
+"en": "to make unclear",
+"ex": "Do not confuse me.",
+"ps": "ګډوډول",
+"ur": "الجھانا"
+},
+"congratulate": {
+"en": "to praise success",
+"ex": "Congratulate the winner.",
+"ps": "مبارکي ویل",
+"ur": "مبارکباد دینا"
+},
+"connect": {
+"en": "to join together",
+"ex": "Connect the wires.",
+"ps": "نښلول",
+"ur": "جوڑنا"
+},
+"conscious": {
+"en": "awake; aware",
+"ex": "Conscious of danger.",
+"ps": "هوښیار، باخبره",
+"ur": "باشعور"
+},
+"consent": {
+"en": "permission; agreement",
+"ex": "With your consent.",
+"ps": "اجازه، رضا",
+"ur": "رضامندی"
+},
+"consequence": {
+"en": "result of an action",
+"ex": "Face the consequences.",
+"ps": "پایله",
+"ur": "نتیجہ"
+},
+"conservative": {
+"en": "against big change",
+"ex": "A conservative view.",
+"ps": "محافظه کار",
+"ur": "قدامت پسند"
+},
+"consider": {
+"en": "to think carefully",
+"ex": "Consider all options.",
+"ps": "غور کول",
+"ur": "غور کرنا"
+},
+"consist": {
+"en": "to be made of parts",
+"ex": "The team consists of five.",
+"ps": "جوړېدل، شاملېدل",
+"ur": "مشتمل ہونا"
+},
+"constant": {
+"en": "never stopping; unchanging",
+"ex": "Constant practice.",
+"ps": "پرله پسې، ثابت",
+"ur": "مسلسل"
+},
+"construct": {
+"en": "to build",
+"ex": "Construct a house.",
+"ps": "جوړول",
+"ur": "تعمیر کرنا"
+},
+"consult": {
+"en": "to ask for advice",
+"ex": "Consult a doctor.",
+"ps": "مشوره کول",
+"ur": "مشورہ کرنا"
+},
+"consume": {
+"en": "to eat or use up",
+"ex": "Consume less sugar.",
+"ps": "خورل، مصرفول",
+"ur": "استعمال کرنا"
+},
+"contact": {
+"en": "communication; touch",
+"ex": "Contact me tomorrow.",
+"ps": "اړیکه",
+"ur": "رابطہ"
+},
+"contain": {
+"en": "to hold inside",
+"ex": "The box contains books.",
+"ps": "لرل، شاملول",
+"ur": "شامل ہونا"
+},
+"contemporary": {
+"en": "of the present time",
+"ex": "Contemporary art.",
+"ps": "معاصر، اوسنی",
+"ur": "عصری"
+},
+"content": {
+"en": "happy; what is inside",
+"ex": "Table of contents.",
+"ps": "قانع، منځپانګه",
+"ur": "مطمئن، مواد"
+},
+"context": {
+"en": "words around; situation",
+"ex": "Read in context.",
+"ps": "متن، شرایط",
+"ur": "سیاق و سباق"
+},
+"continent": {
+"en": "a very large land mass",
+"ex": "Asia is a continent.",
+"ps": "لویه وچه",
+"ur": "براعظم"
+},
+"continue": {
+"en": "to keep going",
+"ex": "Continue reading.",
+"ps": "دوام ورکول",
+"ur": "جاری رکھنا"
+},
+"contract": {
+"en": "a legal agreement",
+"ex": "Sign the contract.",
+"ps": "تړون، قرارداد",
+"ur": "معاہدہ"
+},
+"contrary": {
+"en": "opposite",
+"ex": "On the contrary.",
+"ps": "برعکس، مخالف",
+"ur": "برعکس"
+},
+"contrast": {
+"en": "difference between things",
+"ex": "A strong contrast.",
+"ps": "توپیر، تضاد",
+"ur": "تضاد"
+},
+"contribute": {
+"en": "to give or help",
+"ex": "Contribute to society.",
+"ps": "ونډه اخیستل، مرسته کول",
+"ur": "حصہ ڈالنا"
+},
+"control": {
+"en": "power to direct; to manage",
+"ex": "Control your anger.",
+"ps": "کنټرول، واک",
+"ur": "قابو"
+},
+"convenient": {
+"en": "easy and useful",
+"ex": "A convenient time.",
+"ps": "اسان، مناسب",
+"ur": "آسان"
+},
+"conversation": {
+"en": "talk between people",
+"ex": "A long conversation.",
+"ps": "خبرې اترې",
+"ur": "گفتگو"
+},
+"convert": {
+"en": "to change form",
+"ex": "Convert dollars to afghani.",
+"ps": "بدلول، اړول",
+"ur": "تبدیل کرنا"
+},
+"convince": {
+"en": "to make someone believe",
+"ex": "Convince your friend.",
+"ps": "قانع کول",
+"ur": "قائل کرنا"
+},
+"cooperate": {
+"en": "to work together",
+"ex": "Cooperate with others.",
+"ps": "همکاري کول",
+"ur": "تعاون کرنا"
+},
+"cope": {
+"en": "to manage a difficult situation",
+"ex": "Cope with stress.",
+"ps": "مقابله کول، سمبالول",
+"ur": "نبھانا"
+},
+"core": {
+"en": "the centre; most important part",
+"ex": "The core idea.",
+"ps": "زړه، اصل",
+"ur": "مرکز"
+},
+"correct": {
+"en": "right; without mistakes",
+"ex": "The correct answer.",
+"ps": "سم، درست",
+"ur": "درست"
+},
+"correspond": {
+"en": "to match; to write letters",
+"ex": "Prices correspond.",
+"ps": "مطابقت لرل، لیکل",
+"ur": "مطابق ہونا"
+},
+"corrupt": {
+"en": "dishonest; spoiled",
+"ex": "Corrupt officials.",
+"ps": "فاسد، خراب",
+"ur": "بدعنوان"
+},
+"cost": {
+"en": "price; amount paid",
+"ex": "The cost is high.",
+"ps": "بیه، لګښت",
+"ur": "قیمت"
+},
+"council": {
+"en": "a group that decides",
+"ex": "The city council.",
+"ps": "شورا",
+"ur": "کونسل"
+},
+"count": {
+"en": "to find how many",
+"ex": "Count the books.",
+"ps": "شمېرل",
+"ur": "گنتی کرنا"
+},
+"courage": {
+"en": "bravery",
+"ex": "Show courage.",
+"ps": "زړورتیا",
+"ur": "ہمت"
+},
+"course": {
+"en": "a set of lessons; direction",
+"ex": "An English course.",
+"ps": "کورس، لاره",
+"ur": "کورس، راستہ"
+},
+"court": {
+"en": "place of law; sports area",
+"ex": "Go to court.",
+"ps": "محکمه، میدان",
+"ur": "عدالت"
+},
+"cover": {
+"en": "to put over; the front of a book",
+"ex": "Book cover.",
+"ps": "پوښل، پوښ",
+"ur": "ڈھانپنا، سرورق"
+},
+"create": {
+"en": "to make something new",
+"ex": "Create a story.",
+"ps": "جوړول، رامنځته کول",
+"ur": "بنانا"
+},
+"creative": {
+"en": "able to make new ideas",
+"ex": "A creative mind.",
+"ps": "خلاق",
+"ur": "تخلیقی"
+},
+"credit": {
+"en": "trust; money owed; praise",
+"ex": "Buy on credit.",
+"ps": "اعتبار، پور",
+"ur": "ادھار، ساکھ"
+},
+"crime": {
+"en": "an illegal act",
+"ex": "Crime is punished.",
+"ps": "جرم",
+"ur": "جرم"
+},
+"crisis": {
+"en": "a time of great danger",
+"ex": "An economic crisis.",
+"ps": "بحران",
+"ur": "بحران"
+},
+"criteria": {
+"en": "standards for judging",
+"ex": "Selection criteria.",
+"ps": "معیارونه",
+"ur": "معیار"
+},
+"critic": {
+"en": "a person who judges quality",
+"ex": "A book critic.",
+"ps": "نقاد، نیوکه کوونکی",
+"ur": "نقاد"
+},
+"crucial": {
+"en": "extremely important",
+"ex": "A crucial decision.",
+"ps": "ډېر مهم",
+"ur": "انتہائی اہم"
+},
+"culture": {
+"en": "customs and arts of a people",
+"ex": "Pashto culture.",
+"ps": "کلتور",
+"ur": "ثقافت"
+},
+"curious": {
+"en": "wanting to know",
+"ex": "A curious child.",
+"ps": "پلټونکی، لیوال",
+"ur": "متجسس"
+},
+"current": {
+"en": "present; flow of water or electricity",
+"ex": "Current news.",
+"ps": "اوسنی، بهیر",
+"ur": "موجودہ، رو"
+},
+"custom": {
+"en": "a tradition; made to order",
+"ex": "A local custom.",
+"ps": "دود، رواج",
+"ur": "رواج"
+},
+"customer": {
+"en": "a person who buys",
+"ex": "A regular customer.",
+"ps": "پېرودونکی",
+"ur": "گاہک"
+},
+"cycle": {
+"en": "a repeating series; bicycle",
+"ex": "A life cycle.",
+"ps": "دوره، سایکل",
+"ur": "چکر، سائیکل"
+},
+"daily": {
+"en": "every day",
+"ex": "Daily practice.",
+"ps": "ورځنی",
+"ur": "روزانہ"
+},
+"damage": {
+"en": "harm; to harm",
+"ex": "Damage to the car.",
+"ps": "زیان، خرابول",
+"ur": "نقصان"
+},
+"danger": {
+"en": "possible harm",
+"ex": "In danger.",
+"ps": "خطر",
+"ur": "خطرہ"
+},
+"dare": {
+"en": "to be brave enough",
+"ex": "Dare to dream.",
+"ps": "زړه کول",
+"ur": "جرأت کرنا"
+},
+"data": {
+"en": "facts and information",
+"ex": "Collect data.",
+"ps": "معلومات، ډېټا",
+"ur": "اعداد و شمار"
+},
+"debate": {
+"en": "formal discussion of opinions",
+"ex": "A school debate.",
+"ps": "بحث، مناظره",
+"ur": "بحث"
+},
+"decade": {
+"en": "ten years",
+"ex": "Last decade.",
+"ps": "لس کاله، لسیزه",
+"ur": "دہائی"
+},
+"decay": {
+"en": "to rot or decline",
+"ex": "Teeth decay.",
+"ps": "خرابېدل، زوال",
+"ur": "سڑنا"
+},
+"deceive": {
+"en": "to trick someone",
+"ex": "Do not deceive others.",
+"ps": "غولول",
+"ur": "دھوکا دینا"
+},
+"decide": {
+"en": "to make a choice",
+"ex": "Decide today.",
+"ps": "پرېکړه کول",
+"ur": "فیصلہ کرنا"
+},
+"decision": {
+"en": "a choice made",
+"ex": "A wise decision.",
+"ps": "پرېکړه",
+"ur": "فیصلہ"
+},
+"declare": {
+"en": "to announce officially",
+"ex": "Declare independence.",
+"ps": "اعلانول",
+"ur": "اعلان کرنا"
+},
+"decline": {
+"en": "to refuse; to become less",
+"ex": "Decline the offer.",
+"ps": "ردول، کمېدل",
+"ur": "انکار، کمی"
+},
+"decorate": {
+"en": "to make beautiful",
+"ex": "Decorate the room.",
+"ps": "ښکلی کول، سینګارول",
+"ur": "سجانا"
+},
+"decrease": {
+"en": "to become less",
+"ex": "Prices decrease.",
+"ps": "کمېدل",
+"ur": "کم ہونا"
+},
+"dedicate": {
+"en": "to give time or effort",
+"ex": "Dedicate time to study.",
+"ps": "ځانګړی کول، وقف کول",
+"ur": "وقف کرنا"
+},
+"defeat": {
+"en": "to win against; loss",
+"ex": "Defeat the enemy.",
+"ps": "ماتې ورکول، ماتې",
+"ur": "شکست"
+},
+"defend": {
+"en": "to protect",
+"ex": "Defend your country.",
+"ps": "دفاع کول",
+"ur": "دفاع کرنا"
+},
+"define": {
+"en": "to explain meaning",
+"ex": "Define the word.",
+"ps": "تعریفول",
+"ur": "تعریف کرنا"
+},
+"definite": {
+"en": "certain and clear",
+"ex": "A definite answer.",
+"ps": "یقيني، ټاکلی",
+"ur": "یقینی"
+},
+"degree": {
+"en": "level; university award",
+"ex": "A bachelor degree.",
+"ps": "درجه، سند",
+"ur": "درجہ، ڈگری"
+},
+"delay": {
+"en": "to make late; waiting time",
+"ex": "Delay the flight.",
+"ps": "ځنډول، ځنډ",
+"ur": "تاخیر"
+},
+"deliberate": {
+"en": "done on purpose; careful",
+"ex": "A deliberate act.",
+"ps": "قصدي، په غور",
+"ur": "جان بوجھ کر"
+},
+"delicate": {
+"en": "easily broken; gentle",
+"ex": "A delicate flower.",
+"ps": "نازک",
+"ur": "نازک"
+},
+"deliver": {
+"en": "to bring; to give",
+"ex": "Deliver the letter.",
+"ps": "رسول، سپارل",
+"ur": "پہنچانا"
+},
+"demand": {
+"en": "to ask strongly; need",
+"ex": "Demand justice.",
+"ps": "غوښتنه کول، تقاضا",
+"ur": "مطالبہ"
+},
+"democracy": {
+"en": "government by the people",
+"ex": "Democracy needs votes.",
+"ps": "ولسواکي، ډیموکراسي",
+"ur": "جمہوریت"
+},
+"demonstrate": {
+"en": "to show clearly",
+"ex": "Demonstrate the method.",
+"ps": "ښودل، څرګندول",
+"ur": "مظاہرہ کرنا"
+},
+"dense": {
+"en": "thick; crowded",
+"ex": "A dense forest.",
+"ps": "ګڼ، ډک",
+"ur": "گھنا"
+},
+"deny": {
+"en": "to say something is not true",
+"ex": "Deny the charge.",
+"ps": "انکار کول",
+"ur": "انکار کرنا"
+},
+"depart": {
+"en": "to leave",
+"ex": "The train departs.",
+"ps": "تلل، روانېدل",
+"ur": "روانہ ہونا"
+},
+"depend": {
+"en": "to rely on",
+"ex": "Depend on yourself.",
+"ps": "تکیه کول، اړه لرل",
+"ur": "انحصار کرنا"
+},
+"deposit": {
+"en": "money put in bank; to place",
+"ex": "Deposit money.",
+"ps": "زېرمه، ایښودل",
+"ur": "جمع کرنا"
+},
+"depress": {
+"en": "to make sad; to press down",
+"ex": "Bad news depresses him.",
+"ps": "خفه کول",
+"ur": "اداس کرنا"
+},
+"derive": {
+"en": "to get from a source",
+"ex": "Derive meaning.",
+"ps": "اخیستل، سرچینه",
+"ur": "حاصل کرنا"
+},
+"describe": {
+"en": "to say what something is like",
+"ex": "Describe your city.",
+"ps": "تشریح کول",
+"ur": "بیان کرنا"
+},
+"desert": {
+"en": "dry land; to abandon",
+"ex": "The Sahara desert.",
+"ps": "دښته، پرېښودل",
+"ur": "صحرا"
+},
+"deserve": {
+"en": "to be worthy of",
+"ex": "You deserve success.",
+"ps": "وړ کېدل، حق لرل",
+"ur": "حق دار ہونا"
+},
+"design": {
+"en": "a plan or drawing; to plan",
+"ex": "Design a cover.",
+"ps": "ډیزاین، طرحه",
+"ur": "ڈیزائن"
+},
+"desire": {
+"en": "a strong wish",
+"ex": "A desire to learn.",
+"ps": "هیله، غوښتنه",
+"ur": "خواہش"
+},
+"desperate": {
+"en": "having little hope",
+"ex": "Desperate for help.",
+"ps": "ناامېده، بې وسه",
+"ur": "مایوس"
+},
+"despite": {
+"en": "in spite of",
+"ex": "Despite rain, we went.",
+"ps": "سره له دې",
+"ur": "کے باوجود"
+},
+"destination": {
+"en": "the place you go to",
+"ex": "Reach your destination.",
+"ps": "منزل، موخه",
+"ur": "منزل"
+},
+"destroy": {
+"en": "to break completely",
+"ex": "Destroy the old building.",
+"ps": "ویجاړول",
+"ur": "تباہ کرنا"
+},
+"detail": {
+"en": "a small part or fact",
+"ex": "Every detail matters.",
+"ps": "تفصیل",
+"ur": "تفصیل"
+},
+"detect": {
+"en": "to notice or discover",
+"ex": "Detect the error.",
+"ps": "موندل، پېژندل",
+"ur": "پتہ لگانا"
+},
+"determine": {
+"en": "to decide; to find out",
+"ex": "Determine the price.",
+"ps": "ټاکل، معلومول",
+"ur": "تعین کرنا"
+},
+"develop": {
+"en": "to grow or improve",
+"ex": "Develop skills.",
+"ps": "پراختیا ورکول",
+"ur": "ترقی دینا"
+},
+"device": {
+"en": "a tool or machine",
+"ex": "A useful device.",
+"ps": "اله، وسیله",
+"ur": "آلہ"
+},
+"devote": {
+"en": "to give time to something",
+"ex": "Devote time to reading.",
+"ps": "وقف کول",
+"ur": "وقف کرنا"
+},
+"diagram": {
+"en": "a drawing that explains",
+"ex": "Draw a diagram.",
+"ps": "انځور، ډیاګرام",
+"ur": "خاکہ"
+},
+"dialogue": {
+"en": "conversation in a story",
+"ex": "A short dialogue.",
+"ps": "خبرې، ډیالوګ",
+"ur": "مکالمہ"
+},
+"differ": {
+"en": "to be different",
+"ex": "Opinions differ.",
+"ps": "توپیر لرل",
+"ur": "مختلف ہونا"
+},
+"difficult": {
+"en": "hard to do or understand",
+"ex": "A difficult word.",
+"ps": "ستونزمن، ګران",
+"ur": "مشکل"
+},
+"digital": {
+"en": "using computer numbers",
+"ex": "Digital books.",
+"ps": "ډیجیټل",
+"ur": "ڈیجیٹل"
+},
+"dignity": {
+"en": "self-respect; honour",
+"ex": "Live with dignity.",
+"ps": "عزت، وقار",
+"ur": "وقار"
+},
+"dimension": {
+"en": "size; aspect",
+"ex": "Three dimensions.",
+"ps": "ابعاد، اندازه",
+"ur": "جہت"
+},
+"direct": {
+"en": "straight; to guide",
+"ex": "A direct road.",
+"ps": "مستقیم، لارښوونه",
+"ur": "براہ راست"
+},
+"direction": {
+"en": "the way something moves",
+"ex": "Wrong direction.",
+"ps": "لور، جهت",
+"ur": "سمت"
+},
+"discipline": {
+"en": "self-control; training",
+"ex": "Discipline brings success.",
+"ps": "نظم، ډسپلین",
+"ur": "نظم و ضبط"
+},
+"discover": {
+"en": "to find something new",
+"ex": "Discover new ideas.",
+"ps": "موندل، کشف کول",
+"ur": "دریافت کرنا"
+},
+"discuss": {
+"en": "to talk about something",
+"ex": "Discuss the book.",
+"ps": "بحث کول، خبرې کول",
+"ur": "بحث کرنا"
+},
+"disease": {
+"en": "illness",
+"ex": "Heart disease.",
+"ps": "ناروغي",
+"ur": "بیماری"
+},
+"disguise": {
+"en": "to hide appearance",
+"ex": "A clever disguise.",
+"ps": "پټول، بدلون",
+"ur": "بھیس بدلنا"
+},
+"dismiss": {
+"en": "to send away; to reject",
+"ex": "Dismiss the idea.",
+"ps": "لېرې کول، ردول",
+"ur": "برطرف کرنا"
+},
+"display": {
+"en": "to show; a screen",
+"ex": "Display the cover.",
+"ps": "ښودل، ننداره",
+"ur": "دکھانا"
+},
+"distance": {
+"en": "how far apart",
+"ex": "A long distance.",
+"ps": "واټن، فاصله",
+"ur": "فاصلہ"
+},
+"distinct": {
+"en": "clearly different",
+"ex": "A distinct voice.",
+"ps": "څرګند، بېل",
+"ur": "واضح، الگ"
+},
+"distinguish": {
+"en": "to recognize difference",
+"ex": "Distinguish right from wrong.",
+"ps": "توپیر کول",
+"ur": "فرق کرنا"
+},
+"distribute": {
+"en": "to give out to many",
+"ex": "Distribute books.",
+"ps": "وېشل",
+"ur": "تقسیم کرنا"
+},
+"diverse": {
+"en": "varied; different kinds",
+"ex": "Diverse cultures.",
+"ps": "ډول ډول، متنوع",
+"ur": "متنوع"
+},
+"document": {
+"en": "an official paper or file",
+"ex": "An important document.",
+"ps": "سند، اسناد",
+"ur": "دستاویز"
+},
+"domestic": {
+"en": "related to home or country",
+"ex": "Domestic animals.",
+"ps": "کورنی، داخلي",
+"ur": "گھریلو"
+},
+"dominate": {
+"en": "to control or be strongest",
+"ex": "Dominate the game.",
+"ps": "واکمن کېدل",
+"ur": "غالب آنا"
+},
+"donate": {
+"en": "to give for charity",
+"ex": "Donate blood.",
+"ps": "بسپنه ورکول",
+"ur": "عطیہ دینا"
+},
+"doubt": {
+"en": "uncertainty; to not believe",
+"ex": "No doubt.",
+"ps": "شک",
+"ur": "شک"
+},
+"dozen": {
+"en": "twelve",
+"ex": "A dozen eggs.",
+"ps": "درجن، دولس",
+"ur": "درجن"
+},
+"draft": {
+"en": "first version of writing",
+"ex": "A draft letter.",
+"ps": "مسوده",
+"ur": "مسودہ"
+},
+"drama": {
+"en": "a play; exciting events",
+"ex": "A TV drama.",
+"ps": "ډرامه",
+"ur": "ڈرامہ"
+},
+"drawback": {
+"en": "a disadvantage",
+"ex": "One drawback.",
+"ps": "نیمګړتیا، زیان",
+"ur": "خامی"
+},
+"dreadful": {
+"en": "very bad or frightening",
+"ex": "A dreadful day.",
+"ps": "ډېر بد، وېرونکی",
+"ur": "خوفناک"
+},
+"duty": {
+"en": "responsibility; tax",
+"ex": "Do your duty.",
+"ps": "دنده، فرض",
+"ur": "فرض، ڈیوٹی"
+},
+"dynamic": {
+"en": "active and changing",
+"ex": "A dynamic leader.",
+"ps": "خوځنده، فعال",
+"ur": "متحرک"
+},
+"eager": {
+"en": "wanting very much",
+"ex": "Eager to learn.",
+"ps": "لیوال، تږی",
+"ur": "شوقین"
+},
+"earn": {
+"en": "to get money by work",
+"ex": "Earn a living.",
+"ps": "ګټل",
+"ur": "کمانا"
+},
+"economy": {
+"en": "system of money and trade",
+"ex": "A strong economy.",
+"ps": "اقتصاد",
+"ur": "معیشت"
+},
+"edge": {
+"en": "the border or side",
+"ex": "The edge of the table.",
+"ps": "څنډه، غاړه",
+"ur": "کنارہ"
+},
+"edit": {
+"en": "to correct or prepare text",
+"ex": "Edit the article.",
+"ps": "سمول، ایډیټ کول",
+"ur": "ترمیم کرنا"
+},
+"educate": {
+"en": "to teach",
+"ex": "Educate children.",
+"ps": "ښوونه کول",
+"ur": "تعلیم دینا"
+},
+"effect": {
+"en": "a result or change",
+"ex": "The effect of rain.",
+"ps": "اغېز، پایله",
+"ur": "اثر"
+},
+"efficient": {
+"en": "working well without waste",
+"ex": "An efficient method.",
+"ps": "اغېزمن، ګټور",
+"ur": "کارآمد"
+},
+"effort": {
+"en": "hard work; trying",
+"ex": "Make an effort.",
+"ps": "هڅه، زیار",
+"ur": "محنت"
+},
+"elect": {
+"en": "to choose by voting",
+"ex": "Elect a leader.",
+"ps": "ټاکل، انتخابول",
+"ur": "منتخب کرنا"
+},
+"elegant": {
+"en": "graceful and stylish",
+"ex": "An elegant dress.",
+"ps": "ښکلی، شریف",
+"ur": "خوبصورت"
+},
+"element": {
+"en": "a basic part",
+"ex": "Water has elements.",
+"ps": "عنصر، برخه",
+"ur": "عنصر"
+},
+"eliminate": {
+"en": "to remove completely",
+"ex": "Eliminate errors.",
+"ps": "له منځه وړل",
+"ur": "ختم کرنا"
+},
+"elsewhere": {
+"en": "in another place",
+"ex": "Look elsewhere.",
+"ps": "بل ځای",
+"ur": "کہیں اور"
+},
+"embarrass": {
+"en": "to make feel shy or ashamed",
+"ex": "Do not embarrass him.",
+"ps": "شرمول",
+"ur": "شرمندہ کرنا"
+},
+"emerge": {
+"en": "to come out; to appear",
+"ex": "The sun emerges.",
+"ps": "راوتل، ښکاره کېدل",
+"ur": "نکلنا"
+},
+"emotion": {
+"en": "a strong feeling",
+"ex": "Control emotions.",
+"ps": "احساس، جذبه",
+"ur": "جذبہ"
+},
+"emphasis": {
+"en": "special importance",
+"ex": "Emphasis on reading.",
+"ps": "ټینګار، تاکید",
+"ur": "زور"
+},
+"employ": {
+"en": "to hire; to use",
+"ex": "Employ workers.",
+"ps": "ګمارل، کارول",
+"ur": "ملازمت دینا"
+},
+"empty": {
+"en": "containing nothing",
+"ex": "An empty box.",
+"ps": "تش، خالي",
+"ur": "خالی"
+},
+"enable": {
+"en": "to make possible",
+"ex": "Enable learning.",
+"ps": "توان ورکول",
+"ur": "قابل بنانا"
+},
+"encounter": {
+"en": "to meet unexpectedly",
+"ex": "Encounter a problem.",
+"ps": "مخامخ کېدل",
+"ur": "سامنا کرنا"
+},
+"encourage": {
+"en": "to give hope or support",
+"ex": "Encourage students.",
+"ps": "هڅول",
+"ur": "حوصلہ افزائی"
+},
+"endure": {
+"en": "to bear pain or difficulty",
+"ex": "Endure hardship.",
+"ps": "زغمل",
+"ur": "برداشت کرنا"
+},
+"enemy": {
+"en": "a person who opposes you",
+"ex": "Defeat the enemy.",
+"ps": "دښمن",
+"ur": "دشمن"
+},
+"energy": {
+"en": "power to do work",
+"ex": "Save energy.",
+"ps": "انرژي، ځواک",
+"ur": "توانائی"
+},
+"enforce": {
+"en": "to make people obey",
+"ex": "Enforce the law.",
+"ps": "عملي کول، پلي کول",
+"ur": "نافذ کرنا"
+},
+"engage": {
+"en": "to take part; to hire",
+"ex": "Engage in discussion.",
+"ps": "ګډون کول، بوختېدل",
+"ur": "مشغول ہونا"
+},
+"engine": {
+"en": "a machine that gives power",
+"ex": "Car engine.",
+"ps": "ماشین، انجن",
+"ur": "انجن"
+},
+"enhance": {
+"en": "to improve quality",
+"ex": "Enhance your skills.",
+"ps": "ښه کول، زیاتول",
+"ur": "بہتر بنانا"
+},
+"enjoy": {
+"en": "to take pleasure in",
+"ex": "Enjoy reading.",
+"ps": "خوند اخیستل",
+"ur": "لطف اٹھانا"
+},
+"enormous": {
+"en": "very large",
+"ex": "An enormous building.",
+"ps": "ډېر لوی",
+"ur": "بہت بڑا"
+},
+"ensure": {
+"en": "to make certain",
+"ex": "Ensure safety.",
+"ps": "یقيني کول",
+"ur": "یقینی بنانا"
+},
+"enter": {
+"en": "to go into",
+"ex": "Enter the room.",
+"ps": "ننوتل",
+"ur": "داخل ہونا"
+},
+"entire": {
+"en": "whole; complete",
+"ex": "The entire book.",
+"ps": "ټول، بشپړ",
+"ur": "پورا"
+},
+"environment": {
+"en": "surroundings; nature",
+"ex": "Protect the environment.",
+"ps": "چاپېریال",
+"ur": "ماحول"
+},
+"equal": {
+"en": "same in amount or value",
+"ex": "Equal rights.",
+"ps": "برابر، مساوي",
+"ur": "برابر"
+},
+"equipment": {
+"en": "tools needed for work",
+"ex": "Sports equipment.",
+"ps": "وسیلې، تجهیزات",
+"ur": "سامان"
+},
+"equivalent": {
+"en": "equal in value or meaning",
+"ex": "Equivalent words.",
+"ps": "برابر، معادل",
+"ur": "مساوی"
+},
+"era": {
+"en": "a period of history",
+"ex": "A new era.",
+"ps": "دوره، زمانه",
+"ur": "دور"
+},
+"error": {
+"en": "a mistake",
+"ex": "Correct the error.",
+"ps": "تېروتنه",
+"ur": "غلطی"
+},
+"escape": {
+"en": "to get free",
+"ex": "Escape danger.",
+"ps": "تښتېدل",
+"ur": "بھاگنا"
+},
+"especially": {
+"en": "particularly; more than others",
+"ex": "Especially today.",
+"ps": "په ځانګړي ډول",
+"ur": "خاص طور پر"
+},
+"essay": {
+"en": "a short piece of writing",
+"ex": "Write an essay.",
+"ps": "مقاله",
+"ur": "مضمون"
+},
+"essential": {
+"en": "necessary; very important",
+"ex": "Essential skills.",
+"ps": "اړین، مهم",
+"ur": "ضروری"
+},
+"establish": {
+"en": "to set up; to prove",
+"ex": "Establish a school.",
+"ps": "جوړول، ثابتول",
+"ur": "قائم کرنا"
+},
+"estate": {
+"en": "land and property",
+"ex": "A large estate.",
+"ps": "جایداد، ملکیت",
+"ur": "جائیداد"
+},
+"estimate": {
+"en": "to guess amount or value",
+"ex": "Estimate the cost.",
+"ps": "اټکل کول",
+"ur": "اندازہ لگانا"
+},
+"ethics": {
+"en": "moral principles",
+"ex": "Work ethics.",
+"ps": "اخلاق",
+"ur": "اخلاقیات"
+},
+"evaluate": {
+"en": "to judge quality",
+"ex": "Evaluate the results.",
+"ps": "ارزول",
+"ur": "جانچنا"
+},
+"event": {
+"en": "something that happens",
+"ex": "A special event.",
+"ps": "پېښه، غونډه",
+"ur": "واقعہ"
+},
+"eventually": {
+"en": "in the end",
+"ex": "Eventually we succeeded.",
+"ps": "په پای کې",
+"ur": "آخرکار"
+},
+"evidence": {
+"en": "proof",
+"ex": "Strong evidence.",
+"ps": "شواهد، ثبوت",
+"ur": "ثبوت"
+},
+"evil": {
+"en": "very bad; wicked",
+"ex": "Fight evil.",
+"ps": "بد، شیطاني",
+"ur": "برائی"
+},
+"evolve": {
+"en": "to develop gradually",
+"ex": "Species evolve.",
+"ps": "وده کول، بدلېدل",
+"ur": "ارتقا کرنا"
+},
+"exact": {
+"en": "precise; correct",
+"ex": "The exact time.",
+"ps": "دقیق، سم",
+"ur": "بالکل درست"
+},
+"examine": {
+"en": "to look carefully",
+"ex": "Examine the patient.",
+"ps": "کتنه کول، معاینه کول",
+"ur": "معائنہ کرنا"
+},
+"example": {
+"en": "something showing a rule",
+"ex": "For example.",
+"ps": "بېلګه، مثال",
+"ur": "مثال"
+},
+"exceed": {
+"en": "to go beyond a limit",
+"ex": "Exceed the limit.",
+"ps": "زیاتېدل، اوښتل",
+"ur": "تجاوز کرنا"
+},
+"excellent": {
+"en": "very good",
+"ex": "Excellent work.",
+"ps": "ډېر ښه، عالي",
+"ur": "بہترین"
+},
+"except": {
+"en": "not including",
+"ex": "All except one.",
+"ps": "پرته له",
+"ur": "سوائے"
+},
+"exchange": {
+"en": "to give and receive",
+"ex": "Exchange ideas.",
+"ps": "تبادله کول",
+"ur": "تبادلہ کرنا"
+},
+"excite": {
+"en": "to make enthusiastic",
+"ex": "Excite the crowd.",
+"ps": "په جوش راوستل",
+"ur": "پرجوش کرنا"
+},
+"exclude": {
+"en": "to leave out",
+"ex": "Exclude no one.",
+"ps": "بې برخې کول",
+"ur": "خارج کرنا"
+},
+"excuse": {
+"en": "a reason; to forgive",
+"ex": "No excuse.",
+"ps": "پلمه، بخښل",
+"ur": "بہانہ، معاف کرنا"
+},
+"execute": {
+"en": "to carry out; to kill officially",
+"ex": "Execute the plan.",
+"ps": "عملي کول",
+"ur": "عمل کرنا"
+},
+"exercise": {
+"en": "physical activity; practice",
+"ex": "Daily exercise.",
+"ps": "تمرین، ورزش",
+"ur": "ورزش"
+},
+"exhibit": {
+"en": "to show publicly",
+"ex": "Exhibit paintings.",
+"ps": "نندارې ته وړاندې کول",
+"ur": "نمائش کرنا"
+},
+"exist": {
+"en": "to be real or alive",
+"ex": "Ghosts do not exist.",
+"ps": "شتون لرل",
+"ur": "موجود ہونا"
+},
+"expand": {
+"en": "to become larger",
+"ex": "Expand the business.",
+"ps": "پراخول",
+"ur": "پھیلانا"
+},
+"expect": {
+"en": "to think something will happen",
+"ex": "Expect success.",
+"ps": "تمه لرل",
+"ur": "توقع کرنا"
+},
+"expense": {
+"en": "money spent",
+"ex": "Daily expenses.",
+"ps": "لګښت",
+"ur": "خرچ"
+},
+"experience": {
+"en": "knowledge from doing; event",
+"ex": "Work experience.",
+"ps": "تجربه",
+"ur": "تجربہ"
+},
+"experiment": {
+"en": "a scientific test",
+"ex": "Do an experiment.",
+"ps": "ازموینه، تجربه",
+"ur": "تجربہ"
+},
+"expert": {
+"en": "a person with great skill",
+"ex": "An expert doctor.",
+"ps": "کارپوه، ماهر",
+"ur": "ماہر"
+},
+"explain": {
+"en": "to make clear",
+"ex": "Explain the lesson.",
+"ps": "تشریح کول",
+"ur": "سمجھانا"
+},
+"explode": {
+"en": "to burst with force",
+"ex": "The bomb exploded.",
+"ps": "چاودېدل",
+"ur": "پھٹنا"
+},
+"explore": {
+"en": "to travel and discover",
+"ex": "Explore new places.",
+"ps": "پلټل، کشف کول",
+"ur": "دریافت کرنا"
+},
+"export": {
+"en": "to send goods abroad",
+"ex": "Export fruit.",
+"ps": "صادرول",
+"ur": "برآمد کرنا"
+},
+"expose": {
+"en": "to uncover; to show",
+"ex": "Expose the truth.",
+"ps": "ښکاره کول",
+"ur": "بے نقاب کرنا"
+},
+"express": {
+"en": "to show feelings or ideas",
+"ex": "Express yourself.",
+"ps": "څرګندول",
+"ur": "اظہار کرنا"
+},
+"extend": {
+"en": "to make longer or larger",
+"ex": "Extend the deadline.",
+"ps": "غځول، پراخول",
+"ur": "بڑھانا"
+},
+"extensive": {
+"en": "large in amount or area",
+"ex": "Extensive reading.",
+"ps": "پراخ، هراړخیز",
+"ur": "وسیع"
+},
+"external": {
+"en": "outside",
+"ex": "External pressure.",
+"ps": "بهرنی",
+"ur": "بیرونی"
+},
+"extra": {
+"en": "more than usual",
+"ex": "Extra time.",
+"ps": "اضافي",
+"ur": "اضافی"
+},
+"extreme": {
+"en": "very great; far end",
+"ex": "Extreme cold.",
+"ps": "ډېر زیات، سخت",
+"ur": "انتہائی"
+},
+"fabric": {
+"en": "cloth material",
+"ex": "Cotton fabric.",
+"ps": "ټوکر",
+"ur": "کپڑا"
+},
+"facility": {
+"en": "a place or service",
+"ex": "A sports facility.",
+"ps": "اسانتيا، ځای",
+"ur": "سہولت"
+},
+"factor": {
+"en": "something that influences",
+"ex": "An important factor.",
+"ps": "عامل، لامل",
+"ur": "عامل"
+},
+"faculty": {
+"en": "teachers; ability",
+"ex": "University faculty.",
+"ps": "پوهنځی، استادان",
+"ur": "فیکلٹی"
+},
+"fail": {
+"en": "to not succeed",
+"ex": "Do not fail.",
+"ps": "ناکامېدل",
+"ur": "ناکام ہونا"
+},
+"failure": {
+"en": "lack of success",
+"ex": "Failure teaches.",
+"ps": "ناکامي",
+"ur": "ناکامی"
+},
+"fair": {
+"en": "just; reasonable; exhibition",
+"ex": "Fair play.",
+"ps": "عدل، مناسب، نندارتون",
+"ur": "منصفانہ"
+},
+"faith": {
+"en": "strong belief or trust",
+"ex": "Have faith.",
+"ps": "ایمان، باور",
+"ur": "ایمان"
+},
+"familiar": {
+"en": "well known; friendly",
+"ex": "A familiar face.",
+"ps": "اشنا، پېژندل شوی",
+"ur": "مانوس"
+},
+"famous": {
+"en": "known by many people",
+"ex": "A famous writer.",
+"ps": "مشهور",
+"ur": "مشہور"
+},
+"fancy": {
+"en": "decorative; expensive",
+"ex": "Fancy clothes.",
+"ps": "ښکلی، خیالي",
+"ur": "شاندار"
+},
+"fantastic": {
+"en": "wonderful; imaginary",
+"ex": "Fantastic news.",
+"ps": "حیرانونکی، عالي",
+"ur": "شاندار"
+},
+"fascinate": {
+"en": "to interest greatly",
+"ex": "Books fascinate me.",
+"ps": "جذبول، حیرانول",
+"ur": "مسحور کرنا"
+},
+"fashion": {
+"en": "popular style",
+"ex": "Latest fashion.",
+"ps": "فېشن، دود",
+"ur": "فیشن"
+},
+"fatal": {
+"en": "causing death",
+"ex": "A fatal accident.",
+"ps": "وژونکی",
+"ur": "جان لیوا"
+},
+"fate": {
+"en": "destiny; what will happen",
+"ex": "Accept fate.",
+"ps": "تقدیر، برخلیک",
+"ur": "قسمت"
+},
+"fault": {
+"en": "a mistake; responsibility",
+"ex": "My fault.",
+"ps": "ګناه، نیمګړتیا",
+"ur": "غلطی"
+},
+"favour": {
+"en": "kind help; preference",
+"ex": "Do me a favour.",
+"ps": "احسان، ملاتړ",
+"ur": "احسان"
+},
+"feature": {
+"en": "an important part or quality",
+"ex": "A new feature.",
+"ps": "ځانګړنه",
+"ur": "خصوصیت"
+},
+"federal": {
+"en": "related to central government",
+"ex": "Federal government.",
+"ps": "فدرالي",
+"ur": "وفاقی"
+},
+"fee": {
+"en": "money paid for service",
+"ex": "School fee.",
+"ps": "فیس، اجوره",
+"ur": "فیس"
+},
+"feedback": {
+"en": "comments about performance",
+"ex": "Give feedback.",
+"ps": "غبرګون، نظر",
+"ur": "رائے"
+},
+"female": {
+"en": "woman or girl; feminine",
+"ex": "A female teacher.",
+"ps": "ښځینه",
+"ur": "عورت، مادہ"
+},
+"fertile": {
+"en": "able to produce crops or babies",
+"ex": "Fertile land.",
+"ps": "حاصلخېز",
+"ur": "زرخیز"
+},
+"festival": {
+"en": "a celebration",
+"ex": "A music festival.",
+"ps": "جشن، اختر",
+"ur": "تہوار"
+},
+"fiction": {
+"en": "imagined stories",
+"ex": "Science fiction.",
+"ps": "افسانه، ناول",
+"ur": "افسانہ"
+},
+"fierce": {
+"en": "violent and strong",
+"ex": "A fierce battle.",
+"ps": "سخت، وحشي",
+"ur": "شدید"
+},
+"figure": {
+"en": "a number; shape; person",
+"ex": "A famous figure.",
+"ps": "شمېره، بڼه",
+"ur": "عدد، شکل"
+},
+"finance": {
+"en": "money management",
+"ex": "Finance department.",
+"ps": "مالي چارې",
+"ur": "مالیات"
+},
+"finding": {
+"en": "something discovered",
+"ex": "Research findings.",
+"ps": "موندنه",
+"ur": "دریافت"
+},
+"firm": {
+"en": "strong; a company",
+"ex": "A firm decision.",
+"ps": "ټینګ، شرکت",
+"ur": "مضبوط، کمپنی"
+},
+"fitness": {
+"en": "being healthy and strong",
+"ex": "Physical fitness.",
+"ps": "روغتیا، فټنس",
+"ur": "تندرستی"
+},
+"flexible": {
+"en": "able to bend or change",
+"ex": "A flexible plan.",
+"ps": "انعطاف منونکی",
+"ur": "لچکدار"
+},
+"flourish": {
+"en": "to grow well",
+"ex": "Business flourishes.",
+"ps": "وده کول، غوړېدل",
+"ur": "پھلنا پھولنا"
+},
+"focus": {
+"en": "centre of attention; concentrate",
+"ex": "Focus on study.",
+"ps": "تمرکز، پام",
+"ur": "توجہ"
+},
+"folk": {
+"en": "people; traditional",
+"ex": "Folk songs.",
+"ps": "خلک، ولسي",
+"ur": "لوگ، لوک"
+},
+"follow": {
+"en": "to go after; to obey",
+"ex": "Follow instructions.",
+"ps": "پسې تلل، تعقیبول",
+"ur": "پیروی کرنا"
+},
+"forbid": {
+"en": "to not allow",
+"ex": "Forbid smoking.",
+"ps": "منع کول",
+"ur": "منع کرنا"
+},
+"force": {
+"en": "power; to make do",
+"ex": "Use force.",
+"ps": "ځواک، مجبورول",
+"ur": "طاقت"
+},
+"forecast": {
+"en": "to predict weather or future",
+"ex": "Weather forecast.",
+"ps": "وړاندوینه",
+"ur": "پیش گوئی"
+},
+"foreign": {
+"en": "from another country",
+"ex": "A foreign language.",
+"ps": "بهرنی",
+"ur": "غیر ملکی"
+},
+"forest": {
+"en": "land with many trees",
+"ex": "A dense forest.",
+"ps": "ځنګل",
+"ur": "جنگل"
+},
+"forever": {
+"en": "for all time",
+"ex": "Friends forever.",
+"ps": "تل، همېشه",
+"ur": "ہمیشہ"
+},
+"formal": {
+"en": "official; serious",
+"ex": "A formal letter.",
+"ps": "رسمي",
+"ur": "رسمی"
+},
+"former": {
+"en": "previous; earlier",
+"ex": "Former president.",
+"ps": "پخوانی",
+"ur": "سابق"
+},
+"fortune": {
+"en": "luck; great wealth",
+"ex": "Good fortune.",
+"ps": "بخت، شتمني",
+"ur": "قسمت، دولت"
+},
+"foundation": {
+"en": "base; organization",
+"ex": "A strong foundation.",
+"ps": "بنسټ",
+"ur": "بنیاد"
+},
+"fraction": {
+"en": "a small part; maths part",
+"ex": "A fraction of time.",
+"ps": "برخه، کسر",
+"ur": "حصہ، کسر"
+},
+"framework": {
+"en": "a structure or system",
+"ex": "A legal framework.",
+"ps": "چوکاټ، نظام",
+"ur": "ڈھانچہ"
+},
+"frequent": {
+"en": "happening often",
+"ex": "Frequent visits.",
+"ps": "پرله پسې، ډېر ځله",
+"ur": "اکثر"
+},
+"friction": {
+"en": "rubbing; disagreement",
+"ex": "Friction between groups.",
+"ps": "رګېدل، اختلاف",
+"ur": "رگڑ، اختلاف"
+},
+"frighten": {
+"en": "to make afraid",
+"ex": "Do not frighten children.",
+"ps": "وېرول",
+"ur": "ڈرانا"
+},
+"frontier": {
+"en": "border; new area",
+"ex": "The frontier region.",
+"ps": "سرحد، پوله",
+"ur": "سرحد"
+},
+"fuel": {
+"en": "material burned for energy",
+"ex": "Fuel prices rise.",
+"ps": "سون، تېل",
+"ur": "ایندھن"
+},
+"fulfil": {
+"en": "to complete; to satisfy",
+"ex": "Fulfil your promise.",
+"ps": "پوره کول",
+"ur": "پورا کرنا"
+},
+"function": {
+"en": "purpose; to work",
+"ex": "The function of heart.",
+"ps": "دنده، کار کول",
+"ur": "کام، تقریب"
+},
+"fund": {
+"en": "money for a purpose",
+"ex": "A relief fund.",
+"ps": "پانګه، فنډ",
+"ur": "فنڈ"
+},
+"fundamental": {
+"en": "basic and important",
+"ex": "Fundamental rights.",
+"ps": "بنسټیز",
+"ur": "بنیادی"
+},
+"funeral": {
+"en": "ceremony for a dead person",
+"ex": "Attend a funeral.",
+"ps": "جنازه",
+"ur": "جنازہ"
+},
+"furious": {
+"en": "very angry",
+"ex": "He was furious.",
+"ps": "ډېر غوسه",
+"ur": "شدید غصہ"
+},
+"further": {
+"en": "more; at greater distance",
+"ex": "Further study.",
+"ps": "نور، لرې",
+"ur": "مزید"
+},
+"future": {
+"en": "time yet to come",
+"ex": "Bright future.",
+"ps": "راتلونکی",
+"ur": "مستقبل"
+},
+"gain": {
+"en": "to get; profit",
+"ex": "Gain knowledge.",
+"ps": "ترلاسه کول، ګټه",
+"ur": "حاصل کرنا، فائدہ"
+},
+"gallery": {
+"en": "place to show art",
+"ex": "Art gallery.",
+"ps": "نندارتون، ګالري",
+"ur": "گیلری"
+},
+"gap": {
+"en": "an empty space; difference",
+"ex": "A gap in knowledge.",
+"ps": "تشه، واټن",
+"ur": "خلا"
+},
+"gather": {
+"en": "to collect together",
+"ex": "Gather information.",
+"ps": "راټولول",
+"ur": "جمع کرنا"
+},
+"general": {
+"en": "usual; for everyone",
+"ex": "General knowledge.",
+"ps": "عام، عمومي",
+"ur": "عام"
+},
+"generate": {
+"en": "to produce or create",
+"ex": "Generate electricity.",
+"ps": "تولیدول، جوړول",
+"ur": "پیدا کرنا"
+},
+"generation": {
+"en": "people born around same time",
+"ex": "Young generation.",
+"ps": "نسل",
+"ur": "نسل"
+},
+"generous": {
+"en": "giving freely",
+"ex": "A generous man.",
+"ps": "سخي، ورکوونکی",
+"ur": "سخی"
+},
+"genius": {
+"en": "extremely intelligent person",
+"ex": "A music genius.",
+"ps": "نابغه، هوښیار",
+"ur": "ذہین ترین"
+},
+"genre": {
+"en": "a type of art or book",
+"ex": "Book genre.",
+"ps": "ډول، ژانر",
+"ur": "صنف"
+},
+"genuine": {
+"en": "real and sincere",
+"ex": "Genuine love.",
+"ps": "اصلي، رښتینی",
+"ur": "اصلی"
+},
+"gesture": {
+"en": "movement showing meaning",
+"ex": "A kind gesture.",
+"ps": "اشاره، حرکت",
+"ur": "اشارہ"
+},
+"giant": {
+"en": "very large; huge person",
+"ex": "A giant tree.",
+"ps": "لوی، دېو",
+"ur": "دیو ہیکل"
+},
+"gift": {
+"en": "something given freely",
+"ex": "A birthday gift.",
+"ps": "ډالۍ، تحفه",
+"ur": "تحفہ"
+},
+"glance": {
+"en": "a quick look",
+"ex": "A quick glance.",
+"ps": "لنډ نظر",
+"ur": "سرسری نظر"
+},
+"global": {
+"en": "worldwide",
+"ex": "Global warming.",
+"ps": "نړیوال",
+"ur": "عالمی"
+},
+"glory": {
+"en": "great honour or beauty",
+"ex": "Glory of victory.",
+"ps": "ویاړ، جلال",
+"ur": "شان"
+},
+"goal": {
+"en": "aim; point in sport",
+"ex": "Reach your goal.",
+"ps": "موخه، ګول",
+"ur": "مقصد، گول"
+},
+"govern": {
+"en": "to rule a country",
+"ex": "Govern wisely.",
+"ps": "حکومت کول",
+"ur": "حکومت کرنا"
+},
+"government": {
+"en": "people who rule a country",
+"ex": "The government decided.",
+"ps": "حکومت",
+"ur": "حکومت"
+},
+"grab": {
+"en": "to take suddenly",
+"ex": "Grab the chance.",
+"ps": "نیول، اخیستل",
+"ur": "پکڑنا"
+},
+"grace": {
+"en": "elegance; kindness",
+"ex": "Grace of God.",
+"ps": "مهرباني، ښکلا",
+"ur": "فضل، خوبصورتی"
+},
+"grade": {
+"en": "level; mark in exam",
+"ex": "Good grades.",
+"ps": "درجه، نمرې",
+"ur": "درجہ، نمبر"
+},
+"gradual": {
+"en": "slow and steady",
+"ex": "Gradual progress.",
+"ps": "ورو ورو، تدریجي",
+"ur": "بتدریج"
+},
+"graduate": {
+"en": "to finish university",
+"ex": "Graduate this year.",
+"ps": "فارغېدل",
+"ur": "فارغ التحصیل"
+},
+"grain": {
+"en": "seed of wheat etc; small piece",
+"ex": "Grain of rice.",
+"ps": "دانه، غله",
+"ur": "دانہ"
+},
+"grant": {
+"en": "to give officially; money given",
+"ex": "Grant permission.",
+"ps": "ورکول، مرسته",
+"ur": "عطا کرنا"
+},
+"grasp": {
+"en": "to hold tightly; understand",
+"ex": "Grasp the idea.",
+"ps": "نیول، پوهېدل",
+"ur": "پکڑنا، سمجھنا"
+},
+"grateful": {
+"en": "thankful",
+"ex": "Grateful for help.",
+"ps": "منندوی",
+"ur": "شکر گزار"
+},
+"grave": {
+"en": "serious; place of burial",
+"ex": "A grave mistake.",
+"ps": "جدي، قبر",
+"ur": "سنجیدہ، قبر"
+},
+"greedy": {
+"en": "wanting too much",
+"ex": "A greedy man.",
+"ps": "حرصناک",
+"ur": "لالچی"
+},
+"grief": {
+"en": "deep sadness",
+"ex": "Grief after loss.",
+"ps": "غم، خواشیني",
+"ur": "غم"
+},
+"grip": {
+"en": "firm hold",
+"ex": "A strong grip.",
+"ps": "نیول، ټینګ نیول",
+"ur": "پکڑ"
+},
+"gross": {
+"en": "total before deductions; disgusting",
+"ex": "Gross income.",
+"ps": "ټول، ناخالص",
+"ur": "مجموعی"
+},
+"ground": {
+"en": "earth surface; reason",
+"ex": "On the ground.",
+"ps": "ځمکه، دلیل",
+"ur": "زمین"
+},
+"growth": {
+"en": "increase in size or amount",
+"ex": "Economic growth.",
+"ps": "وده، پرمختګ",
+"ur": "ترقی"
+},
+"guarantee": {
+"en": "a promise of quality",
+"ex": "A one-year guarantee.",
+"ps": "ضمانت",
+"ur": "ضمانت"
+},
+"guard": {
+"en": "to protect; a protector",
+"ex": "Guard the gate.",
+"ps": "ساتل، ساتونکی",
+"ur": "حفاظت، محافظ"
+},
+"guess": {
+"en": "to estimate without knowing",
+"ex": "Guess the answer.",
+"ps": "اټکل کول",
+"ur": "اندازہ لگانا"
+},
+"guilty": {
+"en": "responsible for wrongdoing",
+"ex": "Found guilty.",
+"ps": "ګناهکار، مجرم",
+"ur": "مجرم"
+},
+"habit": {
+"en": "something done regularly",
+"ex": "A good habit.",
+"ps": "عادت",
+"ur": "عادت"
+},
+"handle": {
+"en": "to manage; part to hold",
+"ex": "Handle with care.",
+"ps": "سمبالول، لاستی",
+"ur": "سنبھالنا"
+},
+"hardly": {
+"en": "almost not",
+"ex": "Hardly ever.",
+"ps": "په سختۍ، نږدې نه",
+"ur": "مشکل سے"
+},
+"harm": {
+"en": "damage or injury",
+"ex": "Do no harm.",
+"ps": "زیان",
+"ur": "نقصان"
+},
+"harvest": {
+"en": "collecting crops",
+"ex": "Harvest season.",
+"ps": "حاصل، لو کول",
+"ur": "فصل"
+},
+"hatred": {
+"en": "strong dislike",
+"ex": "Hatred destroys peace.",
+"ps": "کرکه، نفرت",
+"ur": "نفرت"
+},
+"hazard": {
+"en": "a danger or risk",
+"ex": "A health hazard.",
+"ps": "خطر، ګواښ",
+"ur": "خطرہ"
+},
+"headline": {
+"en": "title of news",
+"ex": "Newspaper headline.",
+"ps": "سرلیک",
+"ur": "سرخی"
+},
+"heal": {
+"en": "to become healthy again",
+"ex": "Wounds heal.",
+"ps": "روغېدل",
+"ur": "ٹھیک ہونا"
+},
+"health": {
+"en": "state of body and mind",
+"ex": "Good health.",
+"ps": "روغتیا",
+"ur": "صحت"
+},
+"heaven": {
+"en": "paradise; sky",
+"ex": "Heaven and earth.",
+"ps": "جنت، اسمان",
+"ur": "جنت"
+},
+"height": {
+"en": "how tall something is",
+"ex": "Height of building.",
+"ps": "لوړوالی",
+"ur": "اونچائی"
+},
+"heritage": {
+"en": "cultural inheritance",
+"ex": "Cultural heritage.",
+"ps": "میراث، فرهنګي شتمني",
+"ur": "ورثہ"
+},
+"hesitate": {
+"en": "to pause before acting",
+"ex": "Do not hesitate.",
+"ps": "زړه نا زړه کېدل",
+"ur": "ہچکچانا"
+},
+"highlight": {
+"en": "to emphasize; best part",
+"ex": "Highlight the word.",
+"ps": "روښانه کول، مهم برخه",
+"ur": "نمایاں کرنا"
+},
+"hire": {
+"en": "to employ; to rent",
+"ex": "Hire a teacher.",
+"ps": "ګمارل، کرایه کول",
+"ur": "ملازمت، کرایہ"
+},
+"history": {
+"en": "past events; study of past",
+"ex": "Learn history.",
+"ps": "تاریخ",
+"ur": "تاریخ"
+},
+"honest": {
+"en": "truthful",
+"ex": "An honest man.",
+"ps": "رښتینی، صادق",
+"ur": "ایماندار"
+},
+"honour": {
+"en": "respect; glory",
+"ex": "Honour your parents.",
+"ps": "عزت، ویاړ",
+"ur": "عزت"
+},
+"horizon": {
+"en": "line where earth meets sky",
+"ex": "On the horizon.",
+"ps": "افق، څنډه",
+"ur": "افق"
+},
+"horrible": {
+"en": "very bad or frightening",
+"ex": "A horrible accident.",
+"ps": "ډېر بد، وېرونکی",
+"ur": "خوفناک"
+},
+"host": {
+"en": "person receiving guests; to organize",
+"ex": "Host a party.",
+"ps": "کوربه",
+"ur": "میزبان"
+},
+"household": {
+"en": "people living in one house",
+"ex": "Household expenses.",
+"ps": "کورنۍ",
+"ur": "گھرانہ"
+},
+"however": {
+"en": "but; nevertheless",
+"ex": "However, try again.",
+"ps": "خو، سره له دې",
+"ur": "تاہم"
+},
+"huge": {
+"en": "very large",
+"ex": "A huge success.",
+"ps": "ډېر لوی",
+"ur": "بہت بڑا"
+},
+"human": {
+"en": "related to people",
+"ex": "Human rights.",
+"ps": "انساني، انسان",
+"ur": "انسانی"
+},
+"humble": {
+"en": "modest; not proud",
+"ex": "A humble man.",
+"ps": "عاجز، متواضع",
+"ur": "عاجز"
+},
+"humour": {
+"en": "ability to be funny",
+"ex": "Sense of humour.",
+"ps": "ټوکه، طنز",
+"ur": "مزاح"
+},
+"hunger": {
+"en": "need for food",
+"ex": "Hunger is painful.",
+"ps": "لوږه",
+"ur": "بھوک"
+},
+"hunt": {
+"en": "to search for animals",
+"ex": "Hunt for treasure.",
+"ps": "ښکار کول",
+"ur": "شکار کرنا"
+},
+"hurry": {
+"en": "to move quickly",
+"ex": "Hurry up please.",
+"ps": "بیړه کول",
+"ur": "جلدی کرنا"
+},
+"hurt": {
+"en": "to cause pain; injured",
+"ex": "Do not hurt others.",
+"ps": "خوږول، ټپي کول",
+"ur": "تکلیف دینا"
+},
+"hypothesis": {
+"en": "an idea to be tested",
+"ex": "Test the hypothesis.",
+"ps": "فرضیه",
+"ur": "مفروضہ"
+},
+"identity": {
+"en": "who a person is",
+"ex": "Show your identity.",
+"ps": "هویت، پېژندګلوي",
+"ur": "شناخت"
+},
+"ignore": {
+"en": "to pay no attention",
+"ex": "Ignore noise.",
+"ps": "له پامه غورځول",
+"ur": "نظر انداز کرنا"
+},
+"illegal": {
+"en": "against the law",
+"ex": "Illegal parking.",
+"ps": "ناقانونه",
+"ur": "غیر قانونی"
+},
+"illness": {
+"en": "sickness",
+"ex": "Serious illness.",
+"ps": "ناروغي",
+"ur": "بیماری"
+},
+"illustrate": {
+"en": "to explain with examples or pictures",
+"ex": "Illustrate the point.",
+"ps": "روښانه کول، انځورول",
+"ur": "واضح کرنا"
+},
+"image": {
+"en": "a picture; idea of someone",
+"ex": "A clear image.",
+"ps": "انځور، تصویر",
+"ur": "تصویر"
+},
+"imagine": {
+"en": "to form a picture in mind",
+"ex": "Imagine success.",
+"ps": "تصور کول",
+"ur": "تصور کرنا"
+},
+"imitate": {
+"en": "to copy behaviour",
+"ex": "Imitate good people.",
+"ps": "تقلید کول",
+"ur": "نقل کرنا"
+},
+"immediate": {
+"en": "happening now; instant",
+"ex": "Immediate action.",
+"ps": "سمدستي، فوري",
+"ur": "فوری"
+},
+"immigrant": {
+"en": "person moving to another country",
+"ex": "An immigrant family.",
+"ps": "کډوال، مهاجر",
+"ur": "مہاجر"
+},
+"impact": {
+"en": "strong effect; collision",
+"ex": "Great impact.",
+"ps": "اغېز، ټکر",
+"ur": "اثر، ٹکر"
+},
+"implement": {
+"en": "to put into action",
+"ex": "Implement the plan.",
+"ps": "عملي کول، پلي کول",
+"ur": "عمل درآمد کرنا"
+},
+"imply": {
+"en": "to suggest indirectly",
+"ex": "Words imply meaning.",
+"ps": "اشاره کول، مانا لرل",
+"ur": "اشارہ کرنا"
+},
+"import": {
+"en": "to bring goods from abroad",
+"ex": "Import books.",
+"ps": "واردول",
+"ur": "درآمد کرنا"
+},
+"impose": {
+"en": "to force something on others",
+"ex": "Impose a tax.",
+"ps": "تپل، لګول",
+"ur": "مسلط کرنا"
+},
+"impress": {
+"en": "to make someone admire",
+"ex": "Impress the teacher.",
+"ps": "اغېزمن کول",
+"ur": "متاثر کرنا"
+},
+"improve": {
+"en": "to become or make better",
+"ex": "Improve English.",
+"ps": "ښه کول",
+"ur": "بہتر بنانا"
+},
+"incentive": {
+"en": "something encouraging action",
+"ex": "A strong incentive.",
+"ps": "هڅونه، انګېزه",
+"ur": "ترغیب"
+},
+"incident": {
+"en": "an event, often bad",
+"ex": "A strange incident.",
+"ps": "پېښه",
+"ur": "واقعہ"
+},
+"include": {
+"en": "to contain as part",
+"ex": "Include everyone.",
+"ps": "شاملول",
+"ur": "شامل کرنا"
+},
+"income": {
+"en": "money received regularly",
+"ex": "Monthly income.",
+"ps": "عاید، ګټه",
+"ur": "آمدنی"
+},
+"increase": {
+"en": "to become more",
+"ex": "Increase speed.",
+"ps": "زیاتېدل، زیاتول",
+"ur": "بڑھنا"
+},
+"indeed": {
+"en": "really; truly",
+"ex": "Indeed, it is true.",
+"ps": "په رښتیا",
+"ur": "واقعی"
+},
+"independent": {
+"en": "free; not controlled",
+"ex": "Independent country.",
+"ps": "خپلواک",
+"ur": "آزاد"
+},
+"indicate": {
+"en": "to show or point out",
+"ex": "Indicate the answer.",
+"ps": "ښودل، اشاره کول",
+"ur": "اشارہ کرنا"
+},
+"individual": {
+"en": "single person; separate",
+"ex": "Each individual.",
+"ps": "فرد، یو کس",
+"ur": "فرد"
+},
+"industry": {
+"en": "business of making goods",
+"ex": "Textile industry.",
+"ps": "صنعت",
+"ur": "صنعت"
+},
+"inevitable": {
+"en": "certain to happen",
+"ex": "Death is inevitable.",
+"ps": "حتمي، نه مخنیوی کېدونکی",
+"ur": "ناگزیر"
+},
+"influence": {
+"en": "power to affect others",
+"ex": "Good influence.",
+"ps": "اغېز",
+"ur": "اثر"
+},
+"inform": {
+"en": "to tell information",
+"ex": "Inform the police.",
+"ps": "خبر ورکول",
+"ur": "اطلاع دینا"
+},
+"ingredient": {
+"en": "one part of a mixture",
+"ex": "Cake ingredients.",
+"ps": "جز، مواد",
+"ur": "جزو"
+},
+"initial": {
+"en": "first; at the beginning",
+"ex": "Initial stage.",
+"ps": "لومړنی، ابتدايي",
+"ur": "ابتدائی"
+},
+"initiative": {
+"en": "ability to start things",
+"ex": "Take initiative.",
+"ps": "نوښت، ابتکار",
+"ur": "پہل"
+},
+"innocent": {
+"en": "not guilty; pure",
+"ex": "An innocent child.",
+"ps": "بې ګناه، معصوم",
+"ur": "معصوم"
+},
+"innovation": {
+"en": "a new idea or method",
+"ex": "Technological innovation.",
+"ps": "نوښت",
+"ur": "جدت"
+},
+"input": {
+"en": "information or effort put in",
+"ex": "Input data.",
+"ps": "ننوت، معلومات",
+"ur": "ان پٹ"
+},
+"inquiry": {
+"en": "a question; investigation",
+"ex": "Make an inquiry.",
+"ps": "پوښتنه، څېړنه",
+"ur": "تحقیق"
+},
+"insight": {
+"en": "deep understanding",
+"ex": "Valuable insight.",
+"ps": "بصیرت، ژوره پوهه",
+"ur": "بصیرت"
+},
+"insist": {
+"en": "to demand firmly",
+"ex": "Insist on quality.",
+"ps": "ټینګار کول",
+"ur": "اصرار کرنا"
+},
+"inspire": {
+"en": "to encourage creatively",
+"ex": "Inspire students.",
+"ps": "الهام ورکول، هڅول",
+"ur": "متاثر کرنا"
+},
+"install": {
+"en": "to put equipment in place",
+"ex": "Install the app.",
+"ps": "لګول، نصبول",
+"ur": "نصب کرنا"
+},
+"instance": {
+"en": "an example",
+"ex": "For instance.",
+"ps": "بېلګه، مثال",
+"ur": "مثال"
+},
+"instead": {
+"en": "in place of something",
+"ex": "Tea instead of coffee.",
+"ps": "پر ځای",
+"ur": "کے بجائے"
+},
+"institution": {
+"en": "an organization; custom",
+"ex": "Educational institution.",
+"ps": "اداره، بنسټ",
+"ur": "ادارہ"
+},
+"instruction": {
+"en": "direction; teaching",
+"ex": "Follow instructions.",
+"ps": "لارښوونه، زده کړه",
+"ur": "ہدایت"
+},
+"instrument": {
+"en": "a tool; musical device",
+"ex": "A musical instrument.",
+"ps": "اله، ساز",
+"ur": "آلہ"
+},
+"insurance": {
+"en": "protection against loss",
+"ex": "Health insurance.",
+"ps": "بیمه",
+"ur": "بیمہ"
+},
+"integrate": {
+"en": "to combine into whole",
+"ex": "Integrate ideas.",
+"ps": "یوځای کول",
+"ur": "ضم کرنا"
+},
+"integrity": {
+"en": "honesty; wholeness",
+"ex": "Personal integrity.",
+"ps": "رښتینولي، بشپړتیا",
+"ur": "دیانتداری"
+},
+"intelligence": {
+"en": "ability to learn and think",
+"ex": "Artificial intelligence.",
+"ps": "هوښیارتیا، ذکاوت",
+"ur": "ذہانت"
+},
+"intend": {
+"en": "to plan to do",
+"ex": "Intend to study.",
+"ps": "اراده لرل",
+"ur": "ارادہ کرنا"
+},
+"intense": {
+"en": "very strong",
+"ex": "Intense heat.",
+"ps": "سخت، شدید",
+"ur": "شدید"
+},
+"interact": {
+"en": "to act with each other",
+"ex": "Interact with people.",
+"ps": "اړیکه لرل، تعامل کول",
+"ur": "بات چیت کرنا"
+},
+"interest": {
+"en": "curiosity; money paid for loan",
+"ex": "Interest in books.",
+"ps": "لیوالتیا، سود",
+"ur": "دلچسپی، سود"
+},
+"internal": {
+"en": "inside",
+"ex": "Internal affairs.",
+"ps": "دننی، داخلي",
+"ur": "اندرونی"
+},
+"interpret": {
+"en": "to explain meaning; translate",
+"ex": "Interpret the poem.",
+"ps": "تفسیر کول، ژباړل",
+"ur": "تشریح کرنا"
+},
+"interrupt": {
+"en": "to stop someone speaking",
+"ex": "Do not interrupt.",
+"ps": "مداخله کول، پرې کول",
+"ur": "روکنا"
+},
+"interval": {
+"en": "time between events",
+"ex": "Short interval.",
+"ps": "واټن، وقفه",
+"ur": "وقفہ"
+},
+"intervention": {
+"en": "action to change situation",
+"ex": "Medical intervention.",
+"ps": "مداخله",
+"ur": "مداخلت"
+},
+"introduce": {
+"en": "to present; to bring in",
+"ex": "Introduce yourself.",
+"ps": "معرفي کول",
+"ur": "تعارف کرانا"
+},
+"invent": {
+"en": "to create something new",
+"ex": "Invent a machine.",
+"ps": "اختراع کول",
+"ur": "ایجاد کرنا"
+},
+"invest": {
+"en": "to put money for profit",
+"ex": "Invest in education.",
+"ps": "پانګونه کول",
+"ur": "سرمایہ کاری کرنا"
+},
+"investigate": {
+"en": "to examine carefully",
+"ex": "Investigate the case.",
+"ps": "څېړنه کول",
+"ur": "تحقیق کرنا"
+},
+"invisible": {
+"en": "cannot be seen",
+"ex": "Invisible ink.",
+"ps": "نه لیدل کېدونکی",
+"ur": "غیر مرئی"
+},
+"invite": {
+"en": "to ask someone to come",
+"ex": "Invite friends.",
+"ps": "بلنه ورکول",
+"ur": "دعوت دینا"
+},
+"involve": {
+"en": "to include; to engage",
+"ex": "Involve everyone.",
+"ps": "شاملول، بوختول",
+"ur": "شامل کرنا"
+},
+"isolate": {
+"en": "to separate from others",
+"ex": "Isolate the patient.",
+"ps": "بېلول، جلا کول",
+"ur": "الگ کرنا"
+},
+"issue": {
+"en": "a topic; problem; to give out",
+"ex": "An important issue.",
+"ps": "موضوع، ستونزه",
+"ur": "مسئلہ"
+},
+"item": {
+"en": "a single thing",
+"ex": "Each item.",
+"ps": "توکی، شی",
+"ur": "چیز"
+},
+"journey": {
+"en": "travel from place to place",
+"ex": "A long journey.",
+"ps": "سفر",
+"ur": "سفر"
+},
+"joy": {
+"en": "great happiness",
+"ex": "Joy of reading.",
+"ps": "خوښي",
+"ur": "خوشی"
+},
+"judge": {
+"en": "to decide; person in court",
+"ex": "Judge fairly.",
+"ps": "قاضي، پرېکړه کول",
+"ur": "جج، فیصلہ کرنا"
+},
+"justice": {
+"en": "fairness; law",
+"ex": "Seek justice.",
+"ps": "عدالت، انصاف",
+"ur": "انصاف"
+},
+"justify": {
+"en": "to give good reasons",
+"ex": "Justify your answer.",
+"ps": "توجیه کول، سم ثابتول",
+"ur": "جواز پیش کرنا"
+},
+"keen": {
+"en": "eager; sharp",
+"ex": "Keen to learn.",
+"ps": "لیوال، تېز",
+"ur": "شوقین، تیز"
+},
+"knowledge": {
+"en": "information and understanding",
+"ex": "Knowledge is power.",
+"ps": "پوهه، علم",
+"ur": "علم"
+},
+"label": {
+"en": "a tag with information",
+"ex": "Read the label.",
+"ps": "نښه، لیبل",
+"ur": "لیبل"
+},
+"labour": {
+"en": "work; workers",
+"ex": "Hard labour.",
+"ps": "کار، زیار",
+"ur": "محنت، مزدور"
+},
+"lack": {
+"en": "not having enough",
+"ex": "Lack of time.",
+"ps": "نشتوالی، کمښت",
+"ur": "کمی"
+},
+"landscape": {
+"en": "view of land",
+"ex": "Beautiful landscape.",
+"ps": "منظره، طبیعت",
+"ur": "منظر"
+},
+"language": {
+"en": "system of words",
+"ex": "Pashto language.",
+"ps": "ژبه",
+"ur": "زبان"
+},
+"largely": {
+"en": "mostly",
+"ex": "Largely true.",
+"ps": "په لویه کچه",
+"ur": "بڑی حد تک"
+},
+"launch": {
+"en": "to start; to send up",
+"ex": "Launch a product.",
+"ps": "پیلول، توغول",
+"ur": "شروع کرنا"
+},
+"layer": {
+"en": "a level or sheet over another",
+"ex": "A layer of dust.",
+"ps": "پوښ، طبقه",
+"ur": "تہہ"
+},
+"leadership": {
+"en": "ability to lead",
+"ex": "Strong leadership.",
+"ps": "مشرتابه",
+"ur": "قیادت"
+},
+"league": {
+"en": "group of teams or nations",
+"ex": "Football league.",
+"ps": "لیګ، اتحادیه",
+"ur": "لیگ"
+},
+"lean": {
+"en": "thin; to bend",
+"ex": "Lean against wall.",
+"ps": "نری، تکیه کول",
+"ur": "دبلا، جھکنا"
+},
+"lecture": {
+"en": "a talk for teaching",
+"ex": "Attend a lecture.",
+"ps": "لیکچر، وینا",
+"ur": "لیکچر"
+},
+"legacy": {
+"en": "something left from past",
+"ex": "A great legacy.",
+"ps": "میراث",
+"ur": "ورثہ"
+},
+"legal": {
+"en": "related to law; allowed",
+"ex": "Legal advice.",
+"ps": "قانوني",
+"ur": "قانونی"
+},
+"legend": {
+"en": "old story; famous person",
+"ex": "A local legend.",
+"ps": "افسانه، اتل",
+"ur": "داستان، لیجنڈ"
+},
+"leisure": {
+"en": "free time",
+"ex": "Leisure activities.",
+"ps": "وزګار وخت",
+"ur": "فرصت"
+},
+"length": {
+"en": "how long something is",
+"ex": "Length of book.",
+"ps": "اوږدوالی",
+"ur": "لمبائی"
+},
+"lesson": {
+"en": "something taught or learned",
+"ex": "A life lesson.",
+"ps": "درس، زده کړه",
+"ur": "سبق"
+},
+"level": {
+"en": "height; standard",
+"ex": "High level.",
+"ps": "کچه، سطح",
+"ur": "سطح"
+},
+"liberty": {
+"en": "freedom",
+"ex": "Liberty and justice.",
+"ps": "ازادي",
+"ur": "آزادی"
+},
+"library": {
+"en": "place with books",
+"ex": "School library.",
+"ps": "کتابتون",
+"ur": "کتب خانہ"
+},
+"licence": {
+"en": "official permission",
+"ex": "Driving licence.",
+"ps": "جواز، لایسنس",
+"ur": "لائسنس"
+},
+"limit": {
+"en": "maximum amount; boundary",
+"ex": "Speed limit.",
+"ps": "حد، برید",
+"ur": "حد"
+},
+"link": {
+"en": "connection; to connect",
+"ex": "A strong link.",
+"ps": "اړیکه، نښلول",
+"ur": "رابطہ، جوڑنا"
+},
+"liquid": {
+"en": "substance that flows",
+"ex": "Liquid medicine.",
+"ps": "مایع، اوبلن",
+"ur": "مائع"
+},
+"literature": {
+"en": "written works of art",
+"ex": "Pashto literature.",
+"ps": "ادبیات",
+"ur": "ادب"
+},
+"load": {
+"en": "something carried; amount",
+"ex": "A heavy load.",
+"ps": "بار، چارج",
+"ur": "بوجھ"
+},
+"loan": {
+"en": "money borrowed",
+"ex": "Bank loan.",
+"ps": "پور، قرض",
+"ur": "قرض"
+},
+"local": {
+"en": "of a nearby place",
+"ex": "Local people.",
+"ps": "سیمه ییز، ځايي",
+"ur": "مقامی"
+},
+"locate": {
+"en": "to find position",
+"ex": "Locate the shop.",
+"ps": "موندل، ځای معلومول",
+"ur": "تلاش کرنا"
+},
+"logic": {
+"en": "reasoning; sensible thinking",
+"ex": "Use logic.",
+"ps": "منطق",
+"ur": "منطق"
+},
+"lonely": {
+"en": "feeling alone and sad",
+"ex": "Feel lonely.",
+"ps": "یوازې، تنګ",
+"ur": "تنہا"
+},
+"loose": {
+"en": "not tight; free",
+"ex": "Loose clothes.",
+"ps": "سست، خلاص",
+"ur": "ڈھیلا"
+},
+"loss": {
+"en": "losing something; money lost",
+"ex": "Financial loss.",
+"ps": "زیان، تاوان",
+"ur": "نقصان"
+},
+"loyal": {
+"en": "faithful and supportive",
+"ex": "A loyal friend.",
+"ps": "وفادار",
+"ur": "وفادار"
+},
+"luxury": {
+"en": "great comfort and expense",
+"ex": "A luxury hotel.",
+"ps": "لوکس، عیش",
+"ur": "عیش و آرام"
+},
+"machine": {
+"en": "device with moving parts",
+"ex": "Washing machine.",
+"ps": "ماشین",
+"ur": "مشین"
+},
+"magical": {
+"en": "wonderful; like magic",
+"ex": "A magical moment.",
+"ps": "جادويي",
+"ur": "جادوئی"
+},
+"magnificent": {
+"en": "very beautiful or grand",
+"ex": "Magnificent view.",
+"ps": "شاندار، عالي",
+"ur": "شاندار"
+},
+"maintain": {
+"en": "to keep in good state",
+"ex": "Maintain health.",
+"ps": "ساتل، دوام ورکول",
+"ur": "برقرار رکھنا"
+},
+"major": {
+"en": "important; larger",
+"ex": "A major problem.",
+"ps": "لوی، مهم",
+"ur": "اہم، بڑا"
+},
+"majority": {
+"en": "more than half",
+"ex": "Majority vote.",
+"ps": "اکثریت",
+"ur": "اکثریت"
+},
+"manage": {
+"en": "to control or organize",
+"ex": "Manage time.",
+"ps": "سمبالول، اداره کول",
+"ur": "انتظام کرنا"
+},
+"manner": {
+"en": "way of doing; behaviour",
+"ex": "Good manners.",
+"ps": "طریقه، چلند",
+"ur": "طریقہ، انداز"
+},
+"manual": {
+"en": "done by hand; instruction book",
+"ex": "User manual.",
+"ps": "لاسي، لارښود",
+"ur": "دستی، کتابچہ"
+},
+"manufacture": {
+"en": "to make in factory",
+"ex": "Manufacture cars.",
+"ps": "جوړول، تولیدول",
+"ur": "تیار کرنا"
+},
+"margin": {
+"en": "edge; difference",
+"ex": "Profit margin.",
+"ps": "څنډه، ګټه",
+"ur": "حاشیہ، منافع"
+},
+"market": {
+"en": "place for buying and selling",
+"ex": "Fruit market.",
+"ps": "بازار",
+"ur": "بازار"
+},
+"marriage": {
+"en": "union of husband and wife",
+"ex": "Happy marriage.",
+"ps": "واده",
+"ur": "شادی"
+},
+"massive": {
+"en": "very large and heavy",
+"ex": "Massive building.",
+"ps": "ډېر لوی",
+"ur": "بہت بڑا"
+},
+"master": {
+"en": "expert; to learn fully",
+"ex": "Master English.",
+"ps": "استاد، ماهر",
+"ur": "ماہر"
+},
+"material": {
+"en": "substance; cloth",
+"ex": "Raw material.",
+"ps": "مواد، ټوکر",
+"ur": "مواد، کپڑا"
+},
+"matter": {
+"en": "subject; to be important",
+"ex": "It matters.",
+"ps": "موضوع، مهم کېدل",
+"ur": "معاملہ، اہم ہونا"
+},
+"mature": {
+"en": "fully grown; adult",
+"ex": "A mature person.",
+"ps": "بالغ، پخ شوی",
+"ur": "بالغ"
+},
+"maximum": {
+"en": "greatest amount",
+"ex": "Maximum speed.",
+"ps": "اعظمي، تر ټولو زیات",
+"ur": "زیادہ سے زیادہ"
+},
+"measure": {
+"en": "to find size; action taken",
+"ex": "Measure length.",
+"ps": "اندازه کول، اقدام",
+"ur": "ناپنا، اقدام"
+},
+"mechanism": {
+"en": "system of parts; method",
+"ex": "A defence mechanism.",
+"ps": "میکانیزم، نظام",
+"ur": "نظام"
+},
+"media": {
+"en": "newspapers, TV, internet",
+"ex": "Social media.",
+"ps": "رسنۍ",
+"ur": "میڈیا"
+},
+"medicine": {
+"en": "drug for illness; medical science",
+"ex": "Take medicine.",
+"ps": "درمل، طب",
+"ur": "دوا، طب"
+},
+"medium": {
+"en": "middle size; means",
+"ex": "Medium size.",
+"ps": "منځنی، وسیله",
+"ur": "درمیانہ، ذریعہ"
+},
+"member": {
+"en": "person in a group",
+"ex": "Team member.",
+"ps": "غړی",
+"ur": "رکن"
+},
+"memory": {
+"en": "ability to remember",
+"ex": "Good memory.",
+"ps": "حافظه، یاد",
+"ur": "یادداشت"
+},
+"mental": {
+"en": "related to mind",
+"ex": "Mental health.",
+"ps": "ذهني",
+"ur": "ذہنی"
+},
+"mention": {
+"en": "to say briefly",
+"ex": "Mention his name.",
+"ps": "یادول",
+"ur": "ذکر کرنا"
+},
+"merely": {
+"en": "only; just",
+"ex": "Merely a suggestion.",
+"ps": "یوازې، صرف",
+"ur": "محض"
+},
+"merit": {
+"en": "quality deserving praise",
+"ex": "Merit scholarship.",
+"ps": "وړتیا، ښېګڼه",
+"ur": "خوبی"
+},
+"message": {
+"en": "information sent",
+"ex": "Send a message.",
+"ps": "پیغام",
+"ur": "پیغام"
+},
+"method": {
+"en": "way of doing something",
+"ex": "Teaching method.",
+"ps": "طریقه، میتود",
+"ur": "طریقہ"
+},
+"military": {
+"en": "related to army",
+"ex": "Military service.",
+"ps": "پوځي",
+"ur": "فوجی"
+},
+"mind": {
+"en": "thinking part; to care",
+"ex": "Mind your words.",
+"ps": "ذهن، پام کول",
+"ur": "دماغ، خیال رکھنا"
+},
+"minimum": {
+"en": "smallest amount",
+"ex": "Minimum wage.",
+"ps": "لږ تر لږه، حد اقل",
+"ur": "کم از کم"
+},
+"minor": {
+"en": "small; less important",
+"ex": "A minor issue.",
+"ps": "کوچنی، لږ مهم",
+"ur": "معمولی"
+},
+"miracle": {
+"en": "amazing event",
+"ex": "A miracle happened.",
+"ps": "معجزه",
+"ur": "معجزہ"
+},
+"mirror": {
+"en": "glass showing reflection",
+"ex": "Look in mirror.",
+"ps": "هېنداره",
+"ur": "آئینہ"
+},
+"misery": {
+"en": "great suffering",
+"ex": "Life of misery.",
+"ps": "بدبختي، کړاو",
+"ur": "مصیبت"
+},
+"mission": {
+"en": "important task; purpose",
+"ex": "Our mission.",
+"ps": "ماموریت، موخه",
+"ur": "مشن"
+},
+"mistake": {
+"en": "an error",
+"ex": "Learn from mistakes.",
+"ps": "تېروتنه",
+"ur": "غلطی"
+},
+"mix": {
+"en": "to combine substances",
+"ex": "Mix colours.",
+"ps": "ګډول",
+"ur": "ملانا"
+},
+"mode": {
+"en": "way or form",
+"ex": "Silent mode.",
+"ps": "حالت، طریقه",
+"ur": "طریقہ، حالت"
+},
+"model": {
+"en": "example; small copy",
+"ex": "A role model.",
+"ps": "ماډل، بېلګه",
+"ur": "ماڈل، مثال"
+},
+"moderate": {
+"en": "not extreme; average",
+"ex": "Moderate price.",
+"ps": "منځنی، معتدل",
+"ur": "معتدل"
+},
+"modern": {
+"en": "of present time",
+"ex": "Modern technology.",
+"ps": "عصري، نوی",
+"ur": "جدید"
+},
+"modest": {
+"en": "humble; not large",
+"ex": "A modest home.",
+"ps": "عاجز، لږ",
+"ur": "عاجز، معمولی"
+},
+"modify": {
+"en": "to change slightly",
+"ex": "Modify the plan.",
+"ps": "بدلول، سمول",
+"ur": "تبدیل کرنا"
+},
+"monitor": {
+"en": "to watch; screen",
+"ex": "Monitor progress.",
+"ps": "څارل، سکرین",
+"ur": "نگرانی، اسکرین"
+},
+"mood": {
+"en": "feeling at a time",
+"ex": "Good mood.",
+"ps": "مزاج، حال",
+"ur": "مزاج"
+},
+"moral": {
+"en": "related to right and wrong",
+"ex": "Moral lesson.",
+"ps": "اخلاقي",
+"ur": "اخلاقی"
+},
+"moreover": {
+"en": "in addition",
+"ex": "Moreover, it is cheap.",
+"ps": "سربېره پر دې",
+"ur": "مزید برآں"
+},
+"mostly": {
+"en": "mainly; usually",
+"ex": "Mostly true.",
+"ps": "ډېری، زیاتره",
+"ur": "زیادہ تر"
+},
+"motivate": {
+"en": "to encourage action",
+"ex": "Motivate students.",
+"ps": "هڅول، انګېزه ورکول",
+"ur": "ترغیب دینا"
+},
+"motive": {
+"en": "reason for doing",
+"ex": "Hidden motive.",
+"ps": "انګېزه، سبب",
+"ur": "مقصد"
+},
+"mountain": {
+"en": "very high land",
+"ex": "Mountain peak.",
+"ps": "غر",
+"ur": "پہاڑ"
+},
+"movement": {
+"en": "motion; organized group",
+"ex": "Freedom movement.",
+"ps": "خوځښت، تحریک",
+"ur": "تحریک، حرکت"
+},
+"multiple": {
+"en": "many; several",
+"ex": "Multiple choices.",
+"ps": "څو، ډېر",
+"ur": "متعدد"
+},
+"muscle": {
+"en": "body tissue for movement",
+"ex": "Strong muscles.",
+"ps": "عضله",
+"ur": "عضلہ"
+},
+"mystery": {
+"en": "something unknown",
+"ex": "A mystery story.",
+"ps": "راز، معما",
+"ur": "راز"
+},
+"myth": {
+"en": "traditional story; false belief",
+"ex": "A Greek myth.",
+"ps": "افسانه، اسطوره",
+"ur": "افسانہ"
+},
+"naked": {
+"en": "without clothes; uncovered",
+"ex": "Naked truth.",
+"ps": "لوڅ، بربنډ",
+"ur": "ننگا"
+},
+"narrow": {
+"en": "small width",
+"ex": "A narrow road.",
+"ps": "تنګ",
+"ur": "تنگ"
+},
+"nation": {
+"en": "country and its people",
+"ex": "Our nation.",
+"ps": "ملت، هېواد",
+"ur": "قوم، ملک"
+},
+"native": {
+"en": "born in a place; natural",
+"ex": "Native language.",
+"ps": "اصلي، ځايي",
+"ur": "مقامی"
+},
+"natural": {
+"en": "from nature; normal",
+"ex": "Natural beauty.",
+"ps": "طبیعي",
+"ur": "قدرتی"
+},
+"nature": {
+"en": "world of plants and animals; character",
+"ex": "Love nature.",
+"ps": "طبیعت، ماهیت",
+"ur": "قدرت، فطرت"
+},
+"necessary": {
+"en": "needed; essential",
+"ex": "Necessary items.",
+"ps": "اړین",
+"ur": "ضروری"
+},
+"neglect": {
+"en": "to fail to care for",
+"ex": "Neglect health.",
+"ps": "له پامه غورځول",
+"ur": "نظر انداز کرنا"
+},
+"negotiate": {
+"en": "to discuss to reach agreement",
+"ex": "Negotiate price.",
+"ps": "خبرې کول، مذاکره",
+"ur": "مذاکرات کرنا"
+},
+"neighbour": {
+"en": "person living near",
+"ex": "Kind neighbour.",
+"ps": "ګاونډی",
+"ur": "پڑوسی"
+},
+"neither": {
+"en": "not one nor other",
+"ex": "Neither answer.",
+"ps": "نه دا نه هغه",
+"ur": "نہ یہ نہ وہ"
+},
+"network": {
+"en": "connected system",
+"ex": "Computer network.",
+"ps": "شبکه، جال",
+"ur": "نیٹ ورک"
+},
+"neutral": {
+"en": "not taking sides",
+"ex": "Neutral position.",
+"ps": "بې طرفه",
+"ur": "غیر جانبدار"
+},
+"nevertheless": {
+"en": "in spite of that",
+"ex": "Nevertheless, continue.",
+"ps": "سره له دې",
+"ur": "تاہم"
+},
+"noble": {
+"en": "honourable; high rank",
+"ex": "A noble man.",
+"ps": "شریف، نجیب",
+"ur": "شریف"
+},
+"noise": {
+"en": "unpleasant sound",
+"ex": "Loud noise.",
+"ps": "شور، غږ",
+"ur": "شور"
+},
+"nominee": {
+"en": "person suggested for position",
+"ex": "Award nominee.",
+"ps": "نوماند",
+"ur": "نامزد"
+},
+"normal": {
+"en": "usual; ordinary",
+"ex": "Normal day.",
+"ps": "عادي، نورمال",
+"ur": "عام"
+},
+"notable": {
+"en": "worthy of attention",
+"ex": "A notable writer.",
+"ps": "د پام وړ، مشهور",
+"ur": "قابل ذکر"
+},
+"note": {
+"en": "short writing; musical sound; money",
+"ex": "Take notes.",
+"ps": "یادښت، نوټ",
+"ur": "نوٹ"
+},
+"notice": {
+"en": "to see; announcement",
+"ex": "Notice the sign.",
+"ps": "پام کول، خبرتیا",
+"ur": "نوٹس، دیکھنا"
+},
+"notion": {
+"en": "an idea or belief",
+"ex": "A strange notion.",
+"ps": "نظر، مفهوم",
+"ur": "خیال"
+},
+"novel": {
+"en": "long story book; new",
+"ex": "A famous novel.",
+"ps": "ناول، نوی",
+"ur": "ناول، نیا"
+},
+"nuclear": {
+"en": "related to atomic energy",
+"ex": "Nuclear power.",
+"ps": "اټومي، هستوي",
+"ur": "جوہری"
+},
+"numerous": {
+"en": "many",
+"ex": "Numerous books.",
+"ps": "ډېر، ګڼ",
+"ur": "بے شمار"
+},
+"obey": {
+"en": "to follow orders",
+"ex": "Obey rules.",
+"ps": "اطاعت کول",
+"ur": "فرمانبرداری کرنا"
+},
+"object": {
+"en": "thing; to disagree",
+"ex": "An object on table.",
+"ps": "شی، اعتراض کول",
+"ur": "چیز، اعتراض"
+},
+"objective": {
+"en": "goal; unbiased",
+"ex": "Main objective.",
+"ps": "موخه، بې طرفه",
+"ur": "مقصد، غیر جانبدار"
+},
+"obligation": {
+"en": "duty to do something",
+"ex": "Legal obligation.",
+"ps": "مکلفیت، فرض",
+"ur": "فرض"
+},
+"observe": {
+"en": "to watch carefully",
+"ex": "Observe nature.",
+"ps": "کتنه کول، مشاهده کول",
+"ur": "مشاہدہ کرنا"
+},
+"obstacle": {
+"en": "something blocking progress",
+"ex": "Overcome obstacles.",
+"ps": "خنډ",
+"ur": "رکاوٹ"
+},
+"obtain": {
+"en": "to get something",
+"ex": "Obtain permission.",
+"ps": "ترلاسه کول",
+"ur": "حاصل کرنا"
+},
+"obvious": {
+"en": "easy to see or understand",
+"ex": "Obvious answer.",
+"ps": "څرګند، ښکاره",
+"ur": "واضح"
+},
+"occasion": {
+"en": "special time or event",
+"ex": "Special occasion.",
+"ps": "موقع، مناسبت",
+"ur": "موقع"
+},
+"occupation": {
+"en": "job; taking control",
+"ex": "His occupation.",
+"ps": "دنده، نیواک",
+"ur": "پیشہ، قبضہ"
+},
+"occur": {
+"en": "to happen",
+"ex": "Accidents occur.",
+"ps": "پېښېدل",
+"ur": "واقع ہونا"
+},
+"ocean": {
+"en": "very large sea",
+"ex": "Pacific ocean.",
+"ps": "سمندر، اقیانوس",
+"ur": "سمندر"
+},
+"offend": {
+"en": "to hurt feelings",
+"ex": "Do not offend.",
+"ps": "خفه کول، سپکاوی کول",
+"ur": "ناراض کرنا"
+},
+"offer": {
+"en": "to present for acceptance",
+"ex": "Offer help.",
+"ps": "وړاندې کول",
+"ur": "پیشکش کرنا"
+},
+"official": {
+"en": "related to authority",
+"ex": "Official letter.",
+"ps": "رسمي، چارواکی",
+"ur": "سرکاری"
+},
+"often": {
+"en": "many times",
+"ex": "Often read.",
+"ps": "ډېر ځله، اکثر",
+"ur": "اکثر"
+},
+"omit": {
+"en": "to leave out",
+"ex": "Omit details.",
+"ps": "پرېښودل، حذف کول",
+"ur": "چھوڑ دینا"
+},
+"ongoing": {
+"en": "continuing now",
+"ex": "Ongoing project.",
+"ps": "روان، دوامداره",
+"ur": "جاری"
+},
+"operate": {
+"en": "to work; to control machine",
+"ex": "Operate machine.",
+"ps": "کار کول، چلول",
+"ur": "چلانا"
+},
+"opinion": {
+"en": "belief or judgement",
+"ex": "Your opinion matters.",
+"ps": "نظر، عقیده",
+"ur": "رائے"
+},
+"opponent": {
+"en": "person against you",
+"ex": "Strong opponent.",
+"ps": "سیال، مخالف",
+"ur": "مخالف"
+},
+"opportunity": {
+"en": "chance to do something",
+"ex": "Great opportunity.",
+"ps": "موقع، چانس",
+"ur": "موقع"
+},
+"oppose": {
+"en": "to disagree or fight against",
+"ex": "Oppose injustice.",
+"ps": "مخالفت کول",
+"ur": "مخالفت کرنا"
+},
+"option": {
+"en": "choice available",
+"ex": "Best option.",
+"ps": "انتخاب، اختیار",
+"ur": "اختیار"
+},
+"oral": {
+"en": "spoken; related to mouth",
+"ex": "Oral exam.",
+"ps": "شفاهي، خولې",
+"ur": "زبانی"
+},
+"ordinary": {
+"en": "normal; not special",
+"ex": "Ordinary day.",
+"ps": "عادي",
+"ur": "عام"
+},
+"organ": {
+"en": "body part; musical instrument",
+"ex": "Heart is an organ.",
+"ps": "غړی، ارګن",
+"ur": "عضو"
+},
+"organize": {
+"en": "to arrange systematically",
+"ex": "Organize books.",
+"ps": "تنظیمول، برابرول",
+"ur": "منظم کرنا"
+},
+"origin": {
+"en": "beginning; source",
+"ex": "Origin of word.",
+"ps": "سرچینه، اصل",
+"ur": "اصل، آغاز"
+},
+"otherwise": {
+"en": "if not; differently",
+"ex": "Hurry, otherwise late.",
+"ps": "که نه، بل ډول",
+"ur": "ورنہ"
+},
+"outcome": {
+"en": "result",
+"ex": "Final outcome.",
+"ps": "پایله",
+"ur": "نتیجہ"
+},
+"outline": {
+"en": "general plan; outer shape",
+"ex": "Book outline.",
+"ps": "لنډیز، خاکه",
+"ur": "خاکہ"
+},
+"output": {
+"en": "amount produced",
+"ex": "Factory output.",
+"ps": "محصول، پایله",
+"ur": "پیداوار"
+},
+"outstanding": {
+"en": "excellent; not yet done",
+"ex": "Outstanding work.",
+"ps": "عالي، پاتې",
+"ur": "شاندار"
+},
+"overcome": {
+"en": "to succeed against difficulty",
+"ex": "Overcome fear.",
+"ps": "بریالی کېدل، ماتول",
+"ur": "قابو پانا"
+},
+"overlook": {
+"en": "to fail to notice; view from above",
+"ex": "Overlook mistake.",
+"ps": "له پامه غورځول",
+"ur": "نظر انداز کرنا"
+},
+"owe": {
+"en": "to have debt",
+"ex": "Owe money.",
+"ps": "پور لرل",
+"ur": "مقروض ہونا"
+},
+"own": {
+"en": "to possess; belonging to self",
+"ex": "Own a house.",
+"ps": "لرل، خپل",
+"ur": "مالک ہونا، اپنا"
+},
+"pace": {
+"en": "speed of movement",
+"ex": "Slow pace.",
+"ps": "چټکتیا، رفتار",
+"ur": "رفتار"
+},
+"package": {
+"en": "parcel; set of things",
+"ex": "A gift package.",
+"ps": "بسته، کڅوړه",
+"ur": "پیکج"
+},
+"pain": {
+"en": "suffering in body or mind",
+"ex": "Back pain.",
+"ps": "درد، خوږ",
+"ur": "درد"
+},
+"panel": {
+"en": "flat board; group of experts",
+"ex": "Control panel.",
+"ps": "تخته، ډله",
+"ur": "پینل"
+},
+"panic": {
+"en": "sudden great fear",
+"ex": "Do not panic.",
+"ps": "وېره، ګډوډي",
+"ur": "گھبراہٹ"
+},
+"parade": {
+"en": "public procession",
+"ex": "Military parade.",
+"ps": "پریډ، لاریون",
+"ur": "پریڈ"
+},
+"parallel": {
+"en": "side by side, never meeting",
+"ex": "Parallel lines.",
+"ps": "موازي",
+"ur": "متوازی"
+},
+"participate": {
+"en": "to take part",
+"ex": "Participate actively.",
+"ps": "ګډون کول",
+"ur": "حصہ لینا"
+},
+"particular": {
+"en": "specific; special",
+"ex": "A particular book.",
+"ps": "ځانګړی",
+"ur": "خاص"
+},
+"partner": {
+"en": "person you work with",
+"ex": "Business partner.",
+"ps": "شریک، ملګری",
+"ur": "شریک"
+},
+"passage": {
+"en": "way through; part of text",
+"ex": "Read passage.",
+"ps": "لاره، متن برخه",
+"ur": "راستہ، اقتباس"
+},
+"passion": {
+"en": "strong love or enthusiasm",
+"ex": "Passion for books.",
+"ps": "مینه، جذبه",
+"ur": "جذبہ، شوق"
+},
+"passive": {
+"en": "not active; receiving action",
+"ex": "Passive voice.",
+"ps": "غیر فعال",
+"ur": "غیر فعال"
+},
+"past": {
+"en": "time before now",
+"ex": "Past tense.",
+"ps": "تېر وخت، ماضي",
+"ur": "ماضی"
+},
+"patch": {
+"en": "small piece covering hole",
+"ex": "A patch on shirt.",
+"ps": "ټوټه، پیوند",
+"ur": "پیوند"
+},
+"path": {
+"en": "way or track",
+"ex": "A narrow path.",
+"ps": "لاره",
+"ur": "راستہ"
+},
+"patience": {
+"en": "ability to wait calmly",
+"ex": "Patience is virtue.",
+"ps": "صبر",
+"ur": "صبر"
+},
+"patient": {
+"en": "person receiving medical care; calm",
+"ex": "Be patient.",
+"ps": "ناروغ، صبرناک",
+"ur": "مریض، صابر"
+},
+"pattern": {
+"en": "repeated design; model",
+"ex": "A flower pattern.",
+"ps": "بڼه، نمونه",
+"ur": "نمونہ"
+},
+"pause": {
+"en": "short stop",
+"ex": "Pause reading.",
+"ps": "تم کېدل، وقفه",
+"ur": "وقفہ"
+},
+"peace": {
+"en": "calm; no war",
+"ex": "World peace.",
+"ps": "سوله، ارامي",
+"ur": "امن"
+},
+"peak": {
+"en": "highest point",
+"ex": "Mountain peak.",
+"ps": "څوکه، اوج",
+"ur": "چوٹی"
+},
+"penalty": {
+"en": "punishment for breaking rule",
+"ex": "Pay penalty.",
+"ps": "سزا، جریمه",
+"ur": "سزا، جرمانہ"
+},
+"pension": {
+"en": "money after retirement",
+"ex": "Monthly pension.",
+"ps": "تقاعد، وظیفه",
+"ur": "پنشن"
+},
+"perceive": {
+"en": "to notice or understand",
+"ex": "Perceive danger.",
+"ps": "درک کول، پېژندل",
+"ur": "محسوس کرنا"
+},
+"perfect": {
+"en": "without faults",
+"ex": "Perfect answer.",
+"ps": "بشپړ، کامل",
+"ur": "کامل"
+},
+"perform": {
+"en": "to do; to act on stage",
+"ex": "Perform well.",
+"ps": "ترسره کول",
+"ur": "انجام دینا"
+},
+"perhaps": {
+"en": "maybe",
+"ex": "Perhaps tomorrow.",
+"ps": "ښايي، شاید",
+"ur": "شاید"
+},
+"period": {
+"en": "length of time",
+"ex": "Short period.",
+"ps": "موده، دوره",
+"ur": "مدت"
+},
+"permanent": {
+"en": "lasting forever",
+"ex": "Permanent job.",
+"ps": "دایمي، تلپاتې",
+"ur": "مستقل"
+},
+"permission": {
+"en": "allowing something",
+"ex": "Ask permission.",
+"ps": "اجازه",
+"ur": "اجازت"
+},
+"permit": {
+"en": "to allow; licence",
+"ex": "Permit entry.",
+"ps": "اجازه ورکول، جواز",
+"ur": "اجازت دینا"
+},
+"persist": {
+"en": "to continue despite difficulty",
+"ex": "Persist in study.",
+"ps": "دوام ورکول، ټینګار کول",
+"ur": "ثابت قدم رہنا"
+},
+"personality": {
+"en": "character and qualities",
+"ex": "Strong personality.",
+"ps": "شخصیت",
+"ur": "شخصیت"
+},
+"perspective": {
+"en": "point of view",
+"ex": "New perspective.",
+"ps": "لیدلوری، نظر",
+"ur": "نقطہ نظر"
+},
+"persuade": {
+"en": "to convince",
+"ex": "Persuade friend.",
+"ps": "قانع کول",
+"ur": "قائل کرنا"
+},
+"phase": {
+"en": "stage of development",
+"ex": "First phase.",
+"ps": "پړاو، مرحله",
+"ur": "مرحلہ"
+},
+"phenomenon": {
+"en": "observable event",
+"ex": "Natural phenomenon.",
+"ps": "پدیده، ښکارنده",
+"ur": "مظہر"
+},
+"philosophy": {
+"en": "study of existence and knowledge",
+"ex": "Study philosophy.",
+"ps": "فلسفه",
+"ur": "فلسفہ"
+},
+"physical": {
+"en": "related to body or matter",
+"ex": "Physical exercise.",
+"ps": "فزیکي، بدني",
+"ur": "جسمانی"
+},
+"pioneer": {
+"en": "first to explore or develop",
+"ex": "A pioneer scientist.",
+"ps": "مخکښ، لومړی",
+"ur": "رہنما، اولین"
+},
+"pipe": {
+"en": "tube for liquid or gas",
+"ex": "Water pipe.",
+"ps": "نل، پایپ",
+"ur": "پائپ"
+},
+"pitch": {
+"en": "throw; level of sound; field",
+"ex": "High pitch.",
+"ps": "غورځول، غږ کچه",
+"ur": "پھینکنا، آواز"
+},
+"pity": {
+"en": "sympathy for suffering",
+"ex": "Feel pity.",
+"ps": "زړه سوی، رحم",
+"ur": "ترس"
+},
+"plain": {
+"en": "simple; flat land",
+"ex": "Plain English.",
+"ps": "ساده، میدان",
+"ur": "سادہ، میدان"
+},
+"plan": {
+"en": "idea for future action",
+"ex": "Make a plan.",
+"ps": "پلان، طرحه",
+"ur": "منصوبہ"
+},
+"planet": {
+"en": "world orbiting star",
+"ex": "Planet Earth.",
+"ps": "سیاره",
+"ur": "سیارہ"
+},
+"plant": {
+"en": "living green thing; factory",
+"ex": "Water plants.",
+"ps": "بوټی، فابریکه",
+"ur": "پودا، کارخانہ"
+},
+"platform": {
+"en": "raised stage; system",
+"ex": "Train platform.",
+"ps": "دریځ، پلیټفارم",
+"ur": "پلیٹ فارم"
+},
+"pleasant": {
+"en": "enjoyable; nice",
+"ex": "Pleasant weather.",
+"ps": "خوښ، ښه",
+"ur": "خوشگوار"
+},
+"pleasure": {
+"en": "enjoyment",
+"ex": "Reading pleasure.",
+"ps": "خوند، خوښي",
+"ur": "لطف"
+},
+"plenty": {
+"en": "more than enough",
+"ex": "Plenty of time.",
+"ps": "ډېر، پرېمانه",
+"ur": "بہت زیادہ"
+},
+"plot": {
+"en": "story events; secret plan; land",
+"ex": "Story plot.",
+"ps": "کیسه، دسیسه",
+"ur": "کہانی، سازش"
+},
+"plural": {
+"en": "more than one in grammar",
+"ex": "Plural form.",
+"ps": "جمع",
+"ur": "جمع"
+},
+"poem": {
+"en": "piece of poetry",
+"ex": "Write a poem.",
+"ps": "شعر، نظم",
+"ur": "نظم"
+},
+"poet": {
+"en": "writer of poems",
+"ex": "Famous poet.",
+"ps": "شاعر",
+"ur": "شاعر"
+},
+"poetry": {
+"en": "poems as literature",
+"ex": "Pashto poetry.",
+"ps": "شاعري",
+"ur": "شاعری"
+},
+"point": {
+"en": "sharp end; idea; place",
+"ex": "Main point.",
+"ps": "ټکی، نکته",
+"ur": "نقطہ، بات"
+},
+"policy": {
+"en": "plan of action by government",
+"ex": "School policy.",
+"ps": "پالیسي، تګلاره",
+"ur": "پالیسی"
+},
+"polite": {
+"en": "having good manners",
+"ex": "Polite words.",
+"ps": "مهذب، ادبناک",
+"ur": "مہذب"
+},
+"politics": {
+"en": "government and power activities",
+"ex": "Study politics.",
+"ps": "سیاست",
+"ur": "سیاست"
+},
+"pollution": {
+"en": "making environment dirty",
+"ex": "Air pollution.",
+"ps": "ککړتیا",
+"ur": "آلودگی"
+},
+"popular": {
+"en": "liked by many",
+"ex": "Popular book.",
+"ps": "مشهور، ولسي",
+"ur": "مقبول"
+},
+"population": {
+"en": "number of people in place",
+"ex": "City population.",
+"ps": "نفوس، وګړي",
+"ur": "آبادی"
+},
+"port": {
+"en": "harbour for ships",
+"ex": "Sea port.",
+"ps": "بندر",
+"ur": "بندرگاہ"
+},
+"portion": {
+"en": "part of whole",
+"ex": "A portion of food.",
+"ps": "برخه",
+"ur": "حصہ"
+},
+"pose": {
+"en": "to present; position of body",
+"ex": "Pose a question.",
+"ps": "وړاندې کول، حالت",
+"ur": "پیش کرنا"
+},
+"position": {
+"en": "place; job; opinion",
+"ex": "Job position.",
+"ps": "ځای، دنده، دریځ",
+"ur": "مقام، عہدہ"
+},
+"positive": {
+"en": "good; certain",
+"ex": "Positive attitude.",
+"ps": "مثبت، ښه",
+"ur": "مثبت"
+},
+"possess": {
+"en": "to own or have",
+"ex": "Possess knowledge.",
+"ps": "لرل",
+"ur": "مالک ہونا"
+},
+"possible": {
+"en": "able to happen",
+"ex": "Possible answer.",
+"ps": "ممکن",
+"ur": "ممکن"
+},
+"postpone": {
+"en": "to delay to later",
+"ex": "Postpone meeting.",
+"ps": "ځنډول",
+"ur": "ملتوی کرنا"
+},
+"potential": {
+"en": "possible ability",
+"ex": "Great potential.",
+"ps": "وړتیا، امکان",
+"ur": "صلاحیت"
+},
+"poverty": {
+"en": "being poor",
+"ex": "Fight poverty.",
+"ps": "بې وزلي، فقر",
+"ur": "غربت"
+},
+"powerful": {
+"en": "having great power",
+"ex": "Powerful engine.",
+"ps": "ځواکمن",
+"ur": "طاقتور"
+},
+"practical": {
+"en": "useful in real life",
+"ex": "Practical skills.",
+"ps": "عملي",
+"ur": "عملی"
+},
+"praise": {
+"en": "to express admiration",
+"ex": "Praise students.",
+"ps": "ستایل",
+"ur": "تعریف کرنا"
+},
+"precious": {
+"en": "very valuable",
+"ex": "Precious time.",
+"ps": "قیمتي، ګران",
+"ur": "قیمتی"
+},
+"precise": {
+"en": "exact and accurate",
+"ex": "Precise measurement.",
+"ps": "دقیق",
+"ur": "بالکل درست"
+},
+"predict": {
+"en": "to say future will happen",
+"ex": "Predict rain.",
+"ps": "وړاندوینه کول",
+"ur": "پیش گوئی کرنا"
+},
+"prefer": {
+"en": "to like more",
+"ex": "Prefer tea.",
+"ps": "غوره ګڼل",
+"ur": "ترجیح دینا"
+},
+"prejudice": {
+"en": "unfair opinion before knowing",
+"ex": "Fight prejudice.",
+"ps": "تعصب",
+"ur": "تعصب"
+},
+"prepare": {
+"en": "to get ready",
+"ex": "Prepare lesson.",
+"ps": "چمتو کول",
+"ur": "تیار کرنا"
+},
+"presence": {
+"en": "being present",
+"ex": "Your presence helps.",
+"ps": "شتون، حضور",
+"ur": "موجودگی"
+},
+"present": {
+"en": "now; gift; to show",
+"ex": "Present time.",
+"ps": "اوسنی، ډالۍ",
+"ur": "موجودہ، تحفہ"
+},
+"preserve": {
+"en": "to keep safe",
+"ex": "Preserve culture.",
+"ps": "ساتل، خوندي کول",
+"ur": "محفوظ رکھنا"
+},
+"president": {
+"en": "head of country or organization",
+"ex": "School president.",
+"ps": "ولسمشر، مشر",
+"ur": "صدر"
+},
+"pressure": {
+"en": "force; stress",
+"ex": "Blood pressure.",
+"ps": "فشار، زور",
+"ur": "دباؤ"
+},
+"pretend": {
+"en": "to act as if true",
+"ex": "Pretend to sleep.",
+"ps": "ځان ښودل، تمثیل کول",
+"ur": "بہانہ کرنا"
+},
+"prevent": {
+"en": "to stop happening",
+"ex": "Prevent disease.",
+"ps": "مخنیوی کول",
+"ur": "روکنا"
+},
+"previous": {
+"en": "earlier; before",
+"ex": "Previous page.",
+"ps": "پخوانی، مخکینی",
+"ur": "پچھلا"
+},
+"price": {
+"en": "amount of money for something",
+"ex": "Book price.",
+"ps": "بیه",
+"ur": "قیمت"
+},
+"pride": {
+"en": "satisfaction; self-respect",
+"ex": "Pride in work.",
+"ps": "ویاړ، غرور",
+"ur": "فخر"
+},
+"priest": {
+"en": "religious leader",
+"ex": "Village priest.",
+"ps": "مذهبي مشر، پادري",
+"ur": "پادری"
+},
+"primary": {
+"en": "first; most important",
+"ex": "Primary school.",
+"ps": "لومړنی، اصلي",
+"ur": "ابتدائی، اہم"
+},
+"principal": {
+"en": "main; head of school",
+"ex": "School principal.",
+"ps": "اصلي، مدیر",
+"ur": "اہم، پرنسپل"
+},
+"principle": {
+"en": "basic rule or belief",
+"ex": "Moral principle.",
+"ps": "اصل، قاعده",
+"ur": "اصول"
+},
+"priority": {
+"en": "most important thing",
+"ex": "Top priority.",
+"ps": "لومړیتوب",
+"ur": "ترجیح"
+},
+"prison": {
+"en": "place for criminals",
+"ex": "Go to prison.",
+"ps": "بند، زندان",
+"ur": "قید خانہ"
+},
+"private": {
+"en": "personal; not public",
+"ex": "Private life.",
+"ps": "شخصي، خصوصي",
+"ur": "نجی"
+},
+"prize": {
+"en": "reward for winning",
+"ex": "Win a prize.",
+"ps": "جایزه",
+"ur": "انعام"
+},
+"probable": {
+"en": "likely to happen",
+"ex": "Probable result.",
+"ps": "احتمالي، ممکن",
+"ur": "ممکنہ"
+},
+"problem": {
+"en": "difficult situation",
+"ex": "Solve problem.",
+"ps": "ستونزه",
+"ur": "مسئلہ"
+},
+"procedure": {
+"en": "official way of doing",
+"ex": "Safety procedure.",
+"ps": "طریقه، کړنلاره",
+"ur": "طریقہ کار"
+},
+"proceed": {
+"en": "to continue; move forward",
+"ex": "Proceed carefully.",
+"ps": "دوام ورکول، مخکې تلل",
+"ur": "آگے بڑھنا"
+},
+"process": {
+"en": "series of actions",
+"ex": "Learning process.",
+"ps": "پروسه، بهیر",
+"ur": "عمل"
+},
+"produce": {
+"en": "to make or grow",
+"ex": "Produce food.",
+"ps": "تولیدول",
+"ur": "پیدا کرنا"
+},
+"product": {
+"en": "thing made for sale",
+"ex": "New product.",
+"ps": "محصول، تولید",
+"ur": "مصنوعات"
+},
+"profession": {
+"en": "job needing training",
+"ex": "Teaching profession.",
+"ps": "مسلک، دنده",
+"ur": "پیشہ"
+},
+"profit": {
+"en": "money gained",
+"ex": "Make profit.",
+"ps": "ګټه",
+"ur": "منافع"
+},
+"program": {
+"en": "plan; computer instructions",
+"ex": "Computer program.",
+"ps": "پروګرام",
+"ur": "پروگرام"
+},
+"progress": {
+"en": "improvement; moving forward",
+"ex": "Make progress.",
+"ps": "پرمختګ",
+"ur": "ترقی"
+},
+"project": {
+"en": "planned work",
+"ex": "School project.",
+"ps": "پروژه",
+"ur": "منصوبہ"
+},
+"promise": {
+"en": "to say you will do",
+"ex": "Keep promise.",
+"ps": "ژمنه کول",
+"ur": "وعدہ کرنا"
+},
+"promote": {
+"en": "to encourage; raise rank",
+"ex": "Promote reading.",
+"ps": "وده ورکول، ترویج",
+"ur": "ترقی دینا"
+},
+"prompt": {
+"en": "quick; to cause",
+"ex": "Prompt reply.",
+"ps": "چټک، هڅول",
+"ur": "فوری، ترغیب"
+},
+"proof": {
+"en": "evidence showing truth",
+"ex": "Proof of identity.",
+"ps": "ثبوت",
+"ur": "ثبوت"
+},
+"proper": {
+"en": "correct; suitable",
+"ex": "Proper way.",
+"ps": "سم، مناسب",
+"ur": "مناسب"
+},
+"property": {
+"en": "things owned; quality",
+"ex": "Private property.",
+"ps": "ملکیت، ځانګړنه",
+"ur": "جائیداد، خاصیت"
+},
+"proportion": {
+"en": "part compared to whole",
+"ex": "Large proportion.",
+"ps": "تناسب، برخه",
+"ur": "تناسب"
+},
+"propose": {
+"en": "to suggest",
+"ex": "Propose a plan.",
+"ps": "وړاندې کول، پیشنهاد",
+"ur": "تجویز کرنا"
+},
+"prospect": {
+"en": "possibility of future success",
+"ex": "Job prospects.",
+"ps": "امکان، راتلونکی",
+"ur": "امکان"
+},
+"protect": {
+"en": "to keep safe",
+"ex": "Protect nature.",
+"ps": "ساتل، دفاع کول",
+"ur": "حفاظت کرنا"
+},
+"protest": {
+"en": "to show disagreement publicly",
+"ex": "Protest peacefully.",
+"ps": "اعتراض کول، لاریون",
+"ur": "احتجاج کرنا"
+},
+"proud": {
+"en": "feeling satisfaction",
+"ex": "Proud of you.",
+"ps": "ویاړمن، مغرور",
+"ur": "فخر کرنے والا"
+},
+"prove": {
+"en": "to show truth",
+"ex": "Prove your point.",
+"ps": "ثابتول",
+"ur": "ثابت کرنا"
+},
+"provide": {
+"en": "to give or supply",
+"ex": "Provide food.",
+"ps": "ورکول، برابرول",
+"ur": "فراہم کرنا"
+},
+"psychology": {
+"en": "study of mind",
+"ex": "Study psychology.",
+"ps": "روانپوهنه",
+"ur": "نفسیات"
+},
+"public": {
+"en": "for everyone; people",
+"ex": "Public library.",
+"ps": "عامه، ولس",
+"ur": "عوام، عوامی"
+},
+"publish": {
+"en": "to print and sell book",
+"ex": "Publish a book.",
+"ps": "خپرول",
+"ur": "شائع کرنا"
+},
+"punish": {
+"en": "to make suffer for wrongdoing",
+"ex": "Punish crime.",
+"ps": "سزا ورکول",
+"ur": "سزا دینا"
+},
+"purchase": {
+"en": "to buy; thing bought",
+"ex": "Purchase books.",
+"ps": "پېرودل، پېرود",
+"ur": "خریدنا"
+},
+"pure": {
+"en": "clean; not mixed",
+"ex": "Pure water.",
+"ps": "پاک، سوچه",
+"ur": "خالص"
+},
+"purpose": {
+"en": "reason for doing",
+"ex": "Purpose of life.",
+"ps": "موخه، هدف",
+"ur": "مقصد"
+},
+"pursue": {
+"en": "to chase; to try to achieve",
+"ex": "Pursue dreams.",
+"ps": "پسې تلل، تعقیبول",
+"ur": "پیچھا کرنا"
+},
+"push": {
+"en": "to move away by force",
+"ex": "Push the door.",
+"ps": "ټېل وهل",
+"ur": "دھکیلنا"
+},
+"puzzle": {
+"en": "game testing mind; mystery",
+"ex": "Solve puzzle.",
+"ps": "معما، پزل",
+"ur": "پہیلی"
+},
+"quality": {
+"en": "how good something is",
+"ex": "High quality.",
+"ps": "کیفیت، ښېګڼه",
+"ur": "معیار"
+},
+"quantity": {
+"en": "amount or number",
+"ex": "Large quantity.",
+"ps": "مقدار، شمېر",
+"ur": "مقدار"
+},
+"quarrel": {
+"en": "angry argument",
+"ex": "Family quarrel.",
+"ps": "شخړه، جګړه",
+"ur": "جھگڑا"
+},
+"quarter": {
+"en": "one of four parts",
+"ex": "A quarter hour.",
+"ps": "څلورمه برخه",
+"ur": "چوتھائی"
+},
+"question": {
+"en": "asking for information",
+"ex": "Ask a question.",
+"ps": "پوښتنه",
+"ur": "سوال"
+},
+"quiet": {
+"en": "making little noise; calm",
+"ex": "Quiet please.",
+"ps": "چوپ، ارام",
+"ur": "خاموش"
+},
+"quit": {
+"en": "to stop; leave job",
+"ex": "Quit smoking.",
+"ps": "پرېښودل",
+"ur": "چھوڑ دینا"
+},
+"quote": {
+"en": "repeat exact words",
+"ex": "Quote the author.",
+"ps": "حواله، نقل قول",
+"ur": "اقتباس"
+},
+"raise": {
+"en": "to lift; increase; collect",
+"ex": "Raise your hand.",
+"ps": "پورته کول، زیاتول",
+"ur": "اٹھانا، بڑھانا"
+},
+"range": {
+"en": "variety; distance covered",
+"ex": "Wide range.",
+"ps": "لړۍ، واټن",
+"ur": "حد، سلسلہ"
+},
+"rapid": {
+"en": "very fast",
+"ex": "Rapid growth.",
+"ps": "چټک، ګړندی",
+"ur": "تیز"
+},
+"rare": {
+"en": "not common",
+"ex": "A rare book.",
+"ps": "نادر، کم",
+"ur": "نایاب"
+},
+"rate": {
+"en": "speed; price per unit",
+"ex": "Heart rate.",
+"ps": "نرخ، چټکتیا",
+"ur": "شرح، نرخ"
+},
+"rather": {
+"en": "preferably; quite",
+"ex": "Rather than wait.",
+"ps": "بلکې، نسبتاً",
+"ur": "بلکہ"
+},
+"ratio": {
+"en": "relation between amounts",
+"ex": "Ratio of boys to girls.",
+"ps": "نسبت، تناسب",
+"ur": "تناسب"
+},
+"raw": {
+"en": "uncooked; natural state",
+"ex": "Raw material.",
+"ps": "اومه، خام",
+"ur": "کچا"
+},
+"reach": {
+"en": "to arrive; stretch to",
+"ex": "Reach school.",
+"ps": "رسېدل",
+"ur": "پہنچنا"
+},
+"react": {
+"en": "to respond to something",
+"ex": "React calmly.",
+"ps": "غبرګون ښودل",
+"ur": "ردعمل دینا"
+},
+"reality": {
+"en": "actual existence",
+"ex": "Face reality.",
+"ps": "حقیقت",
+"ur": "حقیقت"
+},
+"realize": {
+"en": "to understand suddenly",
+"ex": "Realize mistake.",
+"ps": "پوهېدل، درک کول",
+"ur": "احساس کرنا"
+},
+"realm": {
+"en": "kingdom; area of activity",
+"ex": "Realm of science.",
+"ps": "سلطنت، ډګر",
+"ur": "سلطنت، دائرہ"
+},
+"reason": {
+"en": "cause; explanation",
+"ex": "Good reason.",
+"ps": "سبب، دلیل",
+"ur": "وجہ"
+},
+"reasonable": {
+"en": "fair; sensible",
+"ex": "Reasonable price.",
+"ps": "مناسب، معقول",
+"ur": "معقول"
+},
+"recall": {
+"en": "to remember; call back",
+"ex": "Recall the story.",
+"ps": "یادول، بېرته بلل",
+"ur": "یاد کرنا"
+},
+"receive": {
+"en": "to get something",
+"ex": "Receive a letter.",
+"ps": "ترلاسه کول",
+"ur": "وصول کرنا"
+},
+"recent": {
+"en": "happening not long ago",
+"ex": "Recent news.",
+"ps": "وروستی، تازه",
+"ur": "حالیہ"
+},
+"recognize": {
+"en": "to know again; accept",
+"ex": "Recognize face.",
+"ps": "پېژندل، منل",
+"ur": "پہچاننا"
+},
+"recommend": {
+"en": "to suggest as good",
+"ex": "Recommend this book.",
+"ps": "سپارښتنه کول",
+"ur": "سفارش کرنا"
+},
+"record": {
+"en": "written information; best result",
+"ex": "Keep records.",
+"ps": "ثبت، ریکارډ",
+"ur": "ریکارڈ"
+},
+"recover": {
+"en": "to get back; become healthy",
+"ex": "Recover from illness.",
+"ps": "بېرته ترلاسه کول، روغېدل",
+"ur": "بحال ہونا"
+},
+"reduce": {
+"en": "to make less",
+"ex": "Reduce expenses.",
+"ps": "کمول",
+"ur": "کم کرنا"
+},
+"refer": {
+"en": "to mention; direct to",
+"ex": "Refer to page ten.",
+"ps": "حواله ورکول، اشاره کول",
+"ur": "حوالہ دینا"
+},
+"reflect": {
+"en": "to think deeply; throw back light",
+"ex": "Reflect on life.",
+"ps": "غور کول، انعکاس",
+"ur": "غور کرنا، عکس"
+},
+"reform": {
+"en": "to improve system",
+"ex": "Reform education.",
+"ps": "اصلاح کول",
+"ur": "اصلاح کرنا"
+},
+"refuse": {
+"en": "to say no",
+"ex": "Refuse offer.",
+"ps": "ردول، انکار کول",
+"ur": "انکار کرنا"
+},
+"regard": {
+"en": "to consider; respect",
+"ex": "Regard as friend.",
+"ps": "ګڼل، درناوی",
+"ur": "سمجھنا، احترام"
+},
+"region": {
+"en": "area of country or world",
+"ex": "Mountain region.",
+"ps": "سیمه",
+"ur": "علاقہ"
+},
+"register": {
+"en": "official list; sign up",
+"ex": "Register today.",
+"ps": "ثبتول، نوم لیکنه",
+"ur": "درج کرنا"
+},
+"regular": {
+"en": "usual; happening often",
+"ex": "Regular exercise.",
+"ps": "منظم، عادي",
+"ur": "باقاعدہ"
+},
+"regulate": {
+"en": "to control by rules",
+"ex": "Regulate traffic.",
+"ps": "تنظیمول، کنټرولول",
+"ur": "ضابطہ کرنا"
+},
+"reinforce": {
+"en": "to make stronger",
+"ex": "Reinforce learning.",
+"ps": "پیاوړی کول",
+"ur": "مضبوط کرنا"
+},
+"reject": {
+"en": "to refuse to accept",
+"ex": "Reject bad idea.",
+"ps": "ردول",
+"ur": "مسترد کرنا"
+},
+"relate": {
+"en": "to connect; tell story",
+"ex": "Relate to topic.",
+"ps": "اړیکه لرل، بیانول",
+"ur": "تعلق رکھنا"
+},
+"relation": {
+"en": "connection; family member",
+"ex": "Close relations.",
+"ps": "اړیکه، خپلوان",
+"ur": "تعلق، رشتہ دار"
+},
+"relative": {
+"en": "family member; compared",
+"ex": "Relative success.",
+"ps": "خپلوان، نسبي",
+"ur": "رشتہ دار، نسبتی"
+},
+"relax": {
+"en": "to rest and become calm",
+"ex": "Relax after work.",
+"ps": "ارام کول",
+"ur": "آرام کرنا"
+},
+"release": {
+"en": "to set free; publish",
+"ex": "Release prisoner.",
+"ps": "خوشې کول، خپرول",
+"ur": "رہا کرنا"
+},
+"relevant": {
+"en": "connected to topic",
+"ex": "Relevant information.",
+"ps": "اړوند، مناسب",
+"ur": "متعلقہ"
+},
+"relief": {
+"en": "comfort after pain; aid",
+"ex": "Pain relief.",
+"ps": "ارامي، مرسته",
+"ur": "راحت، امداد"
+},
+"religion": {
+"en": "belief in God; faith system",
+"ex": "Respect religion.",
+"ps": "مذهب، دین",
+"ur": "مذہب"
+},
+"rely": {
+"en": "to depend on",
+"ex": "Rely on yourself.",
+"ps": "تکیه کول",
+"ur": "انحصار کرنا"
+},
+"remain": {
+"en": "to stay; be left",
+"ex": "Remain calm.",
+"ps": "پاتې کېدل",
+"ur": "رہنا"
+},
+"remark": {
+"en": "comment; to say",
+"ex": "A kind remark.",
+"ps": "تبصره، ویل",
+"ur": "تبصرہ"
+},
+"remarkable": {
+"en": "worthy of attention; amazing",
+"ex": "Remarkable results.",
+"ps": "د پام وړ، حیرانونکی",
+"ur": "قابل ذکر، شاندار"
+},
+"remember": {
+"en": "to keep in mind",
+"ex": "Remember the lesson.",
+"ps": "یاد ساتل",
+"ur": "یاد رکھنا"
+},
+"remind": {
+"en": "to make someone remember",
+"ex": "Remind me tomorrow.",
+"ps": "یادول، ور یادول",
+"ur": "یاد دلانا"
+},
+"remote": {
+"en": "far away; control device",
+"ex": "Remote village.",
+"ps": "لرې، ریموټ",
+"ur": "دور، ریموٹ"
+},
+"remove": {
+"en": "to take away",
+"ex": "Remove shoes.",
+"ps": "لېرې کول",
+"ur": "ہٹانا"
+},
+"repeat": {
+"en": "to say or do again",
+"ex": "Repeat the word.",
+"ps": "تکرارول",
+"ur": "دہرانا"
+},
+"replace": {
+"en": "to put instead of",
+"ex": "Replace old book.",
+"ps": "بدلول، پر ځای ایښودل",
+"ur": "بدلنا"
+},
+"reply": {
+"en": "to answer",
+"ex": "Reply quickly.",
+"ps": "ځواب ورکول",
+"ur": "جواب دینا"
+},
+"report": {
+"en": "account of event; tell",
+"ex": "Write report.",
+"ps": "راپور، خبر ورکول",
+"ur": "رپورٹ"
+},
+"represent": {
+"en": "to act for; symbolize",
+"ex": "Represent country.",
+"ps": "استازیتوب کول",
+"ur": "نمائندگی کرنا"
+},
+"reputation": {
+"en": "what people think of you",
+"ex": "Good reputation.",
+"ps": "شهرت، نوم",
+"ur": "شہرت"
+},
+"request": {
+"en": "to ask politely; asking",
+"ex": "Request help.",
+"ps": "غوښتنه کول",
+"ur": "درخواست کرنا"
+},
+"require": {
+"en": "to need; demand",
+"ex": "Require patience.",
+"ps": "اړتیا لرل، غوښتل",
+"ur": "ضرورت ہونا"
+},
+"research": {
+"en": "careful study to discover",
+"ex": "Do research.",
+"ps": "څېړنه",
+"ur": "تحقیق"
+},
+"resemble": {
+"en": "to look like",
+"ex": "Resemble father.",
+"ps": "ورته کېدل",
+"ur": "مشابہ ہونا"
+},
+"reserve": {
+"en": "to keep for future; supply",
+"ex": "Reserve seat.",
+"ps": "ساتل، زېرمه",
+"ur": "محفوظ رکھنا"
+},
+"resident": {
+"en": "person living in place",
+"ex": "City resident.",
+"ps": "اوسېدونکی",
+"ur": "رہائشی"
+},
+"resist": {
+"en": "to fight against",
+"ex": "Resist temptation.",
+"ps": "مقاومت کول",
+"ur": "مزاحمت کرنا"
+},
+"resolve": {
+"en": "to solve; decide firmly",
+"ex": "Resolve problem.",
+"ps": "حل کول، پرېکړه کول",
+"ur": "حل کرنا"
+},
+"resort": {
+"en": "holiday place; last option",
+"ex": "Last resort.",
+"ps": "تفریح ځای، وروستی انتخاب",
+"ur": "تفریح گاہ"
+},
+"resource": {
+"en": "supply of money or materials",
+"ex": "Natural resources.",
+"ps": "سرچینه، وسیله",
+"ur": "وسائل"
+},
+"respect": {
+"en": "admiration; to honour",
+"ex": "Respect elders.",
+"ps": "درناوی، احترام",
+"ur": "احترام"
+},
+"respond": {
+"en": "to answer or react",
+"ex": "Respond politely.",
+"ps": "ځواب ورکول، غبرګون",
+"ur": "جواب دینا"
+},
+"responsibility": {
+"en": "duty to take care",
+"ex": "Take responsibility.",
+"ps": "مسؤولیت، دنده",
+"ur": "ذمہ داری"
+},
+"restore": {
+"en": "to bring back",
+"ex": "Restore peace.",
+"ps": "بېرته راوستل، رغول",
+"ur": "بحال کرنا"
+},
+"restrict": {
+"en": "to limit",
+"ex": "Restrict access.",
+"ps": "محدودول",
+"ur": "محدود کرنا"
+},
+"result": {
+"en": "outcome; effect",
+"ex": "Exam results.",
+"ps": "پایله",
+"ur": "نتیجہ"
+},
+"retain": {
+"en": "to keep possession",
+"ex": "Retain knowledge.",
+"ps": "ساتل",
+"ur": "برقرار رکھنا"
+},
+"retire": {
+"en": "to stop working due age",
+"ex": "Retire at sixty.",
+"ps": "تقاعد کول",
+"ur": "ریٹائر ہونا"
+},
+"return": {
+"en": "to go back; give back",
+"ex": "Return home.",
+"ps": "بېرته تلل، ستنول",
+"ur": "واپس آنا"
+},
+"reveal": {
+"en": "to show hidden thing",
+"ex": "Reveal secret.",
+"ps": "ښکاره کول",
+"ur": "ظاہر کرنا"
+},
+"revenue": {
+"en": "income from business or tax",
+"ex": "Government revenue.",
+"ps": "عاید، مالیه",
+"ur": "آمدنی"
+},
+"review": {
+"en": "examine again; article judging",
+"ex": "Book review.",
+"ps": "کتنه، تبصره",
+"ur": "جائزہ"
+},
+"revise": {
+"en": "to change; study again",
+"ex": "Revise lesson.",
+"ps": "بدلول، بیا کتنه",
+"ur": "نظر ثانی کرنا"
+},
+"revolution": {
+"en": "great change; overthrow government",
+"ex": "Industrial revolution.",
+"ps": "انقلاب",
+"ur": "انقلاب"
+},
+"reward": {
+"en": "prize for good action",
+"ex": "Reward hard work.",
+"ps": "جایزه، انعام",
+"ur": "انعام"
+},
+"rhythm": {
+"en": "regular pattern of sound",
+"ex": "Music rhythm.",
+"ps": "تال، ریتم",
+"ur": "تال"
+},
+"ridiculous": {
+"en": "very silly",
+"ex": "Ridiculous idea.",
+"ps": "بې معنا، خندونکی",
+"ur": "مضحکہ خیز"
+},
+"right": {
+"en": "correct; moral claim; direction",
+"ex": "Human rights.",
+"ps": "سم، حق، ښي",
+"ur": "درست، حق، دائیں"
+},
+"rigid": {
+"en": "stiff; strict",
+"ex": "Rigid rules.",
+"ps": "سخت، کلک",
+"ur": "سخت"
+},
+"risk": {
+"en": "possibility of danger",
+"ex": "Take risk.",
+"ps": "خطر، ګواښ",
+"ur": "خطرہ"
+},
+"rival": {
+"en": "competitor",
+"ex": "Rival team.",
+"ps": "سیال",
+"ur": "حریف"
+},
+"role": {
+"en": "part played; function",
+"ex": "Important role.",
+"ps": "رول، دنده",
+"ur": "کردار"
+},
+"romantic": {
+"en": "related to love",
+"ex": "Romantic story.",
+"ps": "رومانتيک، مینه ییز",
+"ur": "رومانوی"
+},
+"root": {
+"en": "underground part of plant; origin",
+"ex": "Root of problem.",
+"ps": "ریښه، اصل",
+"ur": "جڑ، اصل"
+},
+"rough": {
+"en": "not smooth; difficult",
+"ex": "Rough road.",
+"ps": "زېږ، سخت",
+"ur": "کھردرا، مشکل"
+},
+"route": {
+"en": "way to travel",
+"ex": "Short route.",
+"ps": "لاره، مسیر",
+"ur": "راستہ"
+},
+"routine": {
+"en": "regular way of doing",
+"ex": "Daily routine.",
+"ps": "ورځنی عادت، معمول",
+"ur": "معمول"
+},
+"royal": {
+"en": "related to king or queen",
+"ex": "Royal family.",
+"ps": "شاهي",
+"ur": "شاہی"
+},
+"rude": {
+"en": "impolite",
+"ex": "Rude behaviour.",
+"ps": "بې ادبه",
+"ur": "بدتمیز"
+},
+"rule": {
+"en": "law or instruction; govern",
+"ex": "Follow rules.",
+"ps": "قاعده، قانون",
+"ur": "قاعدہ، حکومت"
+},
+"rural": {
+"en": "related to countryside",
+"ex": "Rural areas.",
+"ps": "کلیوالي",
+"ur": "دیہی"
+},
+"sacred": {
+"en": "holy; respected",
+"ex": "Sacred place.",
+"ps": "مقدس",
+"ur": "مقدس"
+},
+"sacrifice": {
+"en": "give up something valuable",
+"ex": "Sacrifice time.",
+"ps": "قرباني",
+"ur": "قربانی"
+},
+"safe": {
+"en": "protected from danger",
+"ex": "Safe journey.",
+"ps": "خوندي، امن",
+"ur": "محفوظ"
+},
+"salary": {
+"en": "money paid for work monthly",
+"ex": "Monthly salary.",
+"ps": "معاش، تنخوا",
+"ur": "تنخواہ"
+},
+"sample": {
+"en": "small example of whole",
+"ex": "Sample question.",
+"ps": "نمونه، بېلګه",
+"ur": "نمونہ"
+},
+"satisfy": {
+"en": "to please; meet need",
+"ex": "Satisfy customers.",
+"ps": "قانع کول، پوره کول",
+"ur": "مطمئن کرنا"
+},
+"savage": {
+"en": "wild and violent",
+"ex": "Savage animal.",
+"ps": "وحشي",
+"ur": "وحشی"
+},
+"scale": {
+"en": "size; measuring device",
+"ex": "Large scale.",
+"ps": "کچه، ترازو",
+"ur": "پیمانہ"
+},
+"scandal": {
+"en": "shocking wrongdoing",
+"ex": "Political scandal.",
+"ps": "رسوايي",
+"ur": "رسوائی"
+},
+"scarce": {
+"en": "not enough; rare",
+"ex": "Scarce water.",
+"ps": "کم، نادر",
+"ur": "کمیاب"
+},
+"scene": {
+"en": "place of event; part of play",
+"ex": "Beautiful scene.",
+"ps": "صحنه، منظره",
+"ur": "منظر"
+},
+"schedule": {
+"en": "timetable; plan times",
+"ex": "Class schedule.",
+"ps": "مهالوېش",
+"ur": "شیڈول"
+},
+"scheme": {
+"en": "plan; system",
+"ex": "New scheme.",
+"ps": "طرحه، پلان",
+"ur": "منصوبہ"
+},
+"scholar": {
+"en": "learned person; student with award",
+"ex": "Great scholar.",
+"ps": "عالم، محصل",
+"ur": "عالم، طالب علم"
+},
+"science": {
+"en": "study of natural world",
+"ex": "Science class.",
+"ps": "ساینس، علم",
+"ur": "سائنس"
+},
+"scope": {
+"en": "range of activity",
+"ex": "Scope of work.",
+"ps": "ساحه، لمن",
+"ur": "دائرہ"
+},
+"score": {
+"en": "points in game or test",
+"ex": "High score.",
+"ps": "نمرې، سکور",
+"ur": "اسکور"
+},
+"search": {
+"en": "to look for",
+"ex": "Search books.",
+"ps": "لټون کول",
+"ur": "تلاش کرنا"
+},
+"season": {
+"en": "time of year",
+"ex": "Rainy season.",
+"ps": "موسم، فصل",
+"ur": "موسم"
+},
+"secret": {
+"en": "hidden information",
+"ex": "Keep secret.",
+"ps": "راز، پټ",
+"ur": "راز"
+},
+"section": {
+"en": "part of whole",
+"ex": "Book section.",
+"ps": "برخه، څانګه",
+"ur": "حصہ"
+},
+"sector": {
+"en": "part of economy or area",
+"ex": "Private sector.",
+"ps": "سکتور، برخه",
+"ur": "شعبہ"
+},
+"secure": {
+"en": "safe; to obtain",
+"ex": "Secure future.",
+"ps": "خوندي، ترلاسه کول",
+"ur": "محفوظ"
+},
+"seek": {
+"en": "to try to find",
+"ex": "Seek knowledge.",
+"ps": "لټول، غوښتل",
+"ur": "تلاش کرنا"
+},
+"select": {
+"en": "to choose carefully",
+"ex": "Select answer.",
+"ps": "غوره کول",
+"ur": "منتخب کرنا"
+},
+"selfish": {
+"en": "caring only about self",
+"ex": "Selfish man.",
+"ps": "ځان غوښتونکی",
+"ur": "خود غرض"
+},
+"senior": {
+"en": "older; higher rank",
+"ex": "Senior teacher.",
+"ps": "مشر، لوړ پوړی",
+"ur": "سینئر"
+},
+"sense": {
+"en": "feeling; meaning; wisdom",
+"ex": "Common sense.",
+"ps": "حس، مانا",
+"ur": "احساس، مطلب"
+},
+"sensitive": {
+"en": "easily affected; delicate",
+"ex": "Sensitive skin.",
+"ps": "حساس",
+"ur": "حساس"
+},
+"sentence": {
+"en": "group of words; punishment",
+"ex": "Write sentence.",
+"ps": "جمله، سزا",
+"ur": "جملہ، سزا"
+},
+"separate": {
+"en": "apart; divide",
+"ex": "Separate rooms.",
+"ps": "جلا، بېلول",
+"ur": "الگ کرنا"
+},
+"sequence": {
+"en": "order of events",
+"ex": "Sequence of steps.",
+"ps": "لړۍ، ترتیب",
+"ur": "ترتیب"
+},
+"series": {
+"en": "number of similar things",
+"ex": "Book series.",
+"ps": "لړۍ",
+"ur": "سلسلہ"
+},
+"serious": {
+"en": "important; not joking",
+"ex": "Serious matter.",
+"ps": "جدي، مهم",
+"ur": "سنجیدہ"
+},
+"serve": {
+"en": "to help; provide food",
+"ex": "Serve people.",
+"ps": "خدمت کول",
+"ur": "خدمت کرنا"
+},
+"session": {
+"en": "period of meeting or activity",
+"ex": "Study session.",
+"ps": "غونډه، ناسته",
+"ur": "اجلاس"
+},
+"settle": {
+"en": "to decide; live permanently",
+"ex": "Settle argument.",
+"ps": "حل کول، مېشتېدل",
+"ur": "طے کرنا، آباد ہونا"
+},
+"severe": {
+"en": "very bad or strict",
+"ex": "Severe pain.",
+"ps": "سخت، شدید",
+"ur": "شدید"
+},
+"shade": {
+"en": "dark area from blocking light",
+"ex": "Tree shade.",
+"ps": "سیوری",
+"ur": "سایہ"
+},
+"shadow": {
+"en": "dark shape from blocking light",
+"ex": "Long shadow.",
+"ps": "سیوری",
+"ur": "سایہ"
+},
+"shallow": {
+"en": "not deep",
+"ex": "Shallow water.",
+"ps": "کم ژور",
+"ur": "اتھلا"
+},
+"share": {
+"en": "to divide; portion",
+"ex": "Share knowledge.",
+"ps": "شریکول، برخه",
+"ur": "بانٹنا، حصہ"
+},
+"sharp": {
+"en": "having fine edge; clever",
+"ex": "Sharp knife.",
+"ps": "تېز",
+"ur": "تیز"
+},
+"shelter": {
+"en": "protection from weather or danger",
+"ex": "Find shelter.",
+"ps": "پناه، سرپناه",
+"ur": "پناہ"
+},
+"shift": {
+"en": "change; work period",
+"ex": "Night shift.",
+"ps": "بدلون، شفټ",
+"ur": "تبدیلی، شفٹ"
+},
+"shine": {
+"en": "to give light; be bright",
+"ex": "Sun shines.",
+"ps": "ځلېدل",
+"ur": "چمکنا"
+},
+"shock": {
+"en": "sudden surprise; electric hit",
+"ex": "Great shock.",
+"ps": "ټکان، حیرانتیا",
+"ur": "جھٹکا"
+},
+"shortage": {
+"en": "lack of something",
+"ex": "Water shortage.",
+"ps": "کمښت",
+"ur": "کمی"
+},
+"shoulder": {
+"en": "body part between neck and arm",
+"ex": "Shoulder pain.",
+"ps": "اوږه",
+"ur": "کندھا"
+},
+"shout": {
+"en": "to speak loudly",
+"ex": "Do not shout.",
+"ps": "چیغې وهل",
+"ur": "چلانا"
+},
+"show": {
+"en": "to display; performance",
+"ex": "Show respect.",
+"ps": "ښودل، ننداره",
+"ur": "دکھانا"
+},
+"shy": {
+"en": "nervous with people",
+"ex": "Shy child.",
+"ps": "شرمېدونکی",
+"ur": "شرمیلا"
+},
+"sight": {
+"en": "ability to see; view",
+"ex": "Beautiful sight.",
+"ps": "لید، منظره",
+"ur": "نظر، منظر"
+},
+"sign": {
+"en": "mark; indication; write name",
+"ex": "Sign here.",
+"ps": "نښه، لاسلیک",
+"ur": "نشانی، دستخط"
+},
+"signal": {
+"en": "sign giving message",
+"ex": "Traffic signal.",
+"ps": "اشاره، سیګنال",
+"ur": "اشارہ"
+},
+"significant": {
+"en": "important; large",
+"ex": "Significant change.",
+"ps": "مهم، د پام وړ",
+"ur": "اہم"
+},
+"silence": {
+"en": "complete quiet",
+"ex": "Silence please.",
+"ps": "چوپتیا",
+"ur": "خاموشی"
+},
+"similar": {
+"en": "almost same",
+"ex": "Similar books.",
+"ps": "ورته، مشابه",
+"ur": "مشابہ"
+},
+"simple": {
+"en": "easy; not complicated",
+"ex": "Simple words.",
+"ps": "ساده، اسان",
+"ur": "سادہ"
+},
+"simply": {
+"en": "just; in simple way",
+"ex": "Simply try.",
+"ps": "یوازې، په ساده ډول",
+"ur": "محض"
+},
+"sincere": {
+"en": "honest in feelings",
+"ex": "Sincere thanks.",
+"ps": "رښتینی، مخلص",
+"ur": "مخلص"
+},
+"single": {
+"en": "only one; unmarried",
+"ex": "Single room.",
+"ps": "یو، مجرد",
+"ur": "ایک، غیر شادی شدہ"
+},
+"site": {
+"en": "place of building or event",
+"ex": "Building site.",
+"ps": "ځای، ساحه",
+"ur": "مقام"
+},
+"situation": {
+"en": "conditions at time",
+"ex": "Difficult situation.",
+"ps": "حالت، وضعیت",
+"ur": "صورتحال"
+},
+"skill": {
+"en": "ability from practice",
+"ex": "Reading skill.",
+"ps": "مهارت، وړتیا",
+"ur": "مہارت"
+},
+"slave": {
+"en": "person owned by another",
+"ex": "Slave trade.",
+"ps": "غلام",
+"ur": "غلام"
+},
+"slice": {
+"en": "thin flat piece",
+"ex": "Slice of bread.",
+"ps": "ټوټه، برخه",
+"ur": "ٹکڑا"
+},
+"slight": {
+"en": "small in amount",
+"ex": "Slight change.",
+"ps": "لږ، کوچنی",
+"ur": "معمولی"
+},
+"slope": {
+"en": "slanted surface",
+"ex": "Mountain slope.",
+"ps": "ځوړ، میلان",
+"ur": "ڈھلوان"
+},
+"smart": {
+"en": "clever; well dressed",
+"ex": "Smart student.",
+"ps": "هوښیار، ښکلی",
+"ur": "ذہین، اسمارٹ"
+},
+"smooth": {
+"en": "even surface; gentle",
+"ex": "Smooth road.",
+"ps": "نرم، هوار",
+"ur": "ہموار"
+},
+"society": {
+"en": "people living together organized",
+"ex": "Modern society.",
+"ps": "ټولنه",
+"ur": "معاشرہ"
+},
+"software": {
+"en": "computer programs",
+"ex": "Install software.",
+"ps": "سافټویر",
+"ur": "سافٹ ویئر"
+},
+"soil": {
+"en": "earth for growing plants",
+"ex": "Fertile soil.",
+"ps": "خاوره",
+"ur": "مٹی"
+},
+"solar": {
+"en": "related to sun",
+"ex": "Solar energy.",
+"ps": "لمریز",
+"ur": "شمسی"
+},
+"soldier": {
+"en": "member of army",
+"ex": "Brave soldier.",
+"ps": "سرتېری، عسکر",
+"ur": "سپاہی"
+},
+"solid": {
+"en": "hard; not liquid",
+"ex": "Solid ground.",
+"ps": "کلک، جامد",
+"ur": "ٹھوس"
+},
+"solution": {
+"en": "answer to problem; liquid mix",
+"ex": "Best solution.",
+"ps": "حل، محلول",
+"ur": "حل"
+},
+"solve": {
+"en": "to find answer",
+"ex": "Solve problem.",
+"ps": "حل کول",
+"ur": "حل کرنا"
+},
+"somehow": {
+"en": "in some way unknown",
+"ex": "Somehow succeed.",
+"ps": "په یو ډول",
+"ur": "کسی طرح"
+},
+"somewhat": {
+"en": "to some degree",
+"ex": "Somewhat difficult.",
+"ps": "یو څه، نسبتاً",
+"ur": "کسی حد تک"
+},
+"sophisticated": {
+"en": "advanced; refined",
+"ex": "Sophisticated system.",
+"ps": "پرمختللی، پېچلی",
+"ur": "جدید، نفیس"
+},
+"soul": {
+"en": "spiritual part of person",
+"ex": "Pure soul.",
+"ps": "روح",
+"ur": "روح"
+},
+"source": {
+"en": "origin; place obtained",
+"ex": "Source of information.",
+"ps": "سرچینه",
+"ur": "ذریعہ"
+},
+"space": {
+"en": "empty area; universe",
+"ex": "Outer space.",
+"ps": "تشه، فضا",
+"ur": "جگہ، خلا"
+},
+"spare": {
+"en": "extra; save from harm",
+"ex": "Spare time.",
+"ps": "اضافي، بچ کول",
+"ur": "اضافی، بچانا"
+},
+"special": {
+"en": "better or different than usual",
+"ex": "Special day.",
+"ps": "ځانګړی",
+"ur": "خاص"
+},
+"species": {
+"en": "group of similar living things",
+"ex": "Animal species.",
+"ps": "ډول، نوع",
+"ur": "نوع"
+},
+"specific": {
+"en": "exact; particular",
+"ex": "Specific example.",
+"ps": "ځانګړی، دقیق",
+"ur": "خاص، مخصوص"
+},
+"speech": {
+"en": "talk given to audience",
+"ex": "Give speech.",
+"ps": "وینا، خبرې",
+"ur": "تقریر"
+},
+"speed": {
+"en": "how fast something moves",
+"ex": "High speed.",
+"ps": "چټکتیا، سرعت",
+"ur": "رفتار"
+},
+"spell": {
+"en": "write letters correctly; magic",
+"ex": "Spell word.",
+"ps": "حروف لیکل، جادو",
+"ur": "ہجے، جادو"
+},
+"spend": {
+"en": "to use money or time",
+"ex": "Spend time wisely.",
+"ps": "لګول، تېرول",
+"ur": "خرچ کرنا، گزارنا"
+},
+"sphere": {
+"en": "round ball shape; area",
+"ex": "Sphere of influence.",
+"ps": "کره، ساحه",
+"ur": "کرہ، دائرہ"
+},
+"spirit": {
+"en": "soul; attitude; ghost",
+"ex": "Team spirit.",
+"ps": "روح، جذبه",
+"ur": "روح، جذبہ"
+},
+"spiritual": {
+"en": "related to soul or religion",
+"ex": "Spiritual growth.",
+"ps": "روحاني",
+"ur": "روحانی"
+},
+"split": {
+"en": "divide into parts",
+"ex": "Split cost.",
+"ps": "وېشل، ماتول",
+"ur": "تقسیم کرنا"
+},
+"sponsor": {
+"en": "person funding activity",
+"ex": "Sponsor event.",
+"ps": "ملاتړی، سپانسر",
+"ur": "سرپرست"
+},
+"spot": {
+"en": "small mark; place",
+"ex": "Tourist spot.",
+"ps": "ټکی، ځای",
+"ur": "دھبہ، جگہ"
+},
+"spread": {
+"en": "extend over area",
+"ex": "Spread knowledge.",
+"ps": "خپرول، پراخول",
+"ur": "پھیلانا"
+},
+"stable": {
+"en": "steady; building for horses",
+"ex": "Stable economy.",
+"ps": "ثابت، اصطبل",
+"ur": "مستحکم"
+},
+"staff": {
+"en": "workers in organization",
+"ex": "School staff.",
+"ps": "کارکوونکي",
+"ur": "عملہ"
+},
+"stage": {
+"en": "platform; phase",
+"ex": "First stage.",
+"ps": "دریځ، پړاو",
+"ur": "اسٹیج، مرحلہ"
+},
+"stake": {
+"en": "share or interest; post",
+"ex": "High stakes.",
+"ps": "ونډه، ګټه",
+"ur": "حصہ، داؤ"
+},
+"standard": {
+"en": "level of quality; normal",
+"ex": "High standard.",
+"ps": "معیار، ستاندرد",
+"ur": "معیار"
+},
+"star": {
+"en": "bright object in sky; famous person",
+"ex": "Movie star.",
+"ps": "ستوری",
+"ur": "ستارہ"
+},
+"stare": {
+"en": "look fixedly",
+"ex": "Do not stare.",
+"ps": "ځیر کتل",
+"ur": "گھورنا"
+},
+"state": {
+"en": "condition; country; say",
+"ex": "State your name.",
+"ps": "حالت، دولت، ویل",
+"ur": "حالت، ریاست"
+},
+"statement": {
+"en": "formal saying or writing",
+"ex": "Official statement.",
+"ps": "بیانیه، وینا",
+"ur": "بیان"
+},
+"station": {
+"en": "place for trains or buses",
+"ex": "Bus station.",
+"ps": "سټېشن، تمځای",
+"ur": "اسٹیشن"
+},
+"statistics": {
+"en": "numbers collecting facts",
+"ex": "Use statistics.",
+"ps": "شمېرنې، احصائیه",
+"ur": "اعداد و شمار"
+},
+"status": {
+"en": "position or rank",
+"ex": "Social status.",
+"ps": "حالت، دریځ",
+"ur": "حیثیت"
+},
+"steady": {
+"en": "firm; regular",
+"ex": "Steady progress.",
+"ps": "ثابت، منظم",
+"ur": "مستحکم"
+},
+"steal": {
+"en": "take without permission",
+"ex": "Steal money.",
+"ps": "غل کول",
+"ur": "چوری کرنا"
+},
+"steel": {
+"en": "strong metal from iron",
+"ex": "Steel bridge.",
+"ps": "فولاد",
+"ur": "فولاد"
+},
+"steep": {
+"en": "rising sharply",
+"ex": "Steep hill.",
+"ps": "ځوړند، سخت",
+"ur": "کھڑی"
+},
+"stem": {
+"en": "main part of plant; originate",
+"ex": "Plant stem.",
+"ps": "ډنډر، سرچینه",
+"ur": "تنا"
+},
+"step": {
+"en": "movement of foot; stage",
+"ex": "First step.",
+"ps": "ګام، پړاو",
+"ur": "قدم، مرحلہ"
+},
+"stick": {
+"en": "thin piece wood; attach",
+"ex": "Stick together.",
+"ps": "لرګی، نښلول",
+"ur": "چھڑی، چپکانا"
+},
+"still": {
+"en": "not moving; nevertheless",
+"ex": "Still waiting.",
+"ps": "لا هم، ارام",
+"ur": "اب بھی، ساکن"
+},
+"stimulate": {
+"en": "encourage activity",
+"ex": "Stimulate economy.",
+"ps": "هڅول، تحریکول",
+"ur": "تحریک دینا"
+},
+"stock": {
+"en": "goods stored; shares",
+"ex": "Book stock.",
+"ps": "زېرمه، ونډې",
+"ur": "ذخیرہ، حصص"
+},
+"store": {
+"en": "shop; keep for future",
+"ex": "Book store.",
+"ps": "دوکان، ساتل",
+"ur": "دکان، ذخیرہ"
+},
+"storm": {
+"en": "violent weather",
+"ex": "Heavy storm.",
+"ps": "طوفان",
+"ur": "طوفان"
+},
+"straight": {
+"en": "not curved; direct",
+"ex": "Straight road.",
+"ps": "مستقیم، سم",
+"ur": "سیدھا"
+},
+"strange": {
+"en": "unusual; unfamiliar",
+"ex": "Strange sound.",
+"ps": "عجیب، پردی",
+"ur": "عجیب"
+},
+"strategy": {
+"en": "plan to achieve goal",
+"ex": "Learning strategy.",
+"ps": "ستراتیژي، پلان",
+"ur": "حکمت عملی"
+},
+"stream": {
+"en": "small river; flow",
+"ex": "Mountain stream.",
+"ps": "ویاله، بهیر",
+"ur": "ندی، بہاؤ"
+},
+"strength": {
+"en": "power; strong quality",
+"ex": "Physical strength.",
+"ps": "ځواک، قوت",
+"ur": "طاقت"
+},
+"stress": {
+"en": "pressure; emphasis",
+"ex": "Reduce stress.",
+"ps": "فشار، ټینګار",
+"ur": "دباؤ، زور"
+},
+"stretch": {
+"en": "extend; make longer",
+"ex": "Stretch arms.",
+"ps": "غځول",
+"ur": "کھینچنا"
+},
+"strict": {
+"en": "demanding obedience",
+"ex": "Strict rules.",
+"ps": "سخت، کلک",
+"ur": "سخت"
+},
+"strike": {
+"en": "hit; stop work protest",
+"ex": "Workers strike.",
+"ps": "وهل، اعتصاب",
+"ur": "مارنا، ہڑتال"
+},
+"string": {
+"en": "thin rope; series",
+"ex": "String of beads.",
+"ps": "تار، لړۍ",
+"ur": "ڈوری، سلسلہ"
+},
+"strip": {
+"en": "long narrow piece; remove",
+"ex": "Strip of paper.",
+"ps": "پټۍ، ایستل",
+"ur": "پٹی، اتارنا"
+},
+"strong": {
+"en": "having power",
+"ex": "Strong body.",
+"ps": "ځواکمن، پیاوړی",
+"ur": "مضبوط"
+},
+"structure": {
+"en": "arrangement of parts",
+"ex": "Sentence structure.",
+"ps": "جوړښت، ساختمان",
+"ur": "ڈھانچہ"
+},
+"struggle": {
+"en": "try hard against difficulty",
+"ex": "Struggle for freedom.",
+"ps": "مبارزه، هڅه",
+"ur": "جدوجہد"
+},
+"student": {
+"en": "person learning",
+"ex": "Good student.",
+"ps": "زده کوونکی، محصل",
+"ur": "طالب علم"
+},
+"studio": {
+"en": "room for art or recording",
+"ex": "Art studio.",
+"ps": "سټوډیو",
+"ur": "اسٹوڈیو"
+},
+"study": {
+"en": "learn; room for work",
+"ex": "Study daily.",
+"ps": "زده کړه، مطالعه",
+"ur": "مطالعہ"
+},
+"stuff": {
+"en": "things; material",
+"ex": "Personal stuff.",
+"ps": "شیان، مواد",
+"ur": "سامان"
+},
+"style": {
+"en": "way of doing; fashion",
+"ex": "Writing style.",
+"ps": "ډول، سبک",
+"ur": "انداز"
+},
+"subject": {
+"en": "topic; school course; person under ruler",
+"ex": "English subject.",
+"ps": "موضوع، مضمون",
+"ur": "مضمون"
+},
+"submit": {
+"en": "give for consideration; yield",
+"ex": "Submit application.",
+"ps": "سپارل، تسلیمېدل",
+"ur": "جمع کرنا"
+},
+"substance": {
+"en": "material; main idea",
+"ex": "Chemical substance.",
+"ps": "ماده، اصل",
+"ur": "مادہ"
+},
+"substantial": {
+"en": "large in amount; solid",
+"ex": "Substantial progress.",
+"ps": "لوی، مهم",
+"ur": "خاصا، ٹھوس"
+},
+"substitute": {
+"en": "person or thing replacing",
+"ex": "Substitute teacher.",
+"ps": "بدیل، ځای ناستی",
+"ur": "متبادل"
+},
+"succeed": {
+"en": "achieve desired result",
+"ex": "Succeed in life.",
+"ps": "بریالی کېدل",
+"ur": "کامیاب ہونا"
+},
+"success": {
+"en": "achievement of goal",
+"ex": "Great success.",
+"ps": "بریا، کامیابي",
+"ur": "کامیابی"
+},
+"sudden": {
+"en": "happening quickly unexpected",
+"ex": "Sudden change.",
+"ps": "ناڅاپي",
+"ur": "اچانک"
+},
+"suffer": {
+"en": "experience pain or loss",
+"ex": "Suffer pain.",
+"ps": "کړېدل، ځورېدل",
+"ur": "تکلیف اٹھانا"
+},
+"sufficient": {
+"en": "enough",
+"ex": "Sufficient time.",
+"ps": "کافي",
+"ur": "کافی"
+},
+"suggest": {
+"en": "propose idea",
+"ex": "Suggest solution.",
+"ps": "وړاندې کول، پیشنهاد",
+"ur": "تجویز کرنا"
+},
+"suit": {
+"en": "set clothes; be appropriate",
+"ex": "Suit your needs.",
+"ps": "جامې، مناسب کېدل",
+"ur": "سوٹ، مناسب ہونا"
+},
+"suitable": {
+"en": "right for purpose",
+"ex": "Suitable book.",
+"ps": "مناسب",
+"ur": "مناسب"
+},
+"sum": {
+"en": "total amount; maths problem",
+"ex": "Sum of numbers.",
+"ps": "ټول، جمع",
+"ur": "رقم، جمع"
+},
+"summary": {
+"en": "short statement of main points",
+"ex": "Book summary.",
+"ps": "لنډیز",
+"ur": "خلاصہ"
+},
+"superior": {
+"en": "better or higher rank",
+"ex": "Superior quality.",
+"ps": "غوره، لوړ",
+"ur": "بہتر، اعلیٰ"
+},
+"supplement": {
+"en": "thing added to improve",
+"ex": "Vitamin supplement.",
+"ps": "بشپړوونکی، ضمیمه",
+"ur": "اضافی"
+},
+"supply": {
+"en": "provide; amount available",
+"ex": "Water supply.",
+"ps": "برابرول، رسونه",
+"ur": "فراہمی"
+},
+"support": {
+"en": "help; hold up",
+"ex": "Support family.",
+"ps": "ملاتړ، مرسته",
+"ur": "حمایت"
+},
+"suppose": {
+"en": "assume; imagine",
+"ex": "Suppose it rains.",
+"ps": "ګومان کول، فرض کول",
+"ur": "فرض کرنا"
+},
+"supreme": {
+"en": "highest in rank or power",
+"ex": "Supreme court.",
+"ps": "لوړ، ستر",
+"ur": "اعلیٰ"
+},
+"sure": {
+"en": "certain; confident",
+"ex": "Be sure.",
+"ps": "یقيني، ډاډمن",
+"ur": "یقینی"
+},
+"surface": {
+"en": "outer part; top",
+"ex": "Water surface.",
+"ps": "سطح، مخ",
+"ur": "سطح"
+},
+"surgeon": {
+"en": "doctor performing operations",
+"ex": "Heart surgeon.",
+"ps": "جراح",
+"ur": "سرجن"
+},
+"surprise": {
+"en": "unexpected event or feeling",
+"ex": "Pleasant surprise.",
+"ps": "حیرانتیا",
+"ur": "حیرت"
+},
+"surround": {
+"en": "be all around",
+"ex": "Surround house.",
+"ps": "چاپېرول",
+"ur": "گھیرنا"
+},
+"survey": {
+"en": "examine; ask many people",
+"ex": "Conduct survey.",
+"ps": "سروې، کتنه",
+"ur": "سروے"
+},
+"survive": {
+"en": "continue living after danger",
+"ex": "Survive accident.",
+"ps": "ژوندي پاتې کېدل",
+"ur": "زندہ رہنا"
+},
+"suspect": {
+"en": "believe guilty; person suspected",
+"ex": "Suspect thief.",
+"ps": "شک کول، مشکوک",
+"ur": "شک کرنا، مشتبہ"
+},
+"sustain": {
+"en": "keep going; support",
+"ex": "Sustain growth.",
+"ps": "دوام ورکول، ساتل",
+"ur": "برقرار رکھنا"
+},
+"swear": {
+"en": "promise; use bad words",
+"ex": "Swear truth.",
+"ps": "قسم کول، ښکنځل",
+"ur": "قسم کھانا"
+},
+"sweep": {
+"en": "clean with brush",
+"ex": "Sweep floor.",
+"ps": "جارو کول",
+"ur": "جھاڑو دینا"
+},
+"switch": {
+"en": "change; device controlling electricity",
+"ex": "Switch off light.",
+"ps": "بدلول، سویچ",
+"ur": "بدلنا، سوئچ"
+},
+"symbol": {
+"en": "sign representing idea",
+"ex": "Symbol of peace.",
+"ps": "نښه، سمبول",
+"ur": "علامت"
+},
+"sympathy": {
+"en": "feeling pity or understanding",
+"ex": "Show sympathy.",
+"ps": "خواخوږي، همدردي",
+"ur": "ہمدردی"
+},
+"symptom": {
+"en": "sign of illness",
+"ex": "Flu symptoms.",
+"ps": "نښه، علامه",
+"ur": "علامت"
+},
+"system": {
+"en": "set of connected parts",
+"ex": "Education system.",
+"ps": "نظام، سیستم",
+"ur": "نظام"
+},
+"table": {
+"en": "furniture; chart of data",
+"ex": "Study table.",
+"ps": "مېز، جدول",
+"ur": "میز، جدول"
+},
+"tackle": {
+"en": "deal with problem; equipment",
+"ex": "Tackle problem.",
+"ps": "مقابله کول، وسایل",
+"ur": "نمٹنا"
+},
+"talent": {
+"en": "natural ability",
+"ex": "Musical talent.",
+"ps": "استعداد، وړتیا",
+"ur": "صلاحیت"
+},
+"target": {
+"en": "goal; thing aimed at",
+"ex": "Target audience.",
+"ps": "هدف، موخه",
+"ur": "ہدف"
+},
+"task": {
+"en": "piece of work",
+"ex": "Daily task.",
+"ps": "دنده، کار",
+"ur": "کام"
+},
+"taste": {
+"en": "flavour; preference",
+"ex": "Good taste.",
+"ps": "خوند، ذوق",
+"ur": "ذائقہ"
+},
+"tax": {
+"en": "money paid to government",
+"ex": "Pay tax.",
+"ps": "مالیه، ټکس",
+"ur": "ٹیکس"
+},
+"technique": {
+"en": "method of doing skillfully",
+"ex": "Reading technique.",
+"ps": "تخنیک، طریقه",
+"ur": "تکنیک"
+},
+"technology": {
+"en": "science applied to machines",
+"ex": "Modern technology.",
+"ps": "ټکنالوژي",
+"ur": "ٹیکنالوجی"
+},
+"temporary": {
+"en": "lasting short time",
+"ex": "Temporary job.",
+"ps": "لنډمهاله، موقتي",
+"ur": "عارضی"
+},
+"tend": {
+"en": "be likely; care for",
+"ex": "Tend to agree.",
+"ps": "میلان لرل، ساتل",
+"ur": "رجحان، دیکھ بھال"
+},
+"tendency": {
+"en": "likelihood to behave certain way",
+"ex": "Tendency to worry.",
+"ps": "میلان، تمایل",
+"ur": "رجحان"
+},
+"tension": {
+"en": "stress; tightness",
+"ex": "Reduce tension.",
+"ps": "فشار، کړکېچ",
+"ur": "تناؤ"
+},
+"term": {
+"en": "word; period; condition",
+"ex": "Technical term.",
+"ps": "اصطلاح، موده",
+"ur": "اصطلاح، مدت"
+},
+"territory": {
+"en": "land controlled by country",
+"ex": "National territory.",
+"ps": "سیمه، خاوره",
+"ur": "علاقہ"
+},
+"terror": {
+"en": "great fear",
+"ex": "Terror attack.",
+"ps": "وېره، ترهه",
+"ur": "دہشت"
+},
+"test": {
+"en": "examination; trial",
+"ex": "English test.",
+"ps": "ازموینه",
+"ur": "امتحان"
+},
+"text": {
+"en": "written words",
+"ex": "Read text.",
+"ps": "متن",
+"ur": "متن"
+},
+"theme": {
+"en": "main subject or idea",
+"ex": "Book theme.",
+"ps": "موضوع، اصلي نظر",
+"ur": "موضوع"
+},
+"theory": {
+"en": "idea explaining facts",
+"ex": "Scientific theory.",
+"ps": "نظریه",
+"ur": "نظریہ"
+},
+"therapy": {
+"en": "treatment for illness",
+"ex": "Physical therapy.",
+"ps": "درملنه، علاج",
+"ur": "علاج"
+},
+"therefore": {
+"en": "for that reason",
+"ex": "Therefore, study.",
+"ps": "له دې امله، نو",
+"ur": "اس لیے"
+},
+"thorough": {
+"en": "complete and careful",
+"ex": "Thorough check.",
+"ps": "بشپړ، دقیق",
+"ur": "مکمل، محتاط"
+},
+"though": {
+"en": "although; however",
+"ex": "Though tired, continue.",
+"ps": "که څه هم",
+"ur": "اگرچہ"
+},
+"thought": {
+"en": "idea in mind",
+"ex": "Deep thought.",
+"ps": "فکر، نظر",
+"ur": "خیال"
+},
+"threat": {
+"en": "danger; warning of harm",
+"ex": "Threat to peace.",
+"ps": "ګواښ",
+"ur": "دھمکی، خطرہ"
+},
+"threaten": {
+"en": "warn of harm; endanger",
+"ex": "Threaten enemy.",
+"ps": "ګواښل",
+"ur": "دھمکی دینا"
+},
+"threshold": {
+"en": "entrance; starting point",
+"ex": "Threshold of success.",
+"ps": "درشل، پیل",
+"ur": "دہلیز"
+},
+"through": {
+"en": "from one side to other",
+"ex": "Through reading.",
+"ps": "له لارې، په واسطه",
+"ur": "کے ذریعے"
+},
+"throughout": {
+"en": "in every part; during whole",
+"ex": "Throughout book.",
+"ps": "په ټول کې",
+"ur": "پورے میں"
+},
+"throw": {
+"en": "send through air",
+"ex": "Throw ball.",
+"ps": "غورځول",
+"ur": "پھینکنا"
+},
+"thus": {
+"en": "therefore; in this way",
+"ex": "Thus we learn.",
+"ps": "نو، په دې ډول",
+"ur": "اس طرح"
+},
+"ticket": {
+"en": "paper allowing entry or travel",
+"ex": "Bus ticket.",
+"ps": "ټکټ",
+"ur": "ٹکٹ"
+},
+"tide": {
+"en": "rise and fall of sea",
+"ex": "High tide.",
+"ps": "څپه، مد جزر",
+"ur": "لہر"
+},
+"tight": {
+"en": "firmly fixed; close fitting",
+"ex": "Tight clothes.",
+"ps": "کلک، تنګ",
+"ur": "تنگ، مضبوط"
+},
+"title": {
+"en": "name of book; rank",
+"ex": "Book title.",
+"ps": "سرلیک، لقب",
+"ur": "عنوان، لقب"
+},
+"tobacco": {
+"en": "plant smoked",
+"ex": "Tobacco harms health.",
+"ps": "تمباکو",
+"ur": "تمباکو"
+},
+"together": {
+"en": "with each other",
+"ex": "Work together.",
+"ps": "یوځای",
+"ur": "ایک ساتھ"
+},
+"tolerate": {
+"en": "allow; bear difficulty",
+"ex": "Tolerate noise.",
+"ps": "زغمل، منل",
+"ur": "برداشت کرنا"
+},
+"tone": {
+"en": "sound quality; attitude",
+"ex": "Friendly tone.",
+"ps": "غږ، لهجه",
+"ur": "لہجہ"
+},
+"tool": {
+"en": "instrument for work",
+"ex": "Useful tool.",
+"ps": "اله، وسیله",
+"ur": "اوزار"
+},
+"topic": {
+"en": "subject discussed",
+"ex": "Essay topic.",
+"ps": "موضوع",
+"ur": "موضوع"
+},
+"torture": {
+"en": "cause great pain",
+"ex": "Torture is crime.",
+"ps": "شکنجه، ځورول",
+"ur": "تشدد"
+},
+"total": {
+"en": "complete amount",
+"ex": "Total cost.",
+"ps": "ټول، مجموعي",
+"ur": "کل"
+},
+"touch": {
+"en": "feel with hand; affect",
+"ex": "Touch screen.",
+"ps": "لمس کول، اغېز",
+"ur": "چھونا"
+},
+"tough": {
+"en": "strong; difficult",
+"ex": "Tough decision.",
+"ps": "سخت، پیاوړی",
+"ur": "سخت، مضبوط"
+},
+"tour": {
+"en": "journey visiting places",
+"ex": "City tour.",
+"ps": "سفر، دوره",
+"ur": "دورہ"
+},
+"towards": {
+"en": "in direction of",
+"ex": "Towards success.",
+"ps": "پر لور، خوا ته",
+"ur": "کی طرف"
+},
+"tower": {
+"en": "tall narrow building",
+"ex": "Clock tower.",
+"ps": "برج",
+"ur": "مینار"
+},
+"trace": {
+"en": "small sign; follow tracks",
+"ex": "Trace history.",
+"ps": "نښه، تعقیبول",
+"ur": "نشان، تلاش"
+},
+"track": {
+"en": "path; follow progress",
+"ex": "Track progress.",
+"ps": "لاره، تعقیبول",
+"ur": "راستہ، نگرانی"
+},
+"trade": {
+"en": "buying and selling",
+"ex": "Foreign trade.",
+"ps": "سوداګري",
+"ur": "تجارت"
+},
+"tradition": {
+"en": "custom passed through generations",
+"ex": "Family tradition.",
+"ps": "دود، رواج",
+"ur": "روایت"
+},
+"traffic": {
+"en": "vehicles moving on roads",
+"ex": "Heavy traffic.",
+"ps": "ترافیک",
+"ur": "ٹریفک"
+},
+"tragedy": {
+"en": "very sad event; sad play",
+"ex": "Great tragedy.",
+"ps": "غمجنه پېښه",
+"ur": "المیہ"
+},
+"train": {
+"en": "railway vehicle; teach skill",
+"ex": "Train students.",
+"ps": "اورګاډی، روزل",
+"ur": "ٹرین، تربیت"
+},
+"transfer": {
+"en": "move to another place",
+"ex": "Transfer money.",
+"ps": "لېږدول",
+"ur": "منتقل کرنا"
+},
+"transform": {
+"en": "change completely",
+"ex": "Transform life.",
+"ps": "بدلول، اړول",
+"ur": "تبدیل کرنا"
+},
+"translate": {
+"en": "change language",
+"ex": "Translate Pashto.",
+"ps": "ژباړل",
+"ur": "ترجمہ کرنا"
+},
+"transmit": {
+"en": "send signal or disease",
+"ex": "Transmit data.",
+"ps": "لېږدول، خپرول",
+"ur": "منتقل کرنا"
+},
+"transport": {
+"en": "move people or goods",
+"ex": "Public transport.",
+"ps": "لېږد، ترانسپورت",
+"ur": "نقل و حمل"
+},
+"travel": {
+"en": "go to places",
+"ex": "Travel abroad.",
+"ps": "سفر کول",
+"ur": "سفر کرنا"
+},
+"treat": {
+"en": "behave towards; medical care",
+"ex": "Treat kindly.",
+"ps": "چلند کول، درملنه",
+"ur": "سلوک، علاج"
+},
+"treaty": {
+"en": "formal agreement between countries",
+"ex": "Peace treaty.",
+"ps": "تړون، معاهده",
+"ur": "معاہدہ"
+},
+"trend": {
+"en": "general direction of change",
+"ex": "New trend.",
+"ps": "بهیر، تمایل",
+"ur": "رجحان"
+},
+"trial": {
+"en": "test; court examination",
+"ex": "Clinical trial.",
+"ps": "ازموینه، محاکمه",
+"ur": "آزمائش، مقدمہ"
+},
+"tribe": {
+"en": "group of families",
+"ex": "Local tribe.",
+"ps": "قبیله، ټبر",
+"ur": "قبیلہ"
+},
+"trick": {
+"en": "clever deception; skill",
+"ex": "Magic trick.",
+"ps": "چل، ټګي",
+"ur": "چال"
+},
+"trigger": {
+"en": "cause to start; gun part",
+"ex": "Trigger change.",
+"ps": "پیلول، ماشه",
+"ur": "شروع کرنا"
+},
+"triumph": {
+"en": "great victory",
+"ex": "Triumph over fear.",
+"ps": "بریا، فتح",
+"ur": "فتح"
+},
+"troop": {
+"en": "group of soldiers",
+"ex": "Army troops.",
+"ps": "سرتېري، ډله",
+"ur": "فوجی دستہ"
+},
+"trouble": {
+"en": "difficulty; problem",
+"ex": "In trouble.",
+"ps": "ستونزه، کړاو",
+"ur": "مشکل"
+},
+"trust": {
+"en": "belief in honesty",
+"ex": "Trust friend.",
+"ps": "باور، اعتماد",
+"ur": "اعتماد"
+},
+"truth": {
+"en": "what is true",
+"ex": "Tell truth.",
+"ps": "حقیقت، رښتیا",
+"ur": "سچائی"
+},
+"try": {
+"en": "attempt; test in court",
+"ex": "Try again.",
+"ps": "هڅه کول",
+"ur": "کوشش کرنا"
+},
+"tune": {
+"en": "melody; adjust",
+"ex": "Beautiful tune.",
+"ps": "سندره، برابرول",
+"ur": "دھن"
+},
+"tunnel": {
+"en": "underground passage",
+"ex": "Mountain tunnel.",
+"ps": "تونل، غار",
+"ur": "سرنگ"
+},
+"typical": {
+"en": "usual; representative",
+"ex": "Typical day.",
+"ps": "عادي، ځانګړی",
+"ur": "عام، مخصوص"
+},
+"ultimate": {
+"en": "final; greatest",
+"ex": "Ultimate goal.",
+"ps": "وروستی، ستر",
+"ur": "حتمی، اعلیٰ"
+},
+"unable": {
+"en": "not able",
+"ex": "Unable to come.",
+"ps": "نه توانېدونکی",
+"ur": "نا قابل"
+},
+"unaware": {
+"en": "not knowing",
+"ex": "Unaware of danger.",
+"ps": "ناخبره",
+"ur": "بے خبر"
+},
+"uncertain": {
+"en": "not sure",
+"ex": "Uncertain future.",
+"ps": "نامعلوم، ناډاډه",
+"ur": "غیر یقینی"
+},
+"undergo": {
+"en": "experience something",
+"ex": "Undergo surgery.",
+"ps": "تېرول، تجربه کول",
+"ur": "گزرنا"
+},
+"undertake": {
+"en": "promise to do; start",
+"ex": "Undertake project.",
+"ps": "پیلول، ژمنه کول",
+"ur": "شروع کرنا"
+},
+"unemployed": {
+"en": "without job",
+"ex": "Unemployed youth.",
+"ps": "بې کاره",
+"ur": "بے روزگار"
+},
+"unexpected": {
+"en": "not expected",
+"ex": "Unexpected visit.",
+"ps": "ناڅاپي، غیر متوقع",
+"ur": "غیر متوقع"
+},
+"unfair": {
+"en": "not just",
+"ex": "Unfair decision.",
+"ps": "ناعادلانه",
+"ur": "ناانصافی"
+},
+"unfortunately": {
+"en": "unluckily",
+"ex": "Unfortunately, late.",
+"ps": "له بده مرغه",
+"ur": "بدقسمتی سے"
+},
+"uniform": {
+"en": "same; special clothes",
+"ex": "School uniform.",
+"ps": "یو ډول، یونیفورم",
+"ur": "یکساں، وردی"
+},
+"union": {
+"en": "joining; workers organization",
+"ex": "Trade union.",
+"ps": "اتحاد، اتحادیه",
+"ur": "اتحاد"
+},
+"unique": {
+"en": "only one of its kind",
+"ex": "Unique talent.",
+"ps": "ځانګړی، بې ساری",
+"ur": "منفرد"
+},
+"unit": {
+"en": "single part; measurement",
+"ex": "Unit of measurement.",
+"ps": "واحد، برخه",
+"ur": "اکائی"
+},
+"unite": {
+"en": "join together",
+"ex": "Unite people.",
+"ps": "یوځای کېدل",
+"ur": "متحد ہونا"
+},
+"universal": {
+"en": "for all; worldwide",
+"ex": "Universal truth.",
+"ps": "نړیوال، عمومي",
+"ur": "عالمی"
+},
+"universe": {
+"en": "all space and matter",
+"ex": "Vast universe.",
+"ps": "کائنات",
+"ur": "کائنات"
+},
+"unless": {
+"en": "except if",
+"ex": "Unless you try.",
+"ps": "مګر دا چې",
+"ur": "جب تک نہ"
+},
+"unlike": {
+"en": "different from",
+"ex": "Unlike others.",
+"ps": "برعکس، نه ورته",
+"ur": "کے برعکس"
+},
+"unlikely": {
+"en": "not probable",
+"ex": "Unlikely event.",
+"ps": "نا ممکن، کم احتمال",
+"ur": "غیر ممکن"
+},
+"unnecessary": {
+"en": "not needed",
+"ex": "Unnecessary worry.",
+"ps": "غیر ضروري",
+"ur": "غیر ضروری"
+},
+"unusual": {
+"en": "not common",
+"ex": "Unusual story.",
+"ps": "غیر عادي، نادر",
+"ur": "غیر معمولی"
+},
+"update": {
+"en": "make modern; latest information",
+"ex": "Update app.",
+"ps": "نوي کول، تازه معلومات",
+"ur": "تازہ کرنا"
+},
+"upgrade": {
+"en": "improve quality",
+"ex": "Upgrade skills.",
+"ps": "ښه کول، لوړول",
+"ur": "بہتر بنانا"
+},
+"upon": {
+"en": "on; immediately after",
+"ex": "Upon arrival.",
+"ps": "پر، باندې",
+"ur": "پر"
+},
+"upper": {
+"en": "higher in position",
+"ex": "Upper floor.",
+"ps": "پورتني، لوړ",
+"ur": "اوپری"
+},
+"upset": {
+"en": "unhappy; disturb",
+"ex": "Upset stomach.",
+"ps": "خفه، ګډوډ",
+"ur": "پریشان"
+},
+"urban": {
+"en": "related to city",
+"ex": "Urban life.",
+"ps": "ښاري",
+"ur": "شہری"
+},
+"urge": {
+"en": "strong desire; encourage strongly",
+"ex": "Urge to learn.",
+"ps": "غوښتنه، هڅول",
+"ur": "خواہش، ترغیب"
+},
+"urgent": {
+"en": "needing immediate action",
+"ex": "Urgent matter.",
+"ps": "بېړنی، عاجل",
+"ur": "فوری"
+},
+"usage": {
+"en": "way something is used",
+"ex": "Word usage.",
+"ps": "کارونه، استعمال",
+"ur": "استعمال"
+},
+"useful": {
+"en": "helpful",
+"ex": "Useful book.",
+"ps": "ګټور",
+"ur": "مفید"
+},
+"usual": {
+"en": "normal; common",
+"ex": "Usual time.",
+"ps": "عادي، معمول",
+"ur": "عام"
+},
+"utility": {
+"en": "usefulness; public service",
+"ex": "Public utility.",
+"ps": "ګټه، عامه خدمت",
+"ur": "افادیت"
+},
+"vacation": {
+"en": "holiday time",
+"ex": "Summer vacation.",
+"ps": "رخصتي، چوټي",
+"ur": "چھٹی"
+},
+"vague": {
+"en": "unclear",
+"ex": "Vague answer.",
+"ps": "نامعلوم، مبهم",
+"ur": "مبہم"
+},
+"valid": {
+"en": "legally acceptable; logical",
+"ex": "Valid ticket.",
+"ps": "باوري، سم",
+"ur": "درست، جائز"
+},
+"valley": {
+"en": "low land between hills",
+"ex": "Green valley.",
+"ps": "دره",
+"ur": "وادی"
+},
+"valuable": {
+"en": "worth much; useful",
+"ex": "Valuable time.",
+"ps": "قیمتي، ګټور",
+"ur": "قیمتی"
+},
+"value": {
+"en": "worth; importance",
+"ex": "Value education.",
+"ps": "ارزښت، بیه",
+"ur": "قدر، قیمت"
+},
+"vanish": {
+"en": "disappear suddenly",
+"ex": "Vanish quickly.",
+"ps": "ورکېدل",
+"ur": "غائب ہونا"
+},
+"variety": {
+"en": "different kinds",
+"ex": "Variety of books.",
+"ps": "ډولونه، تنوع",
+"ur": "اقسام"
+},
+"various": {
+"en": "different kinds; several",
+"ex": "Various topics.",
+"ps": "بېلابېل، څو",
+"ur": "مختلف"
+},
+"vary": {
+"en": "differ; change",
+"ex": "Prices vary.",
+"ps": "توپیر لرل، بدلېدل",
+"ur": "مختلف ہونا"
+},
+"vast": {
+"en": "very large area or amount",
+"ex": "Vast knowledge.",
+"ps": "پراخ، لوی",
+"ur": "وسیع"
+},
+"vehicle": {
+"en": "machine for transport",
+"ex": "Motor vehicle.",
+"ps": "موټر، وسیله",
+"ur": "گاڑی"
+},
+"venture": {
+"en": "risky project; dare go",
+"ex": "Business venture.",
+"ps": "پروژه، جرأت کول",
+"ur": "مہم"
+},
+"version": {
+"en": "form of something",
+"ex": "New version.",
+"ps": "بڼه، نسخه",
+"ur": "نسخہ"
+},
+"versus": {
+"en": "against",
+"ex": "Team versus team.",
+"ps": "پر وړاندې، مقابل",
+"ur": "بمقابلہ"
+},
+"vessel": {
+"en": "ship; container; tube in body",
+"ex": "Blood vessel.",
+"ps": "بېړۍ، لوښی",
+"ur": "جہاز، برتن"
+},
+"veteran": {
+"en": "experienced person; former soldier",
+"ex": "War veteran.",
+"ps": "تجربه لرونکی، پخوانی سرتېری",
+"ur": "تجربہ کار"
+},
+"via": {
+"en": "through; by way of",
+"ex": "Via internet.",
+"ps": "له لارې",
+"ur": "کے ذریعے"
+},
+"victim": {
+"en": "person harmed",
+"ex": "Accident victim.",
+"ps": "قرباني، زیانمن",
+"ur": "متاثرہ"
+},
+"victory": {
+"en": "winning",
+"ex": "Great victory.",
+"ps": "بریا، فتح",
+"ur": "فتح"
+},
+"view": {
+"en": "opinion; scene seen",
+"ex": "Beautiful view.",
+"ps": "نظر، منظره",
+"ur": "رائے، منظر"
+},
+"village": {
+"en": "small community in countryside",
+"ex": "Small village.",
+"ps": "کلی",
+"ur": "گاؤں"
+},
+"violate": {
+"en": "break law or rule",
+"ex": "Violate rules.",
+"ps": "سرغړونه کول",
+"ur": "خلاف ورزی کرنا"
+},
+"violence": {
+"en": "physical force causing harm",
+"ex": "Stop violence.",
+"ps": "تاوتریخوالی",
+"ur": "تشدد"
+},
+"violent": {
+"en": "using force; strong",
+"ex": "Violent storm.",
+"ps": "تاوتریخجن، سخت",
+"ur": "پرتشدد"
+},
+"virtual": {
+"en": "almost; computer simulated",
+"ex": "Virtual library.",
+"ps": "مجازي، نږدې",
+"ur": "مجازی"
+},
+"virtue": {
+"en": "good moral quality",
+"ex": "Patience is virtue.",
+"ps": "ښېګڼه، فضیلت",
+"ur": "خوبی"
+},
+"virus": {
+"en": "tiny germ; computer program harming",
+"ex": "Computer virus.",
+"ps": "ویروس",
+"ur": "وائرس"
+},
+"visible": {
+"en": "able to be seen",
+"ex": "Visible stars.",
+"ps": "لیدل کېدونکی، ښکاره",
+"ur": "نظر آنے والا"
+},
+"vision": {
+"en": "ability to see; future idea",
+"ex": "Clear vision.",
+"ps": "لید، لیدلوری",
+"ur": "نظر، بصیرت"
+},
+"visit": {
+"en": "go to see person or place",
+"ex": "Visit museum.",
+"ps": "لیدنه کول",
+"ur": "ملاقات، دورہ"
+},
+"visual": {
+"en": "related to seeing",
+"ex": "Visual learning.",
+"ps": "لیدیز، بصري",
+"ur": "بصری"
+},
+"vital": {
+"en": "essential; full of life",
+"ex": "Vital information.",
+"ps": "اړین، حیاتي",
+"ur": "اہم، حیاتی"
+},
+"vocabulary": {
+"en": "words known or used",
+"ex": "Build vocabulary.",
+"ps": "لغتونه، ويي پانګه",
+"ur": "الفاظ"
+},
+"voice": {
+"en": "sound made speaking",
+"ex": "Loud voice.",
+"ps": "غږ",
+"ur": "آواز"
+},
+"volume": {
+"en": "amount of space; book; sound level",
+"ex": "Turn volume down.",
+"ps": "حجم، ټوک، غږ کچه",
+"ur": "حجم، جلد"
+},
+"volunteer": {
+"en": "person working without pay",
+"ex": "Volunteer teacher.",
+"ps": "رضاکار",
+"ur": "رضاکار"
+},
+"vote": {
+"en": "choose in election",
+"ex": "Vote wisely.",
+"ps": "رایه ورکول",
+"ur": "ووٹ دینا"
+},
+"voyage": {
+"en": "long journey by sea or space",
+"ex": "Sea voyage.",
+"ps": "سفر، سمندري سفر",
+"ur": "سفر"
+},
+"vulnerable": {
+"en": "easily harmed",
+"ex": "Vulnerable children.",
+"ps": "زیان منونکی، کمزوری",
+"ur": "کمزور"
+},
+"wage": {
+"en": "money paid for work",
+"ex": "Daily wage.",
+"ps": "اجوره، مزد",
+"ur": "اجرت"
+},
+"wander": {
+"en": "walk without direction",
+"ex": "Wander streets.",
+"ps": "ګرځېدل، سرګردانه",
+"ur": "بھٹکنا"
+},
+"warning": {
+"en": "notice of danger",
+"ex": "Warning sign.",
+"ps": "خبرداری",
+"ur": "انتباہ"
+},
+"waste": {
+"en": "use carelessly; rubbish",
+"ex": "Waste time.",
+"ps": "ضایع کول، کثافات",
+"ur": "ضائع کرنا، کچرا"
+},
+"watch": {
+"en": "look at; small clock",
+"ex": "Watch movie.",
+"ps": "کتنه کول، ساعت",
+"ur": "دیکھنا، گھڑی"
+},
+"wave": {
+"en": "moving ridge of water; gesture",
+"ex": "Ocean wave.",
+"ps": "څپه، اشاره",
+"ur": "لہر، اشارہ"
+},
+"wealth": {
+"en": "large amount money or property",
+"ex": "Great wealth.",
+"ps": "شتمني",
+"ur": "دولت"
+},
+"weapon": {
+"en": "instrument for fighting",
+"ex": "Dangerous weapon.",
+"ps": "وسله",
+"ur": "ہتھیار"
+},
+"wear": {
+"en": "have clothes on; damage by use",
+"ex": "Wear uniform.",
+"ps": "اغوستل",
+"ur": "پہننا"
+},
+"weather": {
+"en": "conditions of atmosphere",
+"ex": "Good weather.",
+"ps": "هوا، موسم",
+"ur": "موسم"
+},
+"wedding": {
+"en": "marriage ceremony",
+"ex": "Wedding party.",
+"ps": "واده",
+"ur": "شادی"
+},
+"weigh": {
+"en": "measure heaviness",
+"ex": "Weigh bag.",
+"ps": "تلل، وزن کول",
+"ur": "وزن کرنا"
+},
+"welcome": {
+"en": "greet happily; gladly received",
+"ex": "Welcome home.",
+"ps": "ښه راغلاست",
+"ur": "خوش آمدید"
+},
+"welfare": {
+"en": "health and happiness",
+"ex": "Child welfare.",
+"ps": "هوساینه، خیریه",
+"ur": "فلاح و بہبود"
+},
+"western": {
+"en": "related to west",
+"ex": "Western culture.",
+"ps": "لوېدیځ",
+"ur": "مغربی"
+},
+"whereas": {
+"en": "in contrast; considering",
+"ex": "Whereas others fail.",
+"ps": "حال دا چې",
+"ur": "جبکہ"
+},
+"whether": {
+"en": "if; expressing choice",
+"ex": "Whether true.",
+"ps": "ایا، که",
+"ur": "آیا، خواہ"
+},
+"whisper": {
+"en": "speak very quietly",
+"ex": "Whisper secret.",
+"ps": "پسپسې کول",
+"ur": "سرگوشی کرنا"
+},
+"whole": {
+"en": "complete; all",
+"ex": "Whole book.",
+"ps": "ټول، بشپړ",
+"ur": "پورا"
+},
+"wide": {
+"en": "large from side to side",
+"ex": "Wide road.",
+"ps": "پراخ، پلن",
+"ur": "چوڑا"
+},
+"widespread": {
+"en": "found over large area",
+"ex": "Widespread use.",
+"ps": "پراخ، خپور",
+"ur": "وسیع پیمانے پر"
+},
+"wild": {
+"en": "not tamed; natural",
+"ex": "Wild animals.",
+"ps": "ځنګلي، وحشي",
+"ur": "جنگلی"
+},
+"willing": {
+"en": "ready and happy to do",
+"ex": "Willing to help.",
+"ps": "چمتو، راضي",
+"ur": "تیار، رضامند"
+},
+"win": {
+"en": "be victorious; gain prize",
+"ex": "Win game.",
+"ps": "ګټل، بریالی کېدل",
+"ur": "جیتنا"
+},
+"wisdom": {
+"en": "knowledge and good judgement",
+"ex": "Wisdom of elders.",
+"ps": "حکمت، پوهه",
+"ur": "دانائی"
+},
+"wise": {
+"en": "having wisdom",
+"ex": "Wise decision.",
+"ps": "هوښیار، حکیم",
+"ur": "دانا"
+},
+"wish": {
+"en": "desire; hope",
+"ex": "Wish success.",
+"ps": "هیله، غوښتنه",
+"ur": "خواہش"
+},
+"withdraw": {
+"en": "take back; remove money",
+"ex": "Withdraw money.",
+"ps": "بېرته اخیستل",
+"ur": "واپس لینا"
+},
+"within": {
+"en": "inside; not beyond",
+"ex": "Within week.",
+"ps": "دننه، په دننه کې",
+"ur": "کے اندر"
+},
+"without": {
+"en": "not having",
+"ex": "Without fear.",
+"ps": "بې، پرته له",
+"ur": "کے بغیر"
+},
+"witness": {
+"en": "person seeing event",
+"ex": "Eye witness.",
+"ps": "شاهد، ګواه",
+"ur": "گواہ"
+},
+"wonder": {
+"en": "amazement; ask oneself",
+"ex": "Wonder why.",
+"ps": "حیرانتیا، فکر کول",
+"ur": "حیرت"
+},
+"wooden": {
+"en": "made of wood",
+"ex": "Wooden table.",
+"ps": "لرګین",
+"ur": "لکڑی کا"
+},
+"workshop": {
+"en": "place for making; training session",
+"ex": "Training workshop.",
+"ps": "ورکشاپ، کارځای",
+"ur": "ورکشاپ"
+},
+"world": {
+"en": "earth and all people",
+"ex": "Whole world.",
+"ps": "نړۍ",
+"ur": "دنیا"
+},
+"worry": {
+"en": "feel anxious",
+"ex": "Do not worry.",
+"ps": "اندېښنه کول",
+"ur": "پریشان ہونا"
+},
+"worth": {
+"en": "value; deserving",
+"ex": "Worth reading.",
+"ps": "ارزښت، وړ",
+"ur": "قیمت، قابل"
+},
+"worthy": {
+"en": "deserving respect or reward",
+"ex": "Worthy cause.",
+"ps": "وړ، مستحق",
+"ur": "قابل، مستحق"
+},
+"wound": {
+"en": "injury to body",
+"ex": "Deep wound.",
+"ps": "ټپ، زخم",
+"ur": "زخم"
+},
+"wrap": {
+"en": "cover with material",
+"ex": "Wrap gift.",
+"ps": "نغښتل، پوښل",
+"ur": "لپیٹنا"
+},
+"wrist": {
+"en": "joint between hand and arm",
+"ex": "Wrist watch.",
+"ps": "مړوند",
+"ur": "کلائی"
+},
+"wrong": {
+"en": "not correct; immoral",
+"ex": "Wrong answer.",
+"ps": "غلط، ناسم",
+"ur": "غلط"
+},
+"yard": {
+"en": "unit length; outdoor area",
+"ex": "School yard.",
+"ps": "ګز، انګړ",
+"ur": "گز، صحن"
+},
+"yield": {
+"en": "produce; give way",
+"ex": "Crop yield.",
+"ps": "حاصل ورکول، تسلیمېدل",
+"ur": "پیداوار، جھکنا"
+},
+"young": {
+"en": "not old",
+"ex": "Young student.",
+"ps": "ځوان",
+"ur": "جوان"
+},
+"youth": {
+"en": "young people; early life",
+"ex": "Youth power.",
+"ps": "ځواني، ځوانان",
+"ur": "نوجوان، جوانی"
+},
+"zone": {
+"en": "area with particular feature",
+"ex": "Safe zone.",
+"ps": "سیمه، زون",
+"ur": "علاقہ، زون"
+}
+}

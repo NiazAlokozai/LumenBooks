@@ -1,0 +1,6 @@
+node_modules/
+dist/
+resources/python/
+app-payload/
+*.log
+.DS_Store

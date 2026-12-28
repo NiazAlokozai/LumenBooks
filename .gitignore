@@ -1,0 +1,8 @@
+node_modules/
+dist/
+lumen-books-desktop/resources/python/
+lumen-books-app/data/*
+!lumen-books-app/data/files/
+lumen-books-app/backups/*
+__pycache__/
+*.pyc

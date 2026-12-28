@@ -1,0 +1,53 @@
+# Build the Lumen Books Windows installer (NSIS) on GitHub Actions.
+#
+# Repo layout expected (either works):
+#   a) Monorepo: lumen-books-app/ and lumen-books-desktop/ side by side,
+#      with this file copied to <repo-root>/.github/workflows/ and
+#      DESKTOP_DIR=lumen-books-desktop (set below).
+#   b) This folder is the repo root: keep app-payload/ committed
+#      (run `npm run sync-app` before pushing) and set DESKTOP_DIR=.
+# GitHub only runs workflows from the repository root .github/workflows/.
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+env:
+  DESKTOP_DIR: lumen-books-desktop
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ env.DESKTOP_DIR }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npm ci
+
+      - name: Sync app payload (server + static)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: node scripts/sync-app.js
+
+      - name: Fetch bundled Python runtime (embeddable)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: node scripts/fetch-python.js
+
+      - name: Build NSIS installer
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx electron-builder --win nsis --publish never
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumenBooks-Windows-Setup
+          path: ${{ env.DESKTOP_DIR }}/dist/LumenBooks-Setup-*.exe
+          if-no-files-found: error

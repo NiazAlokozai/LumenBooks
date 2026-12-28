@@ -1,0 +1,92 @@
+{
+  "author": "Aokozai",
+  "build": {
+    "appId": "app.lumenbooks.desktop",
+    "asar": true,
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "extraResources": [
+      {
+        "filter": [
+          "server/**",
+          "static/**"
+        ],
+        "from": "app-payload",
+        "to": "app"
+      }
+    ],
+    "files": [
+      "src/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "artifactName": "LumenBooks-${version}-${arch}.${ext}",
+      "category": "Office",
+      "icon": "build/icon.png",
+      "maintainer": "Aokozai",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "AppImage"
+        }
+      ]
+    },
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LumenBooks-Setup-${version}.${ext}",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "oneClick": false,
+      "perMachine": false,
+      "shortcutName": "Lumen Books",
+      "uninstallDisplayName": "Lumen Books"
+    },
+    "productName": "Lumen Books",
+    "publish": null,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "resources/python",
+          "to": "python",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    }
+  },
+  "description": "Lumen Books — premium personal digital library & reader. Offline; books stay on this computer.",
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "src/main.js",
+  "name": "lumen-books-desktop",
+  "productName": "Lumen Books",
+  "scripts": {
+    "check": "node --check src/main.js && node --check scripts/fetch-python.js && node --check scripts/sync-app.js",
+    "dist:linux": "node scripts/sync-app.js && electron-builder --linux AppImage --publish never",
+    "dist:win": "node scripts/sync-app.js && node scripts/fetch-python.js && electron-builder --win nsis --publish never",
+    "fetch-python": "node scripts/fetch-python.js",
+    "pack": "node scripts/sync-app.js && electron-builder --dir --publish never",
+    "start": "electron .",
+    "sync-app": "node scripts/sync-app.js"
+  },
+  "version": "1.0.0"
+}

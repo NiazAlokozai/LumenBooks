@@ -1,0 +1,988 @@
+"use strict";
+/* Lumen Books — premium dark library frontend.
+   Dark by default; light is an option in Settings. No lamp, no mascot. */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token=localStorage.getItem("lumen_token")||"", me="", books=[], shelves=[], dash=null, settings={};
+let view="dashboard", filter={status:"",shelf:"",format:"",genre:"",author:"",sort:"added",mode:"grid",q:""};
+let navSeq=0, readerState=null, timerInt=null;
+/* Appearance: dark default for everyone; only an explicit saved "light" stays light. */
+let theme=localStorage.getItem("lumen_theme")==="light"?"light":"dark";
+function applyTheme(){document.documentElement.dataset.theme=theme;localStorage.setItem("lumen_theme",theme)}
+function setTheme(t){theme=t==="light"?"light":"dark";applyTheme();render()}
+applyTheme();
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3400)}
+async function api(path,opts={}){
+  const r=await fetch(path,{method:opts.method||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+    body:opts.body?JSON.stringify(opts.body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||"Something went wrong");
+  return d;
+}
+async function apiBlob(path){
+  const r=await fetch(path,{headers:{Authorization:"Bearer "+token}});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||"Could not open file")}
+  return r.blob();
+}
+function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+/* ---------- icons (inline SVG, offline) ---------- */
+const ICON_PATHS={
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+  home:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v10h12V10"/>',
+  books:'<path d="M5 4v16M9 4v16M5 4h4M5 20h4"/><path d="m13.5 5 4.6 14.6M17 4.2l4.4 14"/>',
+  authors:'<circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c.7-3.4 2.9-5 5.5-5s4.8 1.6 5.5 5"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.9M17.8 15.4c1.7.7 2.7 2.2 3.1 4.6"/>',
+  notebook:'<path d="M6 3h13v18H6z"/><path d="M6 3v18M10 8h6M10 12h6"/>',
+  shelf:'<path d="M4 20h16"/><path d="M6 20V9M10 20V9M6 9h4"/><path d="m14.5 20 3-10 3.4 1-3 9"/>',
+  reading:'<path d="M12 6c-2-1.6-4.6-2-8-2v14c3.4 0 6 .4 8 2 2-1.6 4.6-2 8-2V4c-3.4 0-6 .4-8 2z"/><path d="M12 6v14"/>',
+  want:'<path d="M7 4h10v16l-5-3.6L7 20z"/>',
+  finished:'<circle cx="12" cy="12" r="8.6"/><path d="m8.4 12.4 2.5 2.5 4.7-5.2"/>',
+  heart:'<path d="M12 20.3C6.4 16.6 3.6 13.4 3.6 9.9A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.4 2.9c0 3.5-2.8 6.7-8.4 10.4z"/>',
+  settings:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.4"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.6" cy="6" r="1.1"/><circle cx="4.6" cy="12" r="1.1"/><circle cx="4.6" cy="18" r="1.1"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',
+  folder:'<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.4h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  tools:'<path d="M14.5 6.5a4 4 0 0 1 5.3-3.7l-2.9 2.9 1 2.4 2.4 1a4 4 0 0 1-5.2 4.4L7 21.5a2.1 2.1 0 0 1-3-3l8-8a4 4 0 0 1 2.5-4z"/>',
+  stats:'<path d="M5 20V11M12 20V4M19 20v-7"/>',
+  backup:'<path d="M12 4v11M7.5 11 12 15.5 16.5 11"/><path d="M4 20h16"/>',
+  signout:'<path d="M14 4h-7v16h7"/><path d="m11 12 8.5 0M16.5 8l4 4-4 4"/>',
+  recent:'<circle cx="12" cy="12" r="8.6"/><path d="M12 7.5V12l3.2 2"/>',
+};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[n]||""}</svg>`;
+/* ---------- generated covers: rich artwork, typeset like a real book ---------- */
+const PALETTES=[
+  ["#6d3b16","#2a1405"],["#173f3a","#071c19"],["#4a1f3d","#1d0a18"],["#1e3a5f","#0a1626"],
+  ["#5f1f1f","#260a0a"],["#3d4a1a","#161c07"],["#54401c","#211605"],["#26355e","#0d1428"],
+  ["#6b2d4f","#2a0f1e"],["#14532d","#06210f"],["#7c4a12","#331c04"],["#3b2a63","#150e2c"],
+  ["#0f4c5c","#052029"],["#713f12","#2c1804"],["#581c36","#220a14"],["#274156","#0e1a26"]];
+const GENRE_PAT={fiction:3,philosophy:1,psychology:4,business:5,science:4,history:6,
+  "computer science":7,"english learning":0,"personal development":3,poetry:1,religion:0};
+function hashStr(s){let h=0;for(const c of String(s||""))h=(h*31+c.charCodeAt(0))>>>0;return h}
+function coverHtml(b){
+  const h=hashStr((b.title||"")+"|"+(b.author||""));
+  const [c1,c2]=PALETTES[h%PALETTES.length];
+  const pat=GENRE_PAT[String(b.genre||"").toLowerCase()]??(h%8);
+  const initial=(String(b.title||"L").replace(/^the\s+/i,"").trim()[0]||"L").toUpperCase();
+  const author=esc(b.author||"Unknown author");
+  const pub=esc(b.publisher||b.genre||"Lumen");
+  if(b.cover_name){
+    return `<div class="cover real-cover" style="--c1:${c1};--c2:${c2}">
+      <img class="real" src="/api/books/${b.id}/cover?token=${token}" alt="${esc(b.title)}">
+      <div class="spine"></div></div>`;
+  }
+  return `<div class="cover pat-${pat}" style="--c1:${c1};--c2:${c2}">
+    <div class="art"></div><div class="frame"></div>
+    <div class="c-author">${author}</div>
+    <div class="c-orn"><div class="glyph">${esc(initial)}</div><div class="dia">◆◆◆</div></div>
+    <div class="band"><div class="rule"></div><div class="ct">${esc(b.title)}</div>
+    <div class="ca">${author}</div><div class="pub">${pub}</div></div>
+    <div class="spine"></div></div>`;
+}
+function statusLabel(s){return {want:"Want to Read",reading:"Currently Reading",completed:"Finished"}[s]||s}
+function bookCard(b,opts={}){
+  const prog=Math.round(b.progress||0);
+  const pill=b.status==="reading"?`<span class="status-pill reading">Reading</span>`
+    :b.status==="completed"?`<span class="status-pill finished">Finished ✓</span>`:"";
+  return `<article class="book-card" style="animation-delay:${(opts.i||0)*35}ms" onclick="openDetail(${b.id})">
+    <div class="cover-wrap">${coverHtml(b)}
+      <span class="fmt-chip">${esc(b.format.toUpperCase())}</span>
+      <button class="fav-btn ${b.favorite?"on":""}" title="Favorite"
+        onclick="event.stopPropagation();toggleFav(${b.id})">${b.favorite?"♥":"♡"}</button>
+      ${pill}
+      ${prog>0?`<div class="cover-progress"><i style="width:${prog}%"></i></div>`:""}
+      ${opts.continue?`<button class="btn small continue-btn"
+        onclick="event.stopPropagation();openReader(${b.id})">Continue Reading</button>`:""}
+    </div>
+    <div class="book-under"><div class="t">${esc(b.title)}</div>
+      <div class="a">${esc(b.author||"Unknown author")}</div>
+      <div class="s"><span>${esc(statusLabel(b.status))}</span>${prog>0?` · <b>${prog}%</b>`:""}${b.rating?` · ${"★".repeat(b.rating)}`:""}</div>
+    </div></article>`;
+}
+async function toggleFav(id){const b=books.find(x=>x.id===id);await api(`/api/books/${id}/update`,{method:"POST",body:{favorite:b.favorite?0:1}});await loadBooks();render()}
+/* ---------- auth: minimal premium dark welcome ---------- */
+async function boot(){
+  const st=await api("/api/status").catch(()=>({setup_done:false}));
+  if(!st.setup_done) return renderAuth(true);
+  if(!token) return renderAuth(false);
+  try{await loadAll();render()}catch(e){token="";localStorage.removeItem("lumen_token");renderAuth(false)}
+}
+async function loadBooks(){const d=await api("/api/books");books=d.books;shelves=d.shelves}
+async function loadAll(){await loadBooks();const d=await api("/api/dashboard");dash=d.dashboard;settings=d.settings;
+  setTimeout(backfillPdfCovers,600)}
+/* ---------- real PDF covers: render page 1 with bundled Mozilla pdf.js ----------
+   Runs after import and on library load, one book at a time so the library
+   never freezes. Existing PDF books without a real cover are backfilled
+   automatically — no re-import needed. Failures keep the generated cover. */
+let pdfjsLib=null, coverQueueRunning=false;
+const coverAttempted=new Set();
+async function loadPdfJs(){
+  if(pdfjsLib)return pdfjsLib;
+  const lib=await import("/vendor/pdfjs/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.mjs";
+  pdfjsLib=lib;return lib;
+}
+function needsCover(b){
+  return b.format==="pdf"&&!coverAttempted.has(b.id)&&
+    (!b.cover_name&&b.cover_source!=="failed"||b.cover_source==="pdf-image");
+}
+async function renderPdfCover(b){
+  const lib=await loadPdfJs();
+  const blob=await apiBlob(`/api/books/${b.id}/file`);
+  const data=new Uint8Array(await blob.arrayBuffer());
+  const doc=await lib.getDocument({data,useSystemFonts:true}).promise;
+  try{
+    const page=await doc.getPage(1);
+    const base=page.getViewport({scale:1});
+    const scale=Math.min(2.2,640/base.width);
+    const vp=page.getViewport({scale});
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({canvasContext:ctx,viewport:vp}).promise;
+    return canvas.toDataURL("image/jpeg",0.88);
+  }finally{doc.destroy()}
+}
+async function backfillPdfCovers(){
+  if(coverQueueRunning||!token)return;
+  const queue=books.filter(needsCover);
+  if(!queue.length)return;
+  coverQueueRunning=true;
+  let done=0;
+  const note=document.createElement("div");note.className="cover-note";
+  note.textContent=`Making real covers… 0/${queue.length}`;
+  document.body.appendChild(note);
+  for(const b of queue){
+    coverAttempted.add(b.id);
+    try{
+      const cover_data=await renderPdfCover(b);
+      await api(`/api/books/${b.id}/update`,{method:"POST",body:{cover_data,cover_source:"pdf-page"}});
+      done++;
+    }catch(e){
+      await api(`/api/books/${b.id}/update`,{method:"POST",
+        body:{cover_source:b.cover_name?"pdf-image-final":"failed"}}).catch(()=>{});
+    }
+    note.textContent=`Making real covers… ${done}/${queue.length}`;
+    await new Promise(r=>setTimeout(r,60)); /* yield: keep UI responsive */
+  }
+  note.remove();coverQueueRunning=false;
+  if(done){await loadBooks();render();toast(`Real book covers added: ${done}`)}
+}
+function renderAuth(setup){
+  $("#app").innerHTML=`<div class="auth"><div class="auth-lang">${langSelectHtml()}</div>
+  <div class="auth-card">
+    <div class="wm">LUMEN <b>BOOKS</b></div>
+    <div class="wm-sub">Personal Library</div>
+    <div class="wm-rule"></div>
+    <p class="tagline">${setup?"Begin your library — your books, reading and notes, kept on this computer only."
+      :"Welcome back to your library."}</p>
+    ${setup?`<label class="f">Your name</label><input class="input" id="au_name" placeholder="Reader">
+    <label class="f">Library name</label><input class="input" id="au_app" value="Lumen Books">`:""}
+    <label class="f">Username</label><input class="input" id="au_user" value="admin" autocomplete="username">
+    <label class="f">Password</label><input class="input" id="au_pass" type="password" autocomplete="${setup?"new-password":"current-password"}"
+      onkeydown="if(event.key==='Enter')doAuth(${setup})">
+    <button class="btn" style="width:100%;margin-top:24px;padding:13px" onclick="doAuth(${setup})">${setup?"Create my library":"Sign in"}</button>
+    <p class="small" style="color:#8d7a5c;margin-top:18px">Private and offline — nothing leaves this computer.</p>
+  </div></div>`;
+  applyLanguage();
+}
+async function doAuth(setup){
+  try{
+    const body={username:$("#au_user").value,password:$("#au_pass").value};
+    if(setup){body.name=$("#au_name").value;body.app_name=$("#au_app").value}
+    const d=await api(setup?"/api/setup":"/api/login",{method:"POST",body});
+    token=d.token;me=d.name;localStorage.setItem("lumen_token",token);
+    await loadAll();view="dashboard";render();toast("Welcome to your library");
+  }catch(e){toast(e.message)}
+}
+async function signOut(){await api("/api/logout",{method:"POST",body:{}}).catch(()=>{});
+  token="";localStorage.removeItem("lumen_token");renderAuth(false)}
+/* ---------- shell: dark library sidebar + top bar ---------- */
+function navBtn(v,icon,label,count){
+  return `<button class="nav-item ${view===v?"active":""}" onclick="go('${v}')">${ic(icon)}<span>${label}</span>
+  ${count!==undefined?`<span class="count">${count}</span>`:""}</button>`;
+}
+function authorsList(){
+  const m=new Map();
+  for(const b of books){const a=(b.author||"").trim()||"Unknown author";m.set(a,(m.get(a)||0)+1)}
+  return [...m.entries()].sort((x,y)=>x[0].localeCompare(y[0]));
+}
+function shell(content,title){
+  const reading=books.filter(b=>b.status==="reading").length,
+        want=books.filter(b=>b.status==="want").length,
+        done=books.filter(b=>b.status==="completed").length,
+        favs=books.filter(b=>b.favorite).length,
+        notesTotal=books.reduce((n,b)=>n+(b.notes_count||0),0);
+  const appName=settings.app_name||"Lumen Books";
+  const wm=appName.toUpperCase().split(" ");
+  $("#app").innerHTML=`<div class="shell">
+   <aside class="sidebar">
+    <div class="wordmark">
+      <div class="wm">${esc(wm[0]||"LUMEN")} <b>${esc(wm.slice(1).join(" ")||"BOOKS")}</b></div>
+      <div class="wm-sub">Personal Library</div><div class="wm-rule"></div>
+    </div>
+    <button class="nav-item" onclick="focusSearch()">${ic("search")}<span>Search</span></button>
+    ${navBtn("dashboard","home","Dashboard")}
+    ${navBtn("library","books","All Books",books.length)}
+    ${navBtn("authors","authors","Authors",authorsList().length)}
+    ${navBtn("notes","notebook","Notebook",notesTotal)}
+    <div class="nav-sec">Libraries</div>
+    ${shelves.map(s=>`<button class="nav-item ${view==="shelf:"+s.name?"active":""}"
+      onclick="goShelf('${esc(s.name).replace(/'/g,"\\'")}')">
+      <span class="dot" style="background:${esc(s.color)}"></span><span>${esc(s.name)}</span>
+      <span class="count">${books.filter(b=>b.shelves.includes(s.name)).length}</span></button>`).join("")}
+    <button class="nav-item" onclick="addShelf()">${ic("plus")}<span>New shelf</span></button>
+    <div class="nav-sec">Reading</div>
+    ${navBtn("reading","reading","Currently Reading",reading)}
+    ${navBtn("want","want","Want to Read",want)}
+    ${navBtn("finished","finished","Finished",done)}
+    ${navBtn("favorites","heart","Favorites",favs)}
+    <div class="nav-sec">Workspace</div>
+    ${navBtn("tools","tools","PDF Tools")}
+    ${navBtn("stats","stats","Statistics")}
+    ${navBtn("backup","backup","Backup & Restore")}
+    <div class="side-foot">
+      <div class="user-row"><div class="avatar">${esc((me||"R").trim()[0]?.toUpperCase()||"R")}</div>
+        <div><div class="un">${esc(me||"Reader")}</div><div class="ur">Library owner</div></div></div>
+      ${langSelectHtml()}
+      ${navBtn("settings","settings","Settings")}
+      <button class="nav-item" onclick="signOut()">${ic("signout")}<span>Sign out</span></button>
+    </div>
+   </aside>
+   <main class="main" id="mainView">
+    <div class="topbar">
+      <h2><span class="lib-pre"><span>Library</span>:</span> <span>${esc(title)}</span></h2>
+      <div class="sp"></div>
+      <div class="view-toggle" title="Grid / List">
+        <button class="${filter.mode==="grid"?"active":""}" title="Grid view" onclick="setMode('grid')">${ic("grid")}</button>
+        <button class="${filter.mode==="list"?"active":""}" title="List view" onclick="setMode('list')">${ic("list")}</button>
+      </div>
+      <div class="searchbox">${ic("search")}<input class="input" id="globalSearch"
+        placeholder="Title, Author, Series, Genre, or ISBN..." value="${esc(filter.q)}"
+        onkeydown="if(event.key==='Enter')doSearch(this.value)"></div>
+      <button class="btn ghost" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
+      <button class="btn" onclick="document.getElementById('filePicker').click()">${ic("upload")}<span>Import Books</span></button>
+    </div>
+    <div id="viewBody">${content}</div>
+   </main></div>`;
+  applyLanguage();
+}
+function focusSearch(){const s=$("#globalSearch");if(s){s.focus();s.select()}}
+function setMode(m){filter.mode=m;
+  if(!["library","reading","want","finished","favorites","recent","search"].includes(view)&&!view.startsWith("shelf:")&&!view.startsWith("author:"))view="library";
+  render()}
+function go(v){view=v;filter.q="";render()}
+function goShelf(name){view="shelf:"+name;render()}
+function goAuthor(name){view="author:"+name;render()}
+async function doSearch(q){
+  filter.q=q;view="search";
+  if(!q.trim()){await loadBooks();return render()}
+  const needle=q.trim().toLowerCase();
+  const local=books.filter(b=>[b.title,b.author,b.genre,b.isbn,b.publisher,b.file_name]
+    .some(x=>String(x||"").toLowerCase().includes(needle)));
+  try{
+    const d=await api("/api/search?q="+encodeURIComponent(q));
+    const ids=new Set(local.map(b=>b.id));
+    window._searchResults=[...local,...d.books.filter(b=>!ids.has(b.id))];
+  }catch(e){window._searchResults=local}
+  render();
+}
+function render(){
+  navSeq++;
+  const views={dashboard:vDashboard,
+    library:()=>vLibrary(books,"All Books"),
+    reading:()=>vLibrary(books.filter(b=>b.status==="reading"),"Currently Reading"),
+    want:()=>vLibrary(books.filter(b=>b.status==="want"),"Want to Read"),
+    finished:()=>vLibrary(books.filter(b=>b.status==="completed"),"Finished"),
+    favorites:()=>vLibrary(books.filter(b=>b.favorite),"Favorites"),
+    recent:()=>vLibrary([...books].sort((a,b)=>(b.added_at||"").localeCompare(a.added_at||"")),"Recently Added"),
+    search:()=>vLibrary(window._searchResults||[],"Search"),
+    authors:vAuthors,notes:vNotes,tools:vTools,stats:vStats,backup:vBackup,settings:vSettings};
+  if(view.startsWith("shelf:")){const name=view.slice(6);return vLibrary(books.filter(b=>b.shelves.includes(name)),name)}
+  if(view.startsWith("author:")){const name=view.slice(7);
+    return vLibrary(books.filter(b=>((b.author||"").trim()||"Unknown author")===name),name)}
+  (views[view]||vDashboard)();
+}
+/* ---------- dashboard: cover rows + elegant inline stats ---------- */
+function coverRow(list,opts={}){
+  return `<div class="row-scroll ${opts.wide?"wide":""}">${list.map((b,i)=>bookCard(b,{i,continue:opts.continue})).join("")}</div>`;
+}
+function vDashboard(){
+  const cont=books.filter(b=>b.status==="reading").sort((a,b)=>(b.last_opened||"").localeCompare(a.last_opened||""));
+  const recent=[...books].sort((a,b)=>(b.added_at||"").localeCompare(a.added_at||"")).slice(0,12);
+  const favs=books.filter(b=>b.favorite).slice(0,12);
+  const d=dash||{};
+  const strip=`<div class="stat-strip">
+    <div class="st"><div class="n">${d.total||0}</div><div class="l">Books</div></div>
+    <div class="st"><div class="n">${d.reading||0}</div><div class="l">Reading</div></div>
+    <div class="st"><div class="n">${d.completed||0}</div><div class="l">Finished</div></div>
+    <div class="st"><div class="n">${d.minutes_today||0}<span class="unit"> / ${d.goal_minutes||30} min</span></div><div class="l">Today · Goal</div></div>
+    <div class="st"><div class="n">${d.streak||0}<span class="unit"> days</span></div><div class="l">Reading streak</div></div>
+    <div class="st"><div class="n">${d.pages_read||0}</div><div class="l">Pages read</div></div>
+  </div>`;
+  shell(`
+  <div class="dash-head"><h2>${me?"Good reading, "+esc(me):"Good reading"}</h2>
+    <p>Your books live only on this computer. Download from your Google Drive <b>Books</b> folder, then drag the files here — PDF, EPUB, TXT, DOCX and MOBI.</p></div>
+  ${strip}
+  ${cont.length?`<div class="sec-title"><h3>Continue Reading</h3><div class="rule"></div>
+    <button class="see" onclick="go('reading')">See all</button></div>${coverRow(cont,{wide:true,continue:true})}`:""}
+  ${recent.length?`<div class="sec-title"><h3>Recently Added</h3><div class="rule"></div>
+    <button class="see" onclick="go('library')">All Books</button></div>${coverRow(recent)}`
+    :`<div class="empty"><div class="big">❦</div><h3>Your library is empty</h3>
+     <p>Import your first book, or load demonstration books to practise.</p>
+     <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap">
+       <button class="btn" onclick="document.getElementById('filePicker').click()">Import Books</button>
+       <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button></div></div>`}
+  ${favs.length?`<div class="sec-title"><h3>Favorites</h3><div class="rule"></div>
+    <button class="see" onclick="go('favorites')">See all</button></div>${coverRow(favs)}`:""}
+  <div class="dropzone" id="dropzone" style="margin-top:30px">
+    <div class="dz-t">Drag books here</div>
+    <div class="small" style="margin-top:5px">PDF · EPUB · TXT · DOCX · MOBI — many files at once, or a whole folder with the folder button above</div>
+    ${books.length?`<div style="margin-top:14px"><button class="btn ghost small" onclick="loadDemo()">Load demonstration books</button></div>`:""}
+  </div>
+  ${(d.activity||[]).length?`<div class="sec-title"><h3>Recent activity</h3><div class="rule"></div></div>
+    <div class="card" style="padding:8px 22px">${d.activity.map(a=>`<div style="padding:9px 0;border-bottom:1px solid var(--border)">
+      <span class="muted small">${esc(a.created_at)}</span> · ${esc(a.text)}</div>`).join("")}</div>`:""}
+  `,"Dashboard");
+  wireDropzone();
+}
+function vAuthors(){
+  const list=authorsList();
+  shell(list.length?`<div class="author-grid">${list.map(([name,n])=>`
+    <button class="author-card" onclick="goAuthor('${esc(name).replace(/'/g,"\\'")}')">
+      <span class="avatar">${esc(name.trim()[0]?.toUpperCase()||"?")}</span>
+      <span><span class="an">${esc(name)}</span>
+      <span class="ac" style="display:block">${n} ${n===1?"book":"books"}</span></span>
+    </button>`).join("")}</div>`
+    :`<div class="empty"><div class="big">❦</div><h3>No authors yet</h3><p>Import a book and its author will appear here.</p></div>`,
+    "Authors");
+}
+function sortedFiltered(list){
+  let out=[...list];
+  if(filter.format)out=out.filter(b=>b.format===filter.format);
+  if(filter.genre)out=out.filter(b=>b.genre===filter.genre);
+  if(filter.author)out=out.filter(b=>b.author===filter.author);
+  const s=filter.sort;
+  out.sort((a,b)=>s==="title"?a.title.localeCompare(b.title):s==="author"?(a.author||"").localeCompare(b.author||""):
+    s==="progress"?(b.progress||0)-(a.progress||0):s==="opened"?(b.last_opened||"").localeCompare(a.last_opened||""):
+    (b.added_at||"").localeCompare(a.added_at||""));
+  return out;
+}
+function vLibrary(list,title){
+  const genres=[...new Set(books.map(b=>b.genre).filter(Boolean))].sort();
+  const authors=[...new Set(books.map(b=>b.author).filter(Boolean))].sort();
+  const shown=sortedFiltered(list);
+  const body=shown.length?(filter.mode==="grid"
+    ?`<div class="grid">${shown.map((b,i)=>bookCard(b,{i})).join("")}</div>`
+    :shown.map(b=>`<div class="list-row" onclick="openDetail(${b.id})">
+      <div class="cover-wrap">${coverHtml(b)}</div>
+      <div style="flex:1;min-width:0"><b class="serif" style="font-size:17px">${esc(b.title)}</b>
+      <div class="muted small">${esc(b.author||"Unknown author")}${b.genre?" · "+esc(b.genre):""} · ${b.format.toUpperCase()} · ${b.pages||"?"} pages</div>
+      <div class="progress" style="max-width:320px;margin-top:9px"><i style="width:${Math.round(b.progress||0)}%"></i></div></div>
+      <span class="chip">${esc(statusLabel(b.status))}</span><span style="color:#f7b733">${b.favorite?"♥":""}</span>
+      <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`).join(""))
+    :`<div class="empty"><div class="big">❦</div><h3>No books here yet</h3><p>Import books or change the filters.</p></div>`;
+  shell(`<div class="toolbar">
+    <select class="input" onchange="filter.sort=this.value;render()">
+      ${[["added","Sort: Recently added"],["title","Sort: Title"],["author","Sort: Author"],["opened","Sort: Last opened"],["progress","Sort: Progress"]]
+        .map(([v,l])=>`<option value="${v}" ${filter.sort===v?"selected":""}>${l}</option>`).join("")}</select>
+    <select class="input" onchange="filter.format=this.value;render()"><option value="">All formats</option>
+      ${["pdf","epub","txt","docx","mobi","azw3"].map(f=>`<option ${filter.format===f?"selected":""}>${f}</option>`).join("")}</select>
+    <select class="input" onchange="filter.genre=this.value;render()"><option value="">All genres</option>
+      ${genres.map(g=>`<option ${filter.genre===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
+    <select class="input" onchange="filter.author=this.value;render()"><option value="">All authors</option>
+      ${authors.map(a=>`<option ${filter.author===a?"selected":""}>${esc(a)}</option>`).join("")}</select>
+    <div style="flex:1"></div>
+    <span class="muted small">${shown.length} books</span></div>
+    ${body}`,title);
+}
+function wireDropzone(){
+  const dz=$("#dropzone");if(!dz)return;
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};
+  dz.ondragleave=()=>dz.classList.remove("over");
+  dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");importFiles([...e.dataTransfer.files])};
+}
+async function fileToItem(f){
+  const buf=await f.arrayBuffer();let bin="";const bytes=new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+  return {name:f.name,data:btoa(bin)};
+}
+async function importFiles(files){
+  const ok=files.filter(f=>/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name));
+  if(!ok.length)return toast("No book files found (PDF, EPUB, TXT, DOCX, MOBI).");
+  toast(`Importing ${ok.length} book(s)…`);
+  try{
+    const items=[];for(const f of ok)items.push(await fileToItem(f));
+    const d=await api("/api/books/import",{method:"POST",body:{files:items}});
+    await loadAll();render();
+    toast(`Imported ${d.imported.length} book(s)`+(d.errors.length?` · ${d.errors.length} failed: ${d.errors[0]}`:""));
+  }catch(e){toast(e.message)}
+}
+document.addEventListener("change",e=>{
+  if(e.target.id==="filePicker"||e.target.id==="folderPicker"){importFiles([...e.target.files]);e.target.value=""}
+});
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{if(!e.target.closest("#dropzone"))e.preventDefault()});
+async function loadDemo(){try{await api("/api/demo/load",{method:"POST",body:{}});await loadAll();render();toast("Demonstration books loaded")}catch(e){toast(e.message)}}
+async function addShelf(){
+  const name=prompt("New shelf name (for example: Business)");if(!name)return;
+  await api("/api/shelves",{method:"POST",body:{name}});await loadBooks();render();toast("Shelf created");
+}
+/* ---------- modals + Octary-style book detail panel ---------- */
+function modal(html,wide=false){
+  closeModal();closeDetail();
+  const o=document.createElement("div");o.className="overlay";o.id="overlay";
+  o.innerHTML=`<div class="modal ${wide?"wide":""}">${html}</div>`;
+  o.onclick=e=>{if(e.target===o)closeModal()};
+  document.body.appendChild(o);applyLanguage();
+}
+function closeModal(){$("#overlay")?.remove()}
+function closeDetail(){$("#detailPanel")?.remove();$("#panelOverlay")?.remove()}
+async function openDetail(id){
+  const b=books.find(x=>x.id===id)||(await api(`/api/books/${id}`)).book;
+  const notes=(await api(`/api/books/${id}/notes`)).notes;
+  closeDetail();
+  const ov=document.createElement("div");ov.className="panel-overlay";ov.id="panelOverlay";
+  ov.onclick=closeDetail;document.body.appendChild(ov);
+  const p=document.createElement("aside");p.className="detail-panel";p.id="detailPanel";
+  const meta=[["Format",b.format.toUpperCase()],
+    ["Pages / chapters",b.pages||"—"],["File size",(b.file_size/1048576).toFixed(2)+" MB"],
+    ["Genre",b.genre||"—"],["Publisher",b.publisher||"—"],["Year",b.year||"—"],
+    ["ISBN",b.isbn||"—"],["Language",b.language||"—"],
+    ["Added",(b.added_at||"").slice(0,10)||"—"],
+    ["Last opened",(b.last_opened||"").slice(0,10)||"Never"]];
+  p.innerHTML=`
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+      <button class="btn ghost small" onclick="closeDetail()">Close ✕</button></div>
+    <div class="detail-top">
+      <div class="detail-cover"><div class="cover-wrap">${coverHtml(b)}
+        ${Math.round(b.progress||0)>0?`<div class="cover-progress"><i style="width:${Math.round(b.progress)}%"></i></div>`:""}
+      </div></div>
+      <div style="flex:1;min-width:220px">
+        <h2>${esc(b.title)}</h2>
+        <div class="detail-author">${esc(b.author||"Unknown author")}</div>
+        <div style="font-size:22px;margin:12px 0 2px">${[1,2,3,4,5].map(n=>
+          `<span style="cursor:pointer;color:${n<=b.rating?"#f2b04e":"var(--faint)"}" onclick="setRating(${b.id},${n})">★</span>`).join("")}</div>
+        <div style="margin:12px 0">${b.shelves.map(s=>`<span class="chip">${esc(s)}</span>`).join("")}
+          ${b.genre&&!b.shelves.includes(b.genre)?`<span class="chip">${esc(b.genre)}</span>`:""}</div>
+        <div class="progress"><i style="width:${Math.round(b.progress||0)}%"></i></div>
+        <div class="small muted" style="margin:7px 0 16px">${Math.round(b.progress||0)}% read · ${esc(statusLabel(b.status))}</div>
+        <button class="btn" style="width:100%;padding:13px" onclick="closeDetail();openReader(${b.id})">
+          ${b.progress>0?"Continue Reading":"Read"}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn ghost small" onclick="toggleFav(${b.id});closeDetail()">${b.favorite?"♥ Favorite":"♡ Favorite"}</button>
+          <button class="btn ghost small" onclick="editBook(${b.id})">Edit</button>
+          <button class="btn ghost small" onclick="downloadBook(${b.id})">Download</button>
+          <button class="btn ghost small" onclick="exportNotes(${b.id},'md')">Export notes</button>
+          <button class="btn danger small" onclick="deleteBook(${b.id})">Delete</button>
+        </div>
+      </div>
+    </div>
+    <label class="f">Reading status</label>
+    <div class="seg">${["want","reading","completed"].map(s=>
+      `<button class="${b.status===s?"active":""}" onclick="setStatus(${b.id},'${s}')">${statusLabel(s)}</button>`).join("")}</div>
+    ${b.description?`<div class="sec-title" style="margin-top:26px"><h3>About this book</h3><div class="rule"></div></div>
+      <p style="line-height:1.7;color:var(--muted)">${esc(b.description)}</p>`:""}
+    <div class="meta-rows">${meta.map(([k,v])=>`<div class="mr"><span class="mk">${k}</span><span>${esc(v)}</span></div>`).join("")}</div>
+    <div class="sec-title"><h3>Notes & Highlights (${notes.length})</h3><div class="rule"></div></div>
+    ${notes.length?notes.map(n=>`<div class="note-item"><b>${esc(n.kind)}</b>
+      <span class="muted small">${n.page?"page "+n.page:n.chapter?"chapter "+(n.chapter+1):""} · ${esc(n.created_at)}</span>
+      ${n.quote?`<blockquote>${esc(n.quote)}</blockquote>`:""}<div>${esc(n.text)}</div>
+      <button class="btn ghost small" style="margin-top:8px" onclick="deleteNote(${n.id},${b.id})">Delete</button></div>`).join("")
+      :`<p class="muted">No notes yet. Open the book, select text, and save a highlight or note.</p>`}`;
+  document.body.appendChild(p);applyLanguage();
+}
+async function setStatus(id,s){await api(`/api/books/${id}/update`,{method:"POST",body:{status:s,progress:s==="completed"?100:undefined}});await loadAll();closeDetail();render()}
+async function setRating(id,n){await api(`/api/books/${id}/update`,{method:"POST",body:{rating:n}});await loadBooks();openDetail(id)}
+async function deleteNote(id,bookId){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});openDetail(bookId)}
+async function downloadBook(id){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/download`),b.file_name)}
+async function exportNotes(id,fmt){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/export_notes?format=${fmt}`),b.title+"-notes."+fmt)}
+async function deleteBook(id){
+  const b=books.find(x=>x.id===id);
+  if(!confirm(`Delete “${b.title}” from your library? The copy inside Lumen Books will be removed. Your original file elsewhere is not touched.`))return;
+  await api(`/api/books/${id}/delete`,{method:"POST",body:{}});await loadAll();closeDetail();render();toast("Book deleted");
+}
+function editBook(id){
+  const b=books.find(x=>x.id===id);
+  modal(`<h2 style="margin-top:0">Edit book</h2>
+  <div class="form-grid">
+    <div><label class="f">Title</label><input class="input" id="e_title" value="${esc(b.title)}"></div>
+    <div><label class="f">Author</label><input class="input" id="e_author" value="${esc(b.author)}"></div>
+    <div><label class="f">Genre</label><input class="input" id="e_genre" value="${esc(b.genre)}" placeholder="Business, Fiction…"></div>
+    <div><label class="f">Language</label><input class="input" id="e_language" value="${esc(b.language)}"></div>
+    <div><label class="f">Publisher</label><input class="input" id="e_publisher" value="${esc(b.publisher)}"></div>
+    <div><label class="f">Year</label><input class="input" id="e_year" value="${esc(b.year)}"></div>
+    <div><label class="f">ISBN</label><input class="input" id="e_isbn" value="${esc(b.isbn)}"></div>
+    <div><label class="f">Own cover image</label><input class="input" type="file" id="e_cover" accept="image/*"></div>
+  </div>
+  <label class="f">Description</label><textarea class="input" id="e_description" rows="3">${esc(b.description)}</textarea>
+  <label class="f">Shelves</label>
+  <div>${shelves.map(s=>`<label class="chip"><input type="checkbox" class="e_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")}</div>
+  <div style="display:flex;gap:10px;margin-top:22px"><button class="btn" onclick="saveBook(${id})">Save</button>
+  <button class="btn ghost" onclick="closeModal();openDetail(${id})">Cancel</button></div>`);
+}
+async function saveBook(id){
+  const body={title:$("#e_title").value,author:$("#e_author").value,genre:$("#e_genre").value,
+    language:$("#e_language").value,publisher:$("#e_publisher").value,year:$("#e_year").value,
+    isbn:$("#e_isbn").value,description:$("#e_description").value,
+    shelves:$$(".e_shelf:checked").map(x=>x.value)};
+  const f=$("#e_cover").files[0];
+  if(f){body.cover_data=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)})}
+  await api(`/api/books/${id}/update`,{method:"POST",body});await loadBooks();closeModal();toast("Book saved");openDetail(id);
+}
+/* ---------- Reader: sepia two-page, TOC / bookmarks / notes panels ---------- */
+async function openReader(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  toast("Opening book…");
+  let content;
+  try{content=await api(`/api/books/${id}/content`)}catch(e){return toast(e.message)}
+  const prefs=JSON.parse(localStorage.getItem("lumen_reader")||"{}");
+  readerState={book:b,content,chapter:b.position?.chapter||0,page:b.position?.page||1,
+    font:prefs.font||19,family:prefs.family||"Georgia,serif",spacing:prefs.spacing||1.8,
+    margin:prefs.margin||740,rtheme:prefs.rtheme||"sepia",two:prefs.two||false,
+    showToc:false,showNotes:false,showThumbs:false,started:Date.now(),notes:[],
+    pdf:{mode:prefs.pdfMode||"scroll",zoom:prefs.pdfZoom||"fit-width",rotation:0,outline:[],searchQ:""}};
+  readerState.notes=(await api(`/api/books/${id}/notes`)).notes;
+  renderReader();
+  clearInterval(timerInt);
+  timerInt=setInterval(()=>{const el=$("#readTimer");if(el&&readerState){const s=Math.floor((Date.now()-readerState.started)/1000);
+    el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}},1000);
+}
+function saveReaderPrefs(){const r=readerState;localStorage.setItem("lumen_reader",JSON.stringify(
+  {font:r.font,family:r.family,spacing:r.spacing,margin:r.margin,rtheme:r.rtheme,two:r.two,
+   pdfMode:r.pdf?.mode,pdfZoom:r.pdf?.zoom}))}
+async function saveProgress(){
+  const r=readerState;if(!r)return;const b=r.book;let prog=b.progress||0;
+  if(r.content.kind==="chapters"&&r.content.chapters.length)
+    prog=Math.round(((r.chapter+1)/r.content.chapters.length)*100);
+  if(r.content.kind==="pdf"&&r.content.pages)prog=Math.round((r.page/r.content.pages)*100);
+  await api(`/api/books/${b.id}/update`,{method:"POST",body:{progress:prog,
+    status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page}}}).catch(()=>{});
+  b.progress=prog;
+}
+async function closeReader(){
+  const r=readerState;clearInterval(timerInt);PdfReader.destroy();
+  if(r){const mins=(Date.now()-r.started)/60000;
+    if(mins>0.2)await api("/api/session",{method:"POST",body:{book_id:r.book.id,minutes:Math.round(mins*10)/10,
+      pages:r.content.kind==="pdf"?1:0}}).catch(()=>{});
+    await saveProgress()}
+  readerState=null;$("#reader")?.remove();await loadAll();render();
+}
+function renderReader(){
+  const r=readerState,b=r.book,c=r.content;
+  $("#reader")?.remove();
+  const el=document.createElement("div");el.className="reader";el.id="reader";el.dataset.rtheme=r.rtheme;
+  let body="";
+  if(c.kind==="pdf"){
+    body=`<div class="reader-body">
+      ${r.showToc?tocPanelHtml():""}
+      ${r.showThumbs?`<aside class="pdf-thumbs" id="pdfThumbs"></aside>`:""}
+      <div class="pdf-scroll" id="pdfScroll"><div id="pdfRoot"></div></div>
+      ${r.showNotes?notesPanelHtml():""}</div>`;
+  }else if(c.kind==="chapters"){
+    const ch=c.chapters[Math.min(r.chapter,c.chapters.length-1)]||{title:"",html:"<p>No readable text found.</p>"};
+    body=`<div class="reader-body">
+      ${r.showToc?tocPanelHtml():""}
+      <div class="page-wrap" id="pageWrap"><div class="page ${r.two?"two":""}" id="pageText"
+        style="font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px">
+        <h2>${esc(ch.title)}</h2>${ch.html}</div>
+        <div class="reader-foot">
+          <button class="btn ghost" onclick="gotoChapter(${r.chapter-1})" ${r.chapter<=0?"disabled":""}>← Previous chapter</button>
+          <span class="muted">Chapter ${r.chapter+1} / ${c.chapters.length}</span>
+          <button class="btn" onclick="gotoChapter(${r.chapter+1})" ${r.chapter>=c.chapters.length-1?"disabled":""}>Next chapter →</button>
+        </div></div>
+      ${r.showNotes?notesPanelHtml():""}</div>`;
+  }else{
+    body=`<div class="reader-body"><div class="page-wrap"><div class="card" style="max-width:640px;margin:40px auto">
+      <h3>${esc(b.title)}</h3><p>${esc(c.message||"This format cannot be read here yet.")}</p>
+      <button class="btn" onclick="downloadBook(${b.id})">Download original file</button></div></div></div>`;
+  }
+  el.innerHTML=`<div class="reader-bar">
+    <button class="btn small" onclick="closeReader()">← Library</button>
+    <span class="r-title">${esc(b.title)}</span>
+    <span id="readTimer" class="small" style="color:#a08b6d">0:00</span><span style="flex:1"></span>
+    <button class="btn small ${r.showToc?"on":""}" onclick="readerState.showToc=!readerState.showToc;renderReader()">Contents</button>
+    ${c.kind==="chapters"?`<button class="btn small" onclick="readerFont(-1)">A−</button><button class="btn small" onclick="readerFont(1)">A+</button>
+    <select onchange="readerState.family=this.value;saveReaderPrefs();renderReader()">
+      ${[["Georgia,serif","Serif"],["'Segoe UI',sans-serif","Sans"],["'Courier New',monospace","Mono"]]
+        .map(([v,l])=>`<option value="${v}" ${r.family===v?"selected":""}>${l}</option>`).join("")}</select>
+    <select onchange="readerState.spacing=parseFloat(this.value);saveReaderPrefs();renderReader()">
+      ${[[1.5,"Tight"],[1.8,"Normal"],[2.1,"Wide"]].map(([v,l])=>`<option value="${v}" ${r.spacing===v?"selected":""}>${l}</option>`).join("")}</select>
+    <button class="btn small ${r.two?"on":""}" onclick="readerState.two=!readerState.two;saveReaderPrefs();renderReader()">${r.two?"One page":"Two pages"}</button>`:""}
+    ${c.kind==="pdf"?`<button class="btn small ${r.showThumbs?"on":""}" onclick="readerState.showThumbs=!readerState.showThumbs;renderReader()">Pages</button>
+      <button class="btn small" onclick="pdfPage(-1)">←</button>
+      <span class="small">Page <input id="pdfPageInput" type="number" min="1" value="${r.page}" style="width:58px"
+        onchange="pdfGoto(this.value)"> / <span id="pdfTotal">${c.pages||"?"}</span></span>
+      <button class="btn small" onclick="pdfPage(1)">→</button>
+      <button class="btn small" data-pdfmode="scroll" onclick="PdfReader.setMode('scroll')">Scroll</button>
+      <button class="btn small" data-pdfmode="single" onclick="PdfReader.setMode('single')">One page</button>
+      <button class="btn small" data-pdfmode="two" onclick="PdfReader.setMode('two')">Two pages</button>
+      <button class="btn small" onclick="PdfReader.setZoom('out')">−</button>
+      <span class="small" id="pdfZoomLabel"></span>
+      <button class="btn small" onclick="PdfReader.setZoom('in')">+</button>
+      <button class="btn small" onclick="PdfReader.setZoom('fit-page')">Fit page</button>
+      <button class="btn small" onclick="PdfReader.setZoom('fit-width')">Fit width</button>
+      <button class="btn small" onclick="PdfReader.rotate()" title="Rotate view">⟳</button>
+      <span class="pdf-search"><input id="pdfSearchInput" placeholder="Search in book…"
+        onkeydown="if(event.key==='Enter')PdfReader.search(this.value)">
+        <button class="btn small" onclick="PdfReader.search(document.getElementById('pdfSearchInput').value)">Search</button>
+        <button class="btn small" onclick="PdfReader.nextHit(-1)">↑</button>
+        <button class="btn small" onclick="PdfReader.nextHit(1)">↓</button>
+        <span class="small" id="pdfSearchCount"></span></span>`:""}
+    <select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()" title="Reading theme">
+      ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
+    <button class="btn small" onclick="addBookmark()">Bookmark</button>
+    <button class="btn small" onclick="highlightSelection()">Highlight</button>
+    <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
+    <button class="btn small" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
+  </div>${body}`;
+  document.body.appendChild(el);applyLanguage();
+  if(c.kind==="pdf"){PdfReader.mount();
+    document.querySelectorAll("[data-pdfmode]").forEach(b=>b.classList.toggle("on",b.dataset.pdfmode===r.pdf.mode))}
+  const pw=$("#pageWrap");if(pw&&r.scrollTop)pw.scrollTop=r.scrollTop;
+}
+function tocPanelHtml(){
+  const r=readerState,c=r.content;
+  const marks=r.notes.filter(n=>n.kind==="bookmark");
+  return `<aside class="toc" id="tocPanel"><h3>Table of Contents</h3>
+    ${c.kind==="chapters"
+      ?c.chapters.map((x,i)=>`<button class="${i===r.chapter?"active":""}" onclick="gotoChapter(${i})">${i+1}. ${esc(x.title)}</button>`).join("")
+      :(r.pdf.outline&&r.pdf.outline.length
+        ?r.pdf.outline.map(o=>`<button style="padding-inline-start:${14+o.depth*16}px"
+            class="${o.page===r.page?"active":""}" onclick="PdfReader.goto(${o.page})">${esc(o.title)}
+            <span class="muted small">· ${o.page}</span></button>`).join("")
+        :`<p class="muted small">This PDF has no contents list inside it. Use the Pages thumbnails or the page box above.</p>`)}
+    ${marks.length?`<h3 style="margin-top:22px">Bookmarks</h3>${marks.map(n=>
+      `<button onclick="gotoMark(${n.chapter||0},${n.page||1})">${n.page?"Page "+n.page:"Chapter "+((n.chapter||0)+1)} · ${esc((n.created_at||"").slice(0,10))}</button>`).join("")}`:""}
+  </aside>`;
+}
+function gotoMark(chapter,page){
+  const r=readerState;
+  if(r.content.kind==="pdf"){PdfReader.goto(Math.max(1,page))}
+  else gotoChapter(Math.max(0,Math.min(chapter,r.content.chapters.length-1)));
+}
+function pdfPage(d){PdfReader.goto(readerState.page+d)}
+function pdfGoto(v){PdfReader.goto(Math.max(1,parseInt(v)||1))}
+function readerFont(d){readerState.font=Math.max(13,Math.min(30,readerState.font+d));saveReaderPrefs();renderReader()}
+function gotoChapter(i){const r=readerState;if(i<0||i>=r.content.chapters.length)return;
+  r.chapter=i;r.scrollTop=0;renderReader();saveProgress()}
+function notesPanelHtml(){
+  const r=readerState;
+  return `<aside class="notes-panel"><h3>Notes & Highlights</h3>
+  <p class="small muted">Double-click any difficult word for its meaning in English, پښتو and اردو. Select text, then press Highlight. Or write a note here.</p>
+  <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
+  <button class="btn small" style="margin:10px 0 18px" onclick="addNote()">Save note</button>
+  ${r.notes.map(n=>`<div class="note-item"><b>${esc(n.kind)}</b> <span class="muted small">
+    ${n.page?"page "+n.page:"chapter "+(n.chapter+1)}</span>
+    ${n.quote?`<blockquote>${esc(n.quote)}</blockquote>`:""}<div>${esc(n.text)}</div>
+    <button class="btn ghost small" style="margin-top:8px" onclick="deleteReaderNote(${n.id})">Delete</button></div>`).join("")||'<p class="muted">No notes yet.</p>'}
+  </aside>`;
+}
+async function refreshReaderNotes(){readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;renderReader()}
+async function addBookmark(){
+  const r=readerState;
+  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"bookmark",
+    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text:"Bookmark"}});
+  toast("Bookmark saved");refreshReaderNotes();
+}
+async function addNote(){
+  const r=readerState,text=$("#noteText").value.trim();if(!text)return toast("Write the note first.");
+  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"note",
+    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text}});
+  toast("Note saved");refreshReaderNotes();
+}
+async function highlightSelection(){
+  const sel=window.getSelection(),text=sel?sel.toString().trim():"";
+  if(!text)return toast("First select some text in the book, then press Highlight.");
+  const r=readerState;
+  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
+    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:""}});
+  try{const range=sel.getRangeAt(0),mark=document.createElement("mark");mark.className="hl-yellow";
+    range.surroundContents(mark)}catch(e){}
+  toast("Highlight saved");readerState.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
+}
+async function deleteReaderNote(id){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});refreshReaderNotes()}
+/* ---------- Notebook, PDF tools, statistics, backup, settings ---------- */
+async function vNotes(){
+  shell(`<div class="card">Loading notes…</div>`,"Notebook");
+  const d=await api("/api/notes/all");const body=$("#viewBody");if(!body||view!=="notes")return;
+  window._allNotes=d.notes;
+  body.innerHTML=`<div class="toolbar"><input class="input" style="flex:1;min-width:220px" placeholder="Search notes…"
+    oninput="filterNotes(this.value)"><span class="muted small">${d.notes.length} notes</span></div>
+    <div id="notesList">${notesListHtml(d.notes)}</div>`;
+  applyLanguage();
+}
+function notesListHtml(notes){
+  if(!notes.length)return `<div class="empty"><div class="big">❦</div><h3>No notes yet</h3>
+    <p>Open a book, select text, press Highlight — or add a note in the reader.</p></div>`;
+  return notes.map(n=>`<div class="note-item" style="cursor:pointer" onclick="openDetail(${n.book_id})">
+    <b class="serif" style="font-size:16.5px">${esc(n.book_title)}</b> <span class="chip">${esc(n.kind)}</span>
+    <span class="muted small">${n.page?"page "+n.page:"chapter "+(n.chapter+1)} · ${esc(n.created_at)}</span>
+    ${n.quote?`<blockquote>${esc(n.quote)}</blockquote>`:""}<div>${esc(n.text)}</div></div>`).join("");
+}
+function filterNotes(q){q=q.toLowerCase();
+  $("#notesList").innerHTML=notesListHtml((window._allNotes||[]).filter(n=>
+    (n.text+n.quote+n.book_title).toLowerCase().includes(q)))}
+function vTools(){
+  const pdfs=books.filter(b=>b.format==="pdf");
+  const opts=pdfs.map(b=>`<option value="${b.id}">${esc(b.title)} (${b.pages||"?"} pages)</option>`).join("");
+  shell(`<div class="card" style="margin-bottom:18px"><h3 style="margin-top:0;font-size:22px">PDF Tools</h3>
+    <p class="muted" style="line-height:1.65">Original books are never changed. Every tool makes a new copy — download it or save it into your library.
+    Encrypted or compressed-object PDFs are refused with a clear message instead of making a broken file.
+    Drawing/pen annotation on PDF pages is not included; use Highlights & Notes in the reader instead.</p>
+    ${pdfs.length?"":`<p><b>No PDF books yet.</b> Import a PDF first, then come back here.</p>`}</div>
+  <div class="form-grid" style="gap:18px">
+    <div class="card"><h3 style="margin-top:0">Merge PDFs</h3>
+      <p class="muted small">Tick 2 or more PDF books. They join in the order shown.</p>
+      ${pdfs.map(b=>`<label style="display:block;padding:6px 0"><input type="checkbox" class="mergePick" value="${b.id}"> ${esc(b.title)}</label>`).join("")}
+      <button class="btn" style="margin-top:12px" onclick="runTool('merge')">Merge PDFs</button></div>
+    <div class="card"><h3 style="margin-top:0">Split / Extract pages</h3>
+      <label class="f">Book</label><select class="input toolBook">${opts}</select>
+      <label class="f">Pages (example: 1-3,5)</label><input class="input" id="toolPages" placeholder="1-3,5">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+      <button class="btn" onclick="runTool('extract')">Split / Extract pages</button>
+      <button class="btn ghost" onclick="runTool('delete')">Delete pages</button>
+      <button class="btn ghost" onclick="runTool('reorder')">Reorder pages</button></div>
+      <p class="muted small">Reorder: write the new order, example 3,1,2. Delete: write pages to remove.</p></div>
+    <div class="card"><h3 style="margin-top:0">Rotate pages</h3>
+      <label class="f">Book</label><select class="input toolBook">${opts}</select>
+      <label class="f">Pages (empty = all)</label><input class="input" id="rotPages" placeholder="1-3">
+      <label class="f">Degrees</label><select class="input" id="rotDeg"><option>90</option><option>180</option><option>270</option></select>
+      <button class="btn" style="margin-top:16px" onclick="runTool('rotate')">Rotate pages</button></div>
+    <div class="card"><h3 style="margin-top:0">Insert blank page & Compress</h3>
+      <label class="f">Book</label><select class="input toolBook">${opts}</select>
+      <label class="f">Insert blank after page number</label><input class="input" id="blankAt" type="number" min="0" value="1">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+      <button class="btn" onclick="runTool('insert_blank')">Insert blank page</button>
+      <button class="btn ghost" onclick="runTool('compress')">Compress PDF</button></div>
+      <p class="muted small">Compress rebuilds the PDF cleanly; already-small files may not shrink much.</p></div>
+  </div>
+  <label class="chip" style="margin-top:18px"><input type="checkbox" id="toolSave"> Save result into my library (instead of download)</label>
+  `,"PDF Tools");
+}
+async function runTool(op){
+  const save=$("#toolSave")?.checked;
+  const bookSel=event.target.closest(".card")?.querySelector(".toolBook");
+  const body={op,save_to_library:!!save};
+  if(op==="merge")body.book_ids=$$(".mergePick:checked").map(x=>parseInt(x.value));
+  else body.book_id=parseInt(bookSel?.value);
+  if(op==="extract"||op==="delete"||op==="reorder")body.pages=$("#toolPages").value;
+  if(op==="rotate"){body.pages=$("#rotPages").value;body.degrees=parseInt($("#rotDeg").value)}
+  if(op==="insert_blank")body.at=parseInt($("#blankAt").value||"0");
+  toast("Working on PDF…");
+  try{
+    const d=await api("/api/tools/pdf",{method:"POST",body});
+    if(d.book_id){await loadAll();toast(`Saved to library: ${d.name}`);render()}
+    else{
+      const bin=atob(d.data),bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      downloadBlob(new Blob([bytes],{type:"application/pdf"}),d.name);
+      toast(`Done: ${d.name} (${Math.round(d.size/1024)} KB)`);
+    }
+  }catch(e){toast(e.message)}
+}
+function vStats(){
+  const d=dash||{};const max=Math.max(1,...(d.daily||[]).map(x=>x.minutes));
+  shell(`<div class="stat-strip" style="margin-top:2px">
+    <div class="st"><div class="n">${d.total||0}</div><div class="l">Books</div></div>
+    <div class="st"><div class="n">${d.completed||0}</div><div class="l">Finished</div></div>
+    <div class="st"><div class="n">${d.minutes_total||0}</div><div class="l">Total minutes</div></div>
+    <div class="st"><div class="n">${d.minutes_week||0}</div><div class="l">Minutes this week</div></div>
+    <div class="st"><div class="n">${d.streak||0}<span class="unit"> days</span></div><div class="l">Reading streak</div></div>
+    <div class="st"><div class="n">${d.pages_read||0}</div><div class="l">Pages read</div></div></div>
+  <div class="sec-title"><h3>Last 7 days</h3><div class="rule"></div></div>
+  <div class="card"><div class="bar-chart">${(d.daily||[]).map(x=>`<div class="bar-col">
+      <div class="bar" style="height:${Math.max(4,x.minutes/max*105)}px"></div>${x.minutes} min<br>${esc(x.day.slice(5))}</div>`).join("")}</div>
+    <p class="muted">Daily goal: <b>${d.goal_minutes||30} minutes</b> or <b>${d.goal_pages||20} pages</b>. Change it in Settings.
+    Reading time counts while a book is open in the reader.</p></div>
+  <div class="sec-title"><h3>Progress per book</h3><div class="rule"></div></div>
+  <div class="card" style="padding:8px 22px">${books.length?books.map(b=>`<div style="display:flex;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)">
+    <div style="flex:1;min-width:0"><b class="serif">${esc(b.title)}</b><div class="muted small">${esc(b.author||"")} · ${esc(statusLabel(b.status))}</div></div>
+    <div class="progress" style="width:200px"><i style="width:${Math.round(b.progress||0)}%"></i></div>
+    <b>${Math.round(b.progress||0)}%</b></div>`).join(""):'<p class="muted">No books yet.</p>'}</div>
+  `,"Statistics");
+}
+async function vBackup(){
+  shell(`<div class="card">Loading backups…</div>`,"Backup & Restore");
+  const d=await api("/api/backup/list");const body=$("#viewBody");if(!body||view!=="backup")return;
+  body.innerHTML=`<div class="card"><h3 style="margin-top:0;font-size:22px">Library backup</h3>
+    <p class="muted" style="line-height:1.65">A backup contains your library database <b>and all book files</b>. Every backup is a new dated file — it never overwrites an older one.
+    Automatic daily backup is <b>${d.auto_enabled?"ON":"OFF"}</b>${d.auto_last?` · last: ${esc(d.auto_last)}`:""}.</p>
+    <button class="btn" onclick="createBackup()">Create Backup Now</button></div>
+    <div class="sec-title"><h3>Backups</h3><div class="rule"></div></div>
+    <div class="card">${d.backups.length?`<table class="tbl"><tr><th>File</th><th>Size</th><th>Created</th><th></th></tr>
+      ${d.backups.map(b=>`<tr><td>${esc(b.name)}</td><td>${(b.size/1048576).toFixed(2)} MB</td><td>${esc(b.modified)}</td>
+      <td style="white-space:nowrap"><button class="btn ghost small" onclick="downloadBackup('${esc(b.name)}')">Download</button>
+      <button class="btn small" onclick="restoreBackup('${esc(b.name)}')">Restore</button></td></tr>`).join("")}</table>`
+      :'<p class="muted">No backups yet.</p>'}</div>`;
+  applyLanguage();
+}
+async function createBackup(){const d=await api("/api/backup/create",{method:"POST",body:{}});toast("Backup created: "+d.name);vBackup()}
+async function downloadBackup(name){downloadBlob(await apiBlob("/api/backup/download/"+encodeURIComponent(name)),name)}
+async function restoreBackup(name){
+  if(!confirm(`Restore ${name}? A safety backup of your current library is made first. Nothing is deleted.`))return;
+  const d=await api("/api/backup/restore",{method:"POST",body:{name}});
+  toast("Library restored. Safety backup: "+d.safety);await loadAll();render();
+}
+function dictApiBody(){return {dict_provider:$("#s_dict_provider").value,
+  dict_model:$("#s_dict_model").value.trim(),dict_base_url:$("#s_dict_base").value.trim(),
+  dict_api_key:$("#s_dict_key").value.trim()}}
+async function saveDictApi(){
+  const d=await api("/api/settings",{method:"POST",body:dictApiBody()});
+  settings=d.settings;render();toast("Dictionary API settings saved")}
+async function testDictApi(){
+  const msg=$("#dictApiMsg");msg.textContent="Testing connection…";
+  try{const d=await api("/api/dictionary/test",{method:"POST",body:dictApiBody()});
+    settings=d.settings;msg.textContent="✓ "+d.message;toast("API connected")}
+  catch(e){msg.textContent="✗ "+e.message}}
+async function removeDictApi(){
+  if(!confirm("Remove your dictionary API key from this computer? Meanings will use the offline glossary and free lookup again."))return;
+  const d=await api("/api/settings",{method:"POST",body:{dict_api_key:"__REMOVE__"}});
+  settings=d.settings;render();toast("API key removed")}
+function vSettings(){
+  shell(`<div class="card" style="max-width:740px"><h3 style="margin-top:0;font-size:22px">Settings</h3>
+    <label class="f">Appearance</label>
+    <div class="seg">
+      <button class="${theme==="dark"?"active":""}" onclick="setTheme('dark')">Dark library</button>
+      <button class="${theme==="light"?"active":""}" onclick="setTheme('light')">Light</button>
+    </div>
+    <p class="muted small" style="margin-top:9px">Dark is the default. Your choice is remembered on this computer.</p>
+    <label class="f">Library name</label><input class="input" id="s_app" value="${esc(settings.app_name||"Lumen Books")}">
+    <div class="form-grid">
+      <div><label class="f">Reading goal — minutes per day</label><input class="input" id="s_goal_min" type="number" value="${esc(settings.daily_goal_minutes||30)}"></div>
+      <div><label class="f">Reading goal — pages per day</label><input class="input" id="s_goal_pages" type="number" value="${esc(settings.daily_goal_pages||20)}"></div>
+    </div>
+    <label class="f">Language / ژبه / زبان</label>${langSelectHtml()}
+    <label style="display:block;margin-top:18px"><input type="checkbox" id="s_auto" ${settings.auto_backup_enabled==="1"?"checked":""}>
+      Automatic daily backup (keeps newest 30 automatic backups)</label>
+    <button class="btn" style="margin-top:22px" onclick="saveSettings()">Save settings</button></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Dictionary &amp; Translation API <span class="muted small">(optional)</span></h3>
+    <p class="muted" style="line-height:1.65">Word meanings work without any key: offline glossary + free online lookup.
+    If you add your own API key, meanings in English, پښتو and اردو become better quality.
+    The key is stored <b>only on this computer</b>, shown masked, and is never included in backups or exports.
+    Paste it here inside the app — never send it in chat.</p>
+    <div class="form-grid">
+      <div><label class="f">Provider</label><select class="input" id="s_dict_provider">
+        <option value="gemini" ${settings.dict_provider!=="openai"?"selected":""}>Google Gemini</option>
+        <option value="openai" ${settings.dict_provider==="openai"?"selected":""}>OpenAI-compatible</option></select></div>
+      <div><label class="f">Model (empty = default)</label>
+        <input class="input" id="s_dict_model" placeholder="gemini-2.0-flash / gpt-4o-mini" value="${esc(settings.dict_model||"")}"></div>
+    </div>
+    <label class="f">Base URL (OpenAI-compatible only, empty = OpenAI)</label>
+    <input class="input" id="s_dict_base" placeholder="https://api.openai.com/v1" value="${esc(settings.dict_base_url||"")}">
+    <label class="f">API key ${settings.dict_api_key_set?`(saved: ${esc(settings.dict_api_key_masked)})`:"(not set)"}</label>
+    <input class="input" id="s_dict_key" type="password" autocomplete="off"
+      placeholder="${settings.dict_api_key_set?"Paste a new key to replace it":"Paste your API key here"}">
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn" onclick="saveDictApi()">Save API settings</button>
+      <button class="btn ghost" onclick="testDictApi()">Test connection</button>
+      ${settings.dict_api_key_set?`<button class="btn danger" onclick="removeDictApi()">Remove key</button>`:""}
+    </div>
+    <p class="small muted" id="dictApiMsg" style="margin-top:11px"></p></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Demonstration books</h3>
+    <p class="muted">Demo books are marked (DEMO). Remove them before real library counts matter — your real books are never touched.</p>
+    <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button>
+    <button class="btn danger" onclick="clearDemo()">Remove demonstration books</button></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">About formats — honest limits</h3>
+    <p class="muted" style="line-height:1.65">PDF, EPUB and TXT read fully here. DOCX text is extracted and read as chapters (original layout may differ).
+    MOBI/AZW3 files are stored safely with metadata, but cannot be rendered yet — convert to EPUB/PDF (for example with Calibre) and import that copy.
+    Google Drive: download books from your Drive <b>Books</b> folder, then Import Folder or drag them in. No Drive login inside the app, so your account stays private.</p></div>
+  `,"Settings");
+}
+async function saveSettings(){
+  const d=await api("/api/settings",{method:"POST",body:{app_name:$("#s_app").value,
+    daily_goal_minutes:$("#s_goal_min").value,daily_goal_pages:$("#s_goal_pages").value,
+    auto_backup_enabled:$("#s_auto").checked?"1":"0"}});
+  settings=d.settings;await loadAll();render();toast("Settings saved");
+}
+async function clearDemo(){
+  if(!confirm("Remove demonstration books only? Your real books stay."))return;
+  const d=await api("/api/demo/clear",{method:"POST",body:{}});
+  await loadAll();render();toast(`Removed ${d.removed} demonstration book(s)`);
+}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){closeDetail();closeModal()}
+  if(!readerState)return;
+  if(e.key==="Escape")closeReader();
+  if(readerState.content.kind==="chapters"){
+    if(e.key==="ArrowRight")gotoChapter(readerState.chapter+1);
+    if(e.key==="ArrowLeft")gotoChapter(readerState.chapter-1);
+  }
+  if(readerState.content.kind==="pdf"){
+    if(e.key==="ArrowRight")pdfPage(1);
+    if(e.key==="ArrowLeft")pdfPage(-1);
+  }
+});
+boot();
+
+/* ---------- dictionary: click a difficult word -> English / Pashto / Urdu ---------- */
+function wordAtPoint(x,y){
+  let range=null;
+  if(document.caretRangeFromPoint)range=document.caretRangeFromPoint(x,y);
+  else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);
+    if(p){range=document.createRange();range.setStart(p.offsetNode,p.offset)}}
+  if(!range||!range.startContainer||range.startContainer.nodeType!==3)return "";
+  const text=range.startContainer.textContent;let i=range.startOffset;
+  let a=i,b=i;
+  while(a>0&&/[A-Za-z'-]/.test(text[a-1]))a--;
+  while(b<text.length&&/[A-Za-z'-]/.test(text[b]))b++;
+  return text.slice(a,b).replace(/^[-']+|[-']+$/g,"");
+}
+let dictEntry=null;
+async function lookupWord(word,x,y){
+  word=(word||"").trim();
+  if(!/^[A-Za-z][A-Za-z'-]{1,39}$/.test(word))return;
+  closeDict();
+  const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
+  pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
+    <button class="dict-x" onclick="closeDict()">✕</button></div>
+    <div class="dict-body muted">Looking up meaning…</div>`;
+  document.body.appendChild(pop);
+  pop.style.left=Math.min(innerWidth-360,Math.max(12,x-40))+"px";
+  pop.style.top=Math.min(innerHeight-340,Math.max(12,y+16))+"px";
+  try{
+    const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
+    dictEntry=d.entry;const e=d.entry;
+    pop.querySelector(".dict-body").innerHTML=`
+      ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
+      ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
+      ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
+      ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
+      ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
+      <div class="dict-foot"><span class="small muted">${e.source==="ai"?"Your API — saved offline":e.source==="glossary"?"Offline glossary":e.cached?"Saved on this computer":"Online — now saved offline"}</span>
+      <button class="btn small" onclick="saveVocab()">Save to Notebook</button></div>`;
+  }catch(err){
+    pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
+  }
+}
+function closeDict(){$("#dictPop")?.remove();dictEntry=null}
+async function saveVocab(){
+  if(!dictEntry||!readerState)return;
+  const e=dictEntry;
+  await api(`/api/books/${readerState.book.id}/notes`,{method:"POST",body:{kind:"vocabulary",
+    page:readerState.content.kind==="pdf"?readerState.page:0,chapter:readerState.chapter,
+    quote:e.word,text:[e.en,e.ps&&"پښتو: "+e.ps,e.ur&&"اردو: "+e.ur].filter(Boolean).join(" · ")}});
+  toast(`Saved “${e.word}” to Notebook`);
+  readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
+  closeDict();
+}
+document.addEventListener("dblclick",e=>{
+  if(!readerState)return;
+  if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
+  const sel=window.getSelection()?.toString().trim();
+  const word=sel&&!/\s/.test(sel)?sel:wordAtPoint(e.clientX,e.clientY);
+  if(word)lookupWord(word,e.clientX,e.clientY);
+});
+document.addEventListener("click",e=>{
+  if(e.target.closest(".dict-pop"))return;
+  if(!readerState){closeDict();return}
+  /* single click on a word in the PDF text layer also looks it up */
+  if(e.target.closest(".textLayer")&&e.detail===1){
+    const word=wordAtPoint(e.clientX,e.clientY);
+    if(word&&word.length>2)setTimeout(()=>{if(!window.getSelection()?.toString().trim())
+      lookupWord(word,e.clientX,e.clientY)},260);
+    return;
+  }
+  closeDict();
+});

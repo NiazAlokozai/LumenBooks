@@ -1,0 +1,1310 @@
+#!/usr/bin/env python3
+"""Lumen Books — premium personal digital library & reader.
+Offline, Python stdlib + SQLite. Books stay on this computer.
+Run: python3 server/app.py [--port 8777] [--no-browser]"""
+import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, sqlite3
+import struct, sys, threading, webbrowser, zipfile, zlib
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs, unquote, quote as urlquote
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.environ.get("LUMEN_DATA_DIR") or os.path.join(ROOT, "data")
+FILES_DIR = os.path.join(DATA_DIR, "files")
+BACKUP_DIR = os.environ.get("LUMEN_BACKUP_DIR") or os.path.join(ROOT, "backups")
+STATIC_DIR = os.environ.get("LUMEN_STATIC_DIR") or os.path.join(ROOT, "static")
+DB_PATH = os.path.join(DATA_DIR, "lumen.db")
+os.makedirs(FILES_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
+DB_LOCK = threading.RLock()
+MAX_UPLOAD = 200 * 1024 * 1024
+FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
+DEFAULT_SETTINGS = {"app_name": "Lumen Books", "setup_done": "0",
+    "auto_backup_enabled": "1", "auto_backup_last_date": "", "auto_backup_last_file": "",
+    "daily_goal_minutes": "30", "daily_goal_pages": "20", "accent": "violet",
+    "dict_provider": "gemini", "dict_model": "", "dict_base_url": ""}
+
+def now_iso(): return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+def kabul_today():
+    return (datetime.now(timezone.utc) + timedelta(hours=4, minutes=30)).date().isoformat()
+def db():
+    c = sqlite3.connect(DB_PATH); c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON"); return c
+def init_db():
+    with DB_LOCK:
+        c = db()
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, name TEXT,
+          password_hash TEXT, salt TEXT, role TEXT DEFAULT 'admin', created_at TEXT);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT);
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY, title TEXT, author TEXT DEFAULT '',
+          publisher TEXT DEFAULT '', year TEXT DEFAULT '', isbn TEXT DEFAULT '', language TEXT DEFAULT '',
+          genre TEXT DEFAULT '', description TEXT DEFAULT '', format TEXT, file_name TEXT,
+          stored_name TEXT, cover_name TEXT DEFAULT '', cover_source TEXT DEFAULT '', file_size INTEGER DEFAULT 0,
+          pages INTEGER DEFAULT 0, progress REAL DEFAULT 0, position TEXT DEFAULT '{}',
+          status TEXT DEFAULT 'want', favorite INTEGER DEFAULT 0, rating INTEGER DEFAULT 0,
+          content_text TEXT DEFAULT '', demo INTEGER DEFAULT 0, added_at TEXT, last_opened TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS shelves(id INTEGER PRIMARY KEY, name TEXT UNIQUE, color TEXT DEFAULT '#7c5cff', created_at TEXT);
+        CREATE TABLE IF NOT EXISTS book_shelves(book_id INTEGER, shelf_id INTEGER, PRIMARY KEY(book_id,shelf_id));
+        CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, book_id INTEGER, kind TEXT DEFAULT 'note',
+          page INTEGER DEFAULT 0, chapter INTEGER DEFAULT 0, quote TEXT DEFAULT '', text TEXT DEFAULT '',
+          color TEXT DEFAULT 'yellow', created_at TEXT);
+        CREATE TABLE IF NOT EXISTS reading_sessions(id INTEGER PRIMARY KEY, book_id INTEGER,
+          minutes REAL DEFAULT 0, pages INTEGER DEFAULT 0, day TEXT, created_at TEXT);
+        CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, text TEXT, created_at TEXT);
+        CREATE TABLE IF NOT EXISTS dictionary_cache(word TEXT PRIMARY KEY, en TEXT DEFAULT '',
+          ps TEXT DEFAULT '', ur TEXT DEFAULT '', phonetic TEXT DEFAULT '', example TEXT DEFAULT '',
+          source TEXT DEFAULT '', created_at TEXT);
+        """)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(books)")}
+        if "cover_source" not in cols:
+            c.execute("ALTER TABLE books ADD COLUMN cover_source TEXT DEFAULT ''")
+        for k, v in DEFAULT_SETTINGS.items():
+            c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
+        for name, color in [("Computer Science","#38bdf8"),("English Learning","#34d399"),
+                ("Psychology","#f472b6"),("Philosophy","#a78bfa"),("Business","#fbbf24"),
+                ("Science","#22d3ee"),("Personal Development","#fb923c"),("Fiction","#f87171"),("History","#d4a373")]:
+            c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)", (name, color, now_iso()))
+        c.commit(); c.close()
+def get_settings(c): return {r["key"]: r["value"] for r in c.execute("SELECT * FROM settings")}
+def set_setting(c, k, v): c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (k, str(v)))
+# Dictionary API key: stored in its own local file, NEVER in the database,
+# backups, exports or the program zip. Only a masked hint leaves the server.
+API_KEY_PATH = os.path.join(DATA_DIR, "dictionary_api_key.txt")
+def read_api_key():
+    try: return open(API_KEY_PATH, encoding="utf-8").read().strip()
+    except Exception: return ""
+def write_api_key(key):
+    if key:
+        with open(API_KEY_PATH, "w", encoding="utf-8") as f: f.write(key.strip())
+        try: os.chmod(API_KEY_PATH, 0o600)
+        except Exception: pass
+    elif os.path.exists(API_KEY_PATH):
+        os.remove(API_KEY_PATH)
+def public_settings(c):
+    d = get_settings(c); key = read_api_key()
+    d["dict_api_key_set"] = bool(key)
+    d["dict_api_key_masked"] = ("••••" + key[-4:]) if len(key) >= 4 else ("••••" if key else "")
+    return d
+def hash_password(pw, salt=None):
+    salt = salt or secrets.token_hex(16)
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 120000).hex(), salt
+class ApiError(Exception):
+    def __init__(self, code, msg): self.code, self.msg = code, msg
+def log_activity(c, text): c.execute("INSERT INTO activity(text,created_at) VALUES(?,?)", (text, now_iso()))
+def safe_name(name, fallback="book"):
+    name = re.sub(r"[^\w\-. ]+", "_", os.path.basename(name or ""), flags=re.UNICODE).strip(" .")
+    return name or fallback
+def detect_mime(raw, file_name="", stored=""):
+    if raw[:4] == b"%PDF": return "application/pdf"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n": return "image/png"
+    if raw[:3] == b"\xff\xd8\xff": return "image/jpeg"
+    if raw[:6] in (b"GIF87a", b"GIF89a"): return "image/gif"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP": return "image/webp"
+    ext = os.path.splitext(file_name or "")[1].lower()
+    return {".pdf":"application/pdf",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
+      ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".txt":"text/plain; charset=utf-8",
+      ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ".mobi":"application/x-mobipocket-ebook",".azw3":"application/vnd.amazon.ebook"}.get(ext, stored or "application/octet-stream")
+
+# ---------- text / metadata extraction ----------
+def clean_title_from_filename(fn):
+    t = os.path.splitext(os.path.basename(fn))[0]
+    t = re.sub(r"[_\-]+", " ", t); t = re.sub(r"\s+", " ", t).strip()
+    return t[:1].upper() + t[1:] if t else "Untitled Book"
+def strip_tags(s):
+    s = re.sub(r"(?is)<(script|style).*?</\1>", " ", s or "")
+    s = re.sub(r"(?s)<[^>]+>", " ", s)
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+def sanitize_html(s):
+    s = re.sub(r"(?is)<(script|style|iframe|object|embed|form).*?</\1>", "", s or "")
+    s = re.sub(r"(?i)\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", s)
+    s = re.sub(r"(?i)(href|src)\s*=\s*([\"'])\s*javascript:[^\"']*\2", r"\1=\2#\2", s)
+    m = re.search(r"(?is)<body[^>]*>(.*)</body>", s)
+    return m.group(1) if m else s
+def epub_parse(raw):
+    """Return (meta dict, chapters [{title,html}], cover (bytes,ext) or None)."""
+    meta, chapters, cover = {}, [], None
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        names = z.namelist()
+        opf_name = next((n for n in names if n.lower().endswith(".opf")), None)
+        manifest, spine, base = {}, [], ""
+        if opf_name:
+            base = os.path.dirname(opf_name)
+            root = ET.fromstring(z.read(opf_name))
+            ns = {"dc": "http://purl.org/dc/elements/1.1/", "opf": "http://www.idpf.org/2007/opf"}
+            def dc(tag):
+                el = root.find(f".//dc:{tag}", ns)
+                return (el.text or "").strip() if el is not None and el.text else ""
+            meta = {"title": dc("title"), "author": dc("creator"), "publisher": dc("publisher"),
+                    "language": dc("language"), "description": strip_tags(dc("description"))[:2000]}
+            d = dc("date"); meta["year"] = d[:4] if d else ""
+            for ident in root.findall(".//dc:identifier", ns):
+                if ident.text and re.search(r"97[89][\d\- ]{10,}", ident.text):
+                    meta["isbn"] = ident.text.strip(); break
+            for item in root.iter():
+                if item.tag.endswith("item"):
+                    manifest[item.get("id")] = (item.get("href",""), item.get("media-type",""), item.get("properties",""))
+            for ref in root.iter():
+                if ref.tag.endswith("itemref"): spine.append(ref.get("idref"))
+            cover_id = None
+            for m in root.iter():
+                if m.tag.endswith("meta") and m.get("name") == "cover": cover_id = m.get("content")
+            for iid, (href, mt, props) in manifest.items():
+                if "cover-image" in props or iid == cover_id:
+                    path = os.path.normpath(os.path.join(base, unquote(href))).replace("\\", "/")
+                    if path in names:
+                        cover = (z.read(path), os.path.splitext(path)[1].lower() or ".jpg"); break
+        seen = set()
+        for iid in spine:
+            if iid not in manifest: continue
+            href, mt, _ = manifest[iid]
+            if "html" not in mt and not href.lower().endswith((".xhtml", ".html", ".htm")): continue
+            path = os.path.normpath(os.path.join(base, unquote(href))).replace("\\", "/")
+            if path not in names or path in seen: continue
+            seen.add(path)
+            doc = z.read(path).decode("utf-8", "ignore")
+            tm = re.search(r"(?is)<title[^>]*>(.*?)</title>", doc) or re.search(r"(?is)<h[12][^>]*>(.*?)</h[12]>", doc)
+            title = strip_tags(tm.group(1))[:120] if tm else f"Chapter {len(chapters)+1}"
+            body = sanitize_html(doc)
+            if strip_tags(body): chapters.append({"title": title or f"Chapter {len(chapters)+1}", "html": body})
+        if not chapters:
+            for n in sorted(names):
+                if n.lower().endswith((".xhtml", ".html", ".htm")):
+                    doc = z.read(n).decode("utf-8", "ignore"); body = sanitize_html(doc)
+                    if strip_tags(body): chapters.append({"title": f"Chapter {len(chapters)+1}", "html": body})
+    return meta, chapters, cover
+def docx_parse(raw):
+    meta, paras = {}, []
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        names = z.namelist()
+        if "docProps/core.xml" in names:
+            root = ET.fromstring(z.read("docProps/core.xml"))
+            for el in root.iter():
+                tag = el.tag.split("}")[-1]
+                if tag == "title" and el.text: meta["title"] = el.text.strip()
+                if tag == "creator" and el.text: meta["author"] = el.text.strip()
+        if "word/document.xml" in names:
+            root = ET.fromstring(z.read("word/document.xml"))
+            for p in root.iter():
+                if p.tag.endswith("}p"):
+                    text = "".join(t.text or "" for t in p.iter() if t.tag.endswith("}t"))
+                    if text.strip(): paras.append(text.strip())
+    return meta, paras
+def pdf_info_text(raw):
+    meta = {}
+    for key, field in [(b"Title","title"),(b"Author","author")]:
+        m = re.search(rb"/" + key + rb"\s*\((?:\\.|[^()\\])*\)", raw[:200000])
+        if m:
+            s = m.group(0); s = s[s.index(b"(")+1:-1]
+            try: meta[field] = s.decode("utf-8", "ignore").replace("\\(", "(").replace("\\)", ")").strip()
+            except Exception: pass
+    texts = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+        data = m.group(1).rstrip(b"\r\n")
+        try: data = zlib.decompress(data)
+        except Exception: continue
+        for t in re.findall(rb"\((?:\\.|[^()\\])*\)\s*Tj", data):
+            s = t[1:t.rindex(b")")]
+            texts.append(s.decode("utf-8", "ignore").replace("\\(", "(").replace("\\)", ")"))
+        for arr in re.findall(rb"\[(.*?)\]\s*TJ", data, re.S):
+            texts.append("".join(x.decode("utf-8","ignore") for x in re.findall(rb"\((?:\\.|[^()\\])*\)", arr)))
+        if sum(len(x) for x in texts) > 400000: break
+    return meta, " ".join(texts)[:400000]
+def mobi_title(raw):
+    try:
+        name_len = struct.unpack(">I", raw[0x54:0x58])[0]
+        name_off = struct.unpack(">I", raw[0x50:0x54])[0]
+        return raw[name_off:name_off+name_len].decode("utf-8", "ignore").strip()
+    except Exception: return ""
+def chapters_from_text(text):
+    parts = re.split(r"\n(?=(?:chapter|CHAPTER|Chapter)\s+[\dIVXLC]+\b)", text or "")
+    chapters = []
+    for i, p in enumerate(parts):
+        p = p.strip()
+        if not p: continue
+        lines = [l.strip() for l in p.splitlines() if l.strip()]
+        title = lines[0][:100] if lines and len(lines[0]) < 100 else f"Part {i+1}"
+        chapters.append({"title": title, "html": "".join(f"<p>{html.escape(l)}</p>" for l in lines)})
+    if not chapters and text.strip():
+        chapters = [{"title": "Book", "html": "".join(f"<p>{html.escape(l)}</p>" for l in text.splitlines() if l.strip())}]
+    return chapters
+def _pdf_escape(s):
+    return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+def build_pdf(pages):
+    """pages: list of (width_pt, height_pt, content_stream_bytes, extra_objects)
+    extra_objects: list of (dict_bytes, stream_bytes_or_None) referenced from
+    the content as /Im1.. /ImN in order. Returns PDF bytes."""
+    objects = []  # bytes per object, 1-based
+    def add(body): objects.append(body); return len(objects)
+    font_id = None
+    page_ids = []
+    # reserve: 1 catalog, 2 pages, 3 font; fill later
+    objects = [b"", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for (w, h, content, extras) in pages:
+        xobjs = ""
+        for i, (d, stream) in enumerate(extras):
+            if stream is not None:
+                body = d + b"\nstream\n" + stream + b"\nendstream"
+            else:
+                body = d
+            oid = add(body)
+            xobjs += f" /Im{i+1} {oid} 0 R"
+        content_id = add(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+        page = (f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] "
+                f"/Resources << /Font << /F1 3 0 R >>"
+                + (f" /XObject <<{xobjs} >>" if xobjs else "")
+                + f" >> /Contents {content_id} 0 R >>").encode()
+        page_ids.append(add(page))
+    kids = " ".join(f"{i} 0 R" for i in page_ids)
+    objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    objects[1] = f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode()
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects)+1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return bytes(out)
+
+def text_to_pdf(text, title=""):
+    """Plain text -> clean A4 PDF (Helvetica). Non-Latin letters (Pashto /
+    Dari script) cannot be drawn by this simple writer and become '?':
+    the generators write in English, which is what scholarships ask for."""
+    lines = []
+    if title:
+        lines.append((title, 16, True)); lines.append(("", 11, False))
+    for para in str(text or "").split("\n"):
+        if not para.strip():
+            lines.append(("", 11, False)); continue
+        # wrap at ~92 chars for 11pt Helvetica on A4
+        words, cur = para.split(), ""
+        for wd in words:
+            if len(cur) + len(wd) + 1 > 92 and cur:
+                lines.append((cur, 11, False)); cur = wd
+            else:
+                cur = (cur + " " + wd).strip()
+        if cur: lines.append((cur, 11, False))
+    pages, cur, y = [], [], 800
+    for (line, size, bold) in lines:
+        step = 22 if bold else 15
+        if y - step < 50:
+            pages.append(cur); cur, y = [], 800
+        safe = line.encode("latin-1", "replace").decode("latin-1")
+        cur.append(f"BT /F1 {size} Tf 50 {y} Td ({_pdf_escape(safe)}) Tj ET")
+        y -= step
+    pages.append(cur)
+    return build_pdf([(595, 842, "\n".join(p).encode("latin-1"), []) for p in pages])
+
+def jpeg_size(raw):
+    """(width, height, components) from a JPEG SOF marker, or None."""
+    if raw[:2] != b"\xff\xd8": return None
+    i = 2
+    while i + 9 < len(raw):
+        if raw[i] != 0xFF: i += 1; continue
+        marker = raw[i+1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", raw[i+5:i+9])
+            return w, h, raw[i+9]
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2; continue
+        length = struct.unpack(">H", raw[i+2:i+4])[0]
+        i += 2 + length
+    return None
+
+def png_decode_rgb(raw):
+    """Decode an 8-bit non-interlaced PNG to (w, h, rgb_bytes).
+    Supports colour types 0 (grey), 2 (RGB), 3 (palette), 4 (grey+alpha),
+    6 (RGBA). Alpha is flattened onto white. Raises ApiError otherwise."""
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ApiError(400, "That file is not a PNG image.")
+    pos, idat, plte, trns = 8, b"", None, None
+    w = h = bit_depth = color_type = interlace = None
+    while pos + 8 <= len(raw):
+        length = struct.unpack(">I", raw[pos:pos+4])[0]
+        ctype = raw[pos+4:pos+8]
+        data = raw[pos+8:pos+8+length]
+        if ctype == b"IHDR":
+            w, h, bit_depth, color_type, _c, _f, interlace = struct.unpack(">IIBBBBB", data)
+        elif ctype == b"PLTE": plte = data
+        elif ctype == b"tRNS": trns = data
+        elif ctype == b"IDAT": idat += data
+        elif ctype == b"IEND": break
+        pos += 12 + length
+    if bit_depth != 8 or interlace:
+        raise ApiError(400, "This PNG type is not supported here. Open it in the "
+                            "Image Tools and save it as JPG first, then make the PDF.")
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color_type)
+    if not channels:
+        raise ApiError(400, "This PNG type is not supported here. Save it as JPG first.")
+    try:
+        scan = zlib.decompress(idat)
+    except Exception:
+        raise ApiError(400, "That PNG file looks damaged.")
+    stride = w * channels
+    out_rows, prev, p = [], bytearray(stride), 0
+    for _y in range(h):
+        ftype = scan[p]; p += 1
+        row = bytearray(scan[p:p+stride]); p += stride
+        for i in range(stride):
+            a = row[i-channels] if i >= channels else 0
+            b = prev[i]
+            c = prev[i-channels] if i >= channels else 0
+            if ftype == 1: row[i] = (row[i] + a) & 0xFF
+            elif ftype == 2: row[i] = (row[i] + b) & 0xFF
+            elif ftype == 3: row[i] = (row[i] + (a + b) // 2) & 0xFF
+            elif ftype == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        out_rows.append(bytes(row)); prev = row
+    rgb = bytearray(w * h * 3)
+    for y, row in enumerate(out_rows):
+        for x in range(w):
+            src = row[x*channels:(x+1)*channels]
+            if color_type == 0: r = g = bch = src[0]
+            elif color_type == 3:
+                idx = src[0] * 3
+                r, g, bch = (plte[idx], plte[idx+1], plte[idx+2]) if plte and idx+2 < len(plte) else (255, 255, 255)
+            elif color_type == 2: r, g, bch = src
+            elif color_type == 4:
+                a = src[1] / 255; r = g = bch = int(src[0] * a + 255 * (1 - a))
+            else:
+                a = src[3] / 255
+                r, g, bch = (int(src[i] * a + 255 * (1 - a)) for i in range(3))
+            o = (y * w + x) * 3
+            rgb[o], rgb[o+1], rgb[o+2] = r, g, bch
+    return w, h, bytes(rgb)
+
+PAGE_SIZES = {"A4": (595, 842), "Letter": (612, 792)}
+def images_to_pdf(images, page_size="A4"):
+    """images: list of raw bytes (JPEG or PNG). One image per page, fitted
+    inside the page with a small margin, keeping its shape."""
+    pw, ph = PAGE_SIZES.get(page_size, PAGE_SIZES["A4"])
+    pages = []
+    for raw in images:
+        js = jpeg_size(raw)
+        if js:
+            w, h, comp = js
+            space = "/DeviceGray" if comp == 1 else "/DeviceRGB" if comp == 3 else "/DeviceCMYK"
+            extra = (f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} "
+                     f"/ColorSpace {space} /BitsPerComponent 8 /Filter /DCTDecode "
+                     f"/Length {len(raw)} >>").encode()
+            stream = raw
+        elif raw[:8] == b"\x89PNG\r\n\x1a\n":
+            w, h, rgb = png_decode_rgb(raw)
+            comp_data = zlib.compress(rgb, 6)
+            extra = (f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} "
+                     f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode "
+                     f"/Length {len(comp_data)} >>").encode()
+            stream = comp_data
+        else:
+            raise ApiError(400, "Only JPG and PNG images can go into a PDF here. "
+                                "Convert the file in the Image Tools first.")
+        margin = 36
+        scale = min((pw - 2 * margin) / w, (ph - 2 * margin) / h)
+        dw, dh = round(w * scale, 2), round(h * scale, 2)
+        x, y = round((pw - dw) / 2, 2), round((ph - dh) / 2, 2)
+        content = f"q {dw} 0 0 {dh} {x} {y} cm /Im1 Do Q".encode()
+        pages.append((pw, ph, content, [(extra, stream)]))
+    if not pages:
+        raise ApiError(400, "Choose at least one image first.")
+    return build_pdf(pages)
+
+# ------------------------------------------- merge / split (simple PDFs)
+# Works on ordinary PDFs whose objects are stored plainly (most PDFs made
+# by scanners, Word export and this app). Encrypted PDFs and PDFs with
+# compressed object streams are refused with a clear message instead of
+# producing a broken file.
+def _pdf_objects(raw):
+    if not raw.startswith(b"%PDF"):
+        raise ApiError(400, "That file is not a PDF.")
+    if b"/Encrypt" in raw:
+        raise ApiError(400, "That PDF is password-protected, so it cannot be merged "
+                            "or split here. Remove its password first.")
+    if b"/ObjStm" in raw:
+        raise ApiError(400, "That PDF uses compressed objects, which this simple tool "
+                            "cannot read. It works with PDFs from scanners, Word "
+                            "export, and this app.")
+    objs = {}
+    for m in re.finditer(rb"(\d+)\s+(\d+)\s+obj\b", raw):
+        num = int(m.group(1))
+        end = raw.find(b"endobj", m.end())
+        if end < 0: continue
+        objs[num] = raw[m.end():end].strip(b"\r\n")
+    if not objs:
+        raise ApiError(400, "No readable pages were found in that PDF.")
+    return objs
+
+def _obj_dict_part(body):
+    i = body.find(b"stream")
+    return body if i < 0 else body[:i]
+
+def _pdf_pages(raw):
+    objs = _pdf_objects(raw)
+    pages = []
+    for num, body in objs.items():
+        d = _obj_dict_part(body)
+        if re.search(rb"/Type\s*/Page(?![a-zA-Z])", d):
+            pages.append(num)
+    # Order pages by the /Kids list of the Pages tree when we can find it.
+    for num, body in objs.items():
+        d = _obj_dict_part(body)
+        if re.search(rb"/Type\s*/Pages(?![a-zA-Z])", d):
+            kids = re.search(rb"/Kids\s*\[([^\]]*)\]", d)
+            if kids:
+                order = [int(x) for x in re.findall(rb"(\d+)\s+\d+\s+R", kids.group(1))]
+                flat = []
+                def walk(n, depth=0):
+                    if depth > 8 or n not in objs: return
+                    dd = _obj_dict_part(objs[n])
+                    if re.search(rb"/Type\s*/Page(?![a-zA-Z])", dd):
+                        flat.append(n); return
+                    km = re.search(rb"/Kids\s*\[([^\]]*)\]", dd)
+                    if km:
+                        for k in re.findall(rb"(\d+)\s+\d+\s+R", km.group(1)):
+                            walk(int(k), depth + 1)
+                for n in order: walk(n)
+                if flat: pages = flat
+            break
+    if not pages:
+        raise ApiError(400, "No pages were found in that PDF.")
+    return objs, pages
+
+def _extract_entry(dict_bytes, key):
+    """Extract '/Key value' where value is a <<dict>>, [array], /Name,
+    number or 'N G R' reference. Returns bytes or None."""
+    m = re.search(rb"/" + key + rb"(?![a-zA-Z])\s*", dict_bytes)
+    if not m: return None
+    i = m.end()
+    if dict_bytes[i:i+2] == b"<<":
+        depth, j = 0, i
+        while j < len(dict_bytes) - 1:
+            if dict_bytes[j:j+2] == b"<<": depth += 1; j += 2
+            elif dict_bytes[j:j+2] == b">>":
+                depth -= 1; j += 2
+                if depth == 0: break
+            else: j += 1
+        return dict_bytes[i:j]
+    if dict_bytes[i:i+1] == b"[":
+        j = dict_bytes.find(b"]", i)
+        return dict_bytes[i:j+1] if j >= 0 else None
+    m2 = re.match(rb"(\d+\s+\d+\s+R|/[^\s<>\[\]/]+|[\d.\-]+)", dict_bytes[i:])
+    return m2.group(1) if m2 else None
+
+def merge_split_pdf(sources, rotations=None):
+    """sources: list of (raw_bytes, page_indexes_or_None_for_all).
+    rotations: optional {output_page_index_0based: degrees} or list of
+    degrees aligned with output pages; injects/replaces /Rotate.
+    Returns a new PDF with those pages, copying every object they use."""
+    new_objects = [b"", b""]  # 1 catalog, 2 pages
+    page_new_ids = []
+    def rotation_for(out_index):
+        if not rotations: return 0
+        try:
+            deg = rotations.get(out_index, rotations.get(str(out_index), 0)) \
+                if isinstance(rotations, dict) else rotations[out_index]
+        except Exception:
+            return 0
+        try: return int(deg) % 360
+        except Exception: return 0
+    for raw, wanted in sources:
+        objs, pages = _pdf_pages(raw)
+        if wanted is not None:
+            chosen = []
+            for idx in wanted:
+                if idx < 0 or idx >= len(pages):
+                    raise ApiError(400, f"Page {idx+1} does not exist — that PDF has "
+                                        f"{len(pages)} page(s).")
+                chosen.append(pages[idx])
+            pages = chosen
+        id_map = {}
+        def copy_obj(num):
+            if num in id_map: return id_map[num]
+            if num not in objs:
+                raise ApiError(400, "That PDF is missing a piece, so it cannot be "
+                                    "merged or split here.")
+            new_objects.append(b"")  # reserve id first (circular refs)
+            new_id = len(new_objects)
+            id_map[num] = new_id
+            body = objs[num]
+            d, rest = _obj_dict_part(body), body[len(_obj_dict_part(body)):]
+            def repl(m):
+                return f"{copy_obj(int(m.group(1)))} 0 R".encode()
+            d2 = re.sub(rb"(\d+)\s+\d+\s+R", repl, d)
+            new_objects[new_id - 1] = d2 + rest
+            return new_id
+        for pnum in pages:
+            body = objs[pnum]
+            d = _obj_dict_part(body)
+            # inherit Resources / MediaBox / Rotate from the parent if absent
+            parent_m = re.search(rb"/Parent\s+(\d+)\s+\d+\s+R", d)
+            extra = b""
+            if parent_m and int(parent_m.group(1)) in objs:
+                pd = _obj_dict_part(objs[int(parent_m.group(1))])
+                for key in (b"Resources", b"MediaBox", b"Rotate"):
+                    if not _extract_entry(d, key):
+                        val = _extract_entry(pd, key)
+                        if val: extra += b" /" + key + b" " + val
+            if extra:
+                # inject before the closing >> of the page dict
+                close = d.rfind(b">>")
+                if close >= 0:
+                    objs = dict(objs)
+                    objs[pnum] = d[:close] + extra + b" " + d[close:] + body[len(d):]
+            new_id = copy_obj(pnum)
+            # point /Parent at our new Pages object
+            body2 = new_objects[new_id - 1]
+            body2 = re.sub(rb"/Parent\s+\d+\s+\d+\s+R", b"/Parent 2 0 R", body2, count=1)
+            if b"/Parent" not in _obj_dict_part(body2):
+                close = body2.rfind(b">>", 0, len(_obj_dict_part(body2)))
+                if close >= 0:
+                    body2 = body2[:close] + b" /Parent 2 0 R " + body2[close:]
+            deg = rotation_for(len(page_new_ids))
+            if deg:
+                dpart = _obj_dict_part(body2)
+                rest = body2[len(dpart):]
+                if re.search(rb"/Rotate\s+-?\d+", dpart):
+                    dpart = re.sub(rb"/Rotate\s+-?\d+",
+                                   f"/Rotate {deg}".encode(), dpart, count=1)
+                else:
+                    close = dpart.rfind(b">>")
+                    if close >= 0:
+                        dpart = dpart[:close] + f" /Rotate {deg} ".encode() + dpart[close:]
+                body2 = dpart + rest
+            new_objects[new_id - 1] = body2
+            page_new_ids.append(new_id)
+    if not page_new_ids:
+        raise ApiError(400, "Choose at least one page first.")
+    kids = " ".join(f"{i} 0 R" for i in page_new_ids)
+    new_objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    new_objects[1] = f"<< /Type /Pages /Kids [{kids}] /Count {len(page_new_ids)} >>".encode()
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, body in enumerate(new_objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(new_objects)+1}\n".encode() + b"0000000000 65535 f \n"
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(new_objects)+1} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return bytes(out)
+
+def pdf_page_count(raw):
+    return len(_pdf_pages(raw)[1])
+
+def _pdf_stream_bytes(body):
+    i = body.find(b"stream")
+    if i < 0: return b""
+    start = i + len(b"stream")
+    if body[start:start+2] == b"\r\n": start += 2
+    elif body[start:start+1] in (b"\n", b"\r"): start += 1
+    m = re.search(rb"/Length\s+(\d+)", body[:i])
+    if m:
+        return body[start:start + int(m.group(1))]
+    end = body.rfind(b"endstream")
+    return body[start:end].strip(b"\r\n") if end > start else b""
+
+def pdf_blank_pages(raw):
+    """0-based indexes of pages that look blank: tiny/empty content stream,
+    no text-showing operator, and no XObject (image) on the page."""
+    objs, pages = _pdf_pages(raw)
+    blank = []
+    for idx, pnum in enumerate(pages):
+        body = objs[pnum]
+        d = _obj_dict_part(body)
+        if b"/XObject" in d:
+            continue
+        content = b""
+        cm = re.search(rb"/Contents\s+(\d+)\s+\d+\s+R", d)
+        arr = re.search(rb"/Contents\s*\[([^\]]*)\]", d)
+        refs = []
+        if arr: refs = [int(x) for x in re.findall(rb"(\d+)\s+\d+\s+R", arr.group(1))]
+        elif cm: refs = [int(cm.group(1))]
+        for ref in refs:
+            if ref in objs:
+                content += _pdf_stream_bytes(objs[ref])
+        stripped = re.sub(rb"\s+", b"", content)
+        has_text = bool(re.search(rb"\b(Tj|TJ|Do|sh)\b", content))
+        if not has_text and len(stripped) < 50:
+            blank.append(idx)
+    return blank
+
+# ------------------------------------------------------------ pack export
+
+# ---------- dictionary: offline glossary + online lookup + local cache ----------
+_GLOSSARY = None
+def glossary():
+    global _GLOSSARY
+    if _GLOSSARY is None:
+        try:
+            with open(os.path.join(ROOT, "server", "glossary.json"), encoding="utf-8") as f:
+                _GLOSSARY = json.load(f)
+        except Exception:
+            _GLOSSARY = {}
+    return _GLOSSARY
+def _fetch_json(url, timeout=6):
+    req = urllib.request.Request(url, headers={"User-Agent": "LumenBooks/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "ignore"))
+def _translate_online(text, target):
+    # Free no-key endpoints; whichever answers first wins.
+    try:
+        d = _fetch_json("https://api.mymemory.translated.net/get?q=" +
+                        urlquote(text) + f"&langpair=en%7C{target}")
+        t = (d.get("responseData") or {}).get("translatedText") or ""
+        if t and "MYMEMORY WARNING" not in t and "INVALID" not in t.upper():
+            return t.strip()
+    except Exception:
+        pass
+    try:
+        d = _fetch_json("https://translate.googleapis.com/translate_a/single?client=gtx"
+                        f"&sl=en&tl={target}&dt=t&q=" + urlquote(text))
+        t = "".join(seg[0] for seg in d[0] if seg and seg[0])
+        if t: return t.strip()
+    except Exception:
+        pass
+    return ""
+def _ai_dictionary(c, word):
+    """Optional user API key (Gemini / OpenAI-compatible) for better meanings."""
+    key = read_api_key()
+    if not key: return None
+    st = get_settings(c)
+    provider = st.get("dict_provider") or "gemini"
+    prompt = (f'For the English word "{word}", reply with ONLY a JSON object: '
+              '{"en":"simple English meaning for a learner","ps":"Pashto meaning in Pashto script",'
+              '"ur":"Urdu meaning in Urdu script","phonetic":"pronunciation",'
+              '"example":"one short simple example sentence"}')
+    try:
+        if provider == "gemini":
+            model = st.get("dict_model") or "gemini-2.0-flash"
+            url = (f"https://generativelanguage.googleapis.com/v1beta/models/{model}"
+                   f":generateContent?key={urlquote(key)}")
+            body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+            req = urllib.request.Request(url, data=body,
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                data = json.loads(r.read().decode("utf-8", "ignore"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+        else:
+            base = (st.get("dict_base_url") or "https://api.openai.com/v1").rstrip("/")
+            model = st.get("dict_model") or "gpt-4o-mini"
+            body = json.dumps({"model": model, "messages": [
+                {"role": "user", "content": prompt}], "temperature": 0.2}).encode()
+            req = urllib.request.Request(base + "/chat/completions", data=body, headers={
+                "Content-Type": "application/json", "Authorization": "Bearer " + key})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                data = json.loads(r.read().decode("utf-8", "ignore"))
+            text = data["choices"][0]["message"]["content"]
+        m = re.search(r"\{.*\}", text, re.S)
+        if not m: return None
+        d = json.loads(m.group(0))
+        if not (d.get("en") or d.get("ps") or d.get("ur")): return None
+        return {"word": word, "en": d.get("en", ""), "ps": d.get("ps", ""),
+                "ur": d.get("ur", ""), "phonetic": d.get("phonetic", ""),
+                "example": d.get("example", ""), "source": "ai"}
+    except Exception:
+        return None
+def dictionary_lookup(c, word):
+    word = re.sub(r"[^A-Za-z'\-]", "", (word or "").strip().lower()).strip("'-")
+    if not word or len(word) > 40:
+        raise ApiError(400, "Select one English word first.")
+    row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
+    if row and (row["source"] == "ai" or not read_api_key()):
+        d = dict(row); d["word"] = word; d["cached"] = True; return d
+    ai = _ai_dictionary(c, word)
+    if ai:
+        c.execute("INSERT OR REPLACE INTO dictionary_cache VALUES(?,?,?,?,?,?,?,?)",
+                  (word, ai["en"], ai["ps"], ai["ur"], ai["phonetic"], ai["example"], "ai", now_iso()))
+        return ai
+    if row:
+        d = dict(row); d["word"] = word; d["cached"] = True; return d
+    g = glossary().get(word)
+    if g:
+        d = {"word": word, "en": g.get("en", ""), "ps": g.get("ps", ""), "ur": g.get("ur", ""),
+             "phonetic": g.get("phonetic", ""), "example": g.get("ex", ""), "source": "glossary"}
+        c.execute("INSERT OR REPLACE INTO dictionary_cache VALUES(?,?,?,?,?,?,?,?)",
+                  (word, d["en"], d["ps"], d["ur"], d["phonetic"], d["example"], "glossary", now_iso()))
+        return d
+    # online: English meaning + Pashto + Urdu (only when internet is available)
+    en = phonetic = example = ""
+    try:
+        data = _fetch_json("https://api.dictionaryapi.dev/api/v2/entries/en/" + urlquote(word))
+        entry = data[0]
+        phonetic = entry.get("phonetic") or ""
+        for meaning in entry.get("meanings", []):
+            for dfn in meaning.get("definitions", []):
+                if dfn.get("definition") and not en: en = dfn["definition"]
+                if dfn.get("example") and not example: example = dfn["example"]
+            if en and example: break
+    except Exception:
+        pass
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        f_ps = ex.submit(_translate_online, word, "ps")
+        f_ur = ex.submit(_translate_online, word, "ur")
+        ps, ur = f_ps.result(), f_ur.result()
+    if not en and not ps and not ur:
+        raise ApiError(404, f"No meaning found for “{word}”. It is not in the offline glossary, "
+                            "and online lookup needs internet. Connect to internet once and "
+                            "the word will be saved for offline use.")
+    d = {"word": word, "en": en, "ps": ps, "ur": ur, "phonetic": phonetic,
+         "example": example, "source": "online"}
+    c.execute("INSERT OR REPLACE INTO dictionary_cache VALUES(?,?,?,?,?,?,?,?)",
+              (word, en, ps, ur, phonetic, example, "online", now_iso()))
+    return d
+
+# ---------- books ----------
+def pdf_embedded_cover(raw):
+    """Fallback: largest portrait JPEG (DCTDecode) embedded in the PDF.
+    The browser pdf.js renderer replaces this with true page 1 when it can."""
+    best = None
+    for m in re.finditer(rb"/Subtype\s*/Image", raw):
+        start = raw.rfind(b"<<", 0, m.start())
+        sidx = raw.find(b"stream", m.end())
+        if start < 0 or sidx < 0 or sidx - m.end() > 4000: continue
+        dic = raw[start:sidx]
+        if b"DCTDecode" not in dic: continue
+        wm = re.search(rb"/Width\s+(\d+)", dic); hm = re.search(rb"/Height\s+(\d+)", dic)
+        if not wm or not hm: continue
+        w, h = int(wm.group(1)), int(hm.group(1))
+        if w < 300 or h < 400 or h < w * 1.05: continue
+        data_start = sidx + 6
+        if raw[data_start:data_start+2] == b"\r\n": data_start += 2
+        elif raw[data_start:data_start+1] in (b"\n", b"\r"): data_start += 1
+        end = raw.find(b"endstream", data_start)
+        if end < 0: continue
+        img = raw[data_start:end].strip(b"\r\n")
+        if img[:3] != b"\xff\xd8\xff" or len(img) < 8000: continue
+        if best is None or w * h > best[0]: best = (w * h, img)
+    return (best[1], ".jpg") if best else None
+def book_dict(c, r):
+    d = dict(r); d.pop("content_text", None)
+    d["shelves"] = [x["name"] for x in c.execute(
+        "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?", (r["id"],))]
+    d["notes_count"] = c.execute("SELECT COUNT(*) n FROM notes WHERE book_id=?", (r["id"],)).fetchone()["n"]
+    try: d["position"] = json.loads(d.get("position") or "{}")
+    except Exception: d["position"] = {}
+    return d
+def import_book(c, user, item):
+    name = safe_name(item.get("name") or "book")
+    ext = os.path.splitext(name)[1].lower().lstrip(".")
+    if ext not in FORMATS: raise ApiError(400, f"Unsupported file type: {name}. Use PDF, EPUB, TXT, DOCX or MOBI.")
+    try: raw = base64.b64decode(item.get("data") or "", validate=False)
+    except Exception: raise ApiError(400, f"Could not read {name}.")
+    if not raw: raise ApiError(400, f"{name} is empty.")
+    if len(raw) > MAX_UPLOAD: raise ApiError(400, f"{name} is too large (max 200 MB).")
+    meta, content, pages, cover = {}, "", 0, None
+    try:
+        if ext == "epub":
+            meta, chapters, cover = epub_parse(raw)
+            content = " ".join(strip_tags(ch["html"]) for ch in chapters)[:400000]
+            pages = len(chapters)
+        elif ext == "docx":
+            meta, paras = docx_parse(raw); content = "\n".join(paras)[:400000]
+            pages = max(1, len(content) // 1800)
+        elif ext == "txt":
+            content = raw.decode("utf-8", "ignore")[:400000]; pages = max(1, len(content) // 1800)
+        elif ext == "pdf":
+            if raw[:4] != b"%PDF": raise ApiError(400, f"{name} is not a real PDF file.")
+            meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
+            cover = pdf_embedded_cover(raw)
+        elif ext in ("mobi", "azw3"):
+            t = mobi_title(raw)
+            if t: meta["title"] = t
+    except ApiError: raise
+    except Exception:
+        meta = meta or {}
+    title = (meta.get("title") or "").strip() or clean_title_from_filename(name)
+    stored = f"{secrets.token_hex(8)}_{name}"
+    with open(os.path.join(FILES_DIR, stored), "wb") as f: f.write(raw)
+    cover_name, cover_source = "", ""
+    if cover:
+        cover_source = "epub" if ext == "epub" else "pdf-image"
+        cover_name = f"cover_{secrets.token_hex(6)}{cover[1]}"
+        with open(os.path.join(FILES_DIR, cover_name), "wb") as f: f.write(cover[0])
+    cur = c.execute("""INSERT INTO books(title,author,publisher,year,isbn,language,genre,description,format,
+      file_name,stored_name,cover_name,cover_source,file_size,pages,content_text,added_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+      (title, meta.get("author",""), meta.get("publisher",""), meta.get("year",""), meta.get("isbn",""),
+       meta.get("language",""), item.get("genre",""), meta.get("description",""), ext, name, stored,
+       cover_name, cover_source, len(raw), pages, content, now_iso()))
+    log_activity(c, f"Imported “{title}”")
+    return cur.lastrowid
+def book_file_path(r): return os.path.join(FILES_DIR, r["stored_name"])
+def read_book_content(c, r):
+    path = book_file_path(r)
+    if not os.path.exists(path): raise ApiError(404, "Book file is missing from the library folder.")
+    raw = open(path, "rb").read()
+    if r["format"] == "epub":
+        _, chapters, _ = epub_parse(raw); return {"kind": "chapters", "chapters": chapters}
+    if r["format"] == "docx":
+        _, paras = docx_parse(raw); return {"kind": "chapters", "chapters": chapters_from_text("\n".join(paras))}
+    if r["format"] == "txt":
+        return {"kind": "chapters", "chapters": chapters_from_text(raw.decode("utf-8", "ignore"))}
+    if r["format"] == "pdf":
+        return {"kind": "pdf", "pages": r["pages"], "text": (r["content_text"] or "")[:200000]}
+    return {"kind": "unsupported", "message": "MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}
+def dashboard(c):
+    books = c.execute("SELECT * FROM books").fetchall()
+    today = kabul_today()
+    week_ago = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    mins_today = c.execute("SELECT COALESCE(SUM(minutes),0) m FROM reading_sessions WHERE day=?", (today,)).fetchone()["m"]
+    mins_week = c.execute("SELECT COALESCE(SUM(minutes),0) m FROM reading_sessions WHERE day>=?", (week_ago,)).fetchone()["m"]
+    days = {r["day"] for r in c.execute("SELECT DISTINCT day FROM reading_sessions WHERE minutes>0")}
+    streak, d = 0, date.fromisoformat(today)
+    if d.isoformat() not in days: d -= timedelta(days=1)
+    while d.isoformat() in days: streak += 1; d -= timedelta(days=1)
+    daily = []
+    for i in range(6, -1, -1):
+        day = (date.fromisoformat(today) - timedelta(days=i)).isoformat()
+        m = c.execute("SELECT COALESCE(SUM(minutes),0) m FROM reading_sessions WHERE day=?", (day,)).fetchone()["m"]
+        daily.append({"day": day, "minutes": round(m, 1)})
+    s = get_settings(c)
+    return {"total": len(books), "reading": sum(1 for b in books if b["status"]=="reading"),
+      "completed": sum(1 for b in books if b["status"]=="completed"),
+      "favorites": sum(1 for b in books if b["favorite"]),
+      "minutes_today": round(mins_today,1), "minutes_week": round(mins_week,1),
+      "minutes_total": round(c.execute("SELECT COALESCE(SUM(minutes),0) m FROM reading_sessions").fetchone()["m"],1),
+      "pages_read": c.execute("SELECT COALESCE(SUM(pages),0) p FROM reading_sessions").fetchone()["p"],
+      "streak": streak, "daily": daily,
+      "goal_minutes": int(s.get("daily_goal_minutes") or 30), "goal_pages": int(s.get("daily_goal_pages") or 20),
+      "activity": [dict(r) for r in c.execute("SELECT * FROM activity ORDER BY id DESC LIMIT 12")]}
+DEMO_BOOKS = [
+ ("The Art of Focus (DEMO)", "Demo Author", "Personal Development", "#7c5cff",
+  "Chapter 1\nAttention is a skill. Like a muscle, it grows when you use it every day in small, honest steps.\nPut the phone in another room. Open one book. Read ten pages. That is enough for today.\nChapter 2\nSmall steps compound. Ten pages a day is more than three thousand pages in a year.\nDo not wait for a perfect day. Begin with the page in front of you.\nChapter 3\nWhen your mind wanders, notice it kindly and return to the sentence. Returning is the exercise.\nFocus is not force. Focus is returning, again and again."),
+ ("Computer Science Basics (DEMO)", "Demo Author", "Computer Science", "#0ea5e9",
+  "Chapter 1\nA computer follows instructions. A program is a list of instructions written so clearly that a machine can follow them.\nVariables remember values. Loops repeat work. Conditions choose a path.\nChapter 2\nData structures organize information: lists, dictionaries, stacks and queues.\nChoose the structure that makes the next step simple.\nChapter 3\nGood programmers read more code than they write. Read, test small pieces, and improve step by step."),
+ ("English Stories for Learners (DEMO)", "Demo Author", "English Learning", "#10b981",
+  "Chapter 1\nAli woke before the sun. He made tea, opened his notebook, and wrote three new English words.\nHe read them aloud. He made a sentence with each word. Then he smiled and began his day.\nChapter 2\nAt the market, Ali asked for bread in English. The shopkeeper understood him.\nSmall courage, used every day, becomes confidence.\nChapter 3\nIn the evening Ali read one short story. He did not understand every word, but he understood the heart of it.\nThat is how reading grows."),
+]
+def load_demo(c, user):
+    if c.execute("SELECT COUNT(*) n FROM books WHERE demo=1").fetchone()["n"]:
+        raise ApiError(400, "Demonstration books are already loaded.")
+    ids = []
+    for title, author, genre, color, text in DEMO_BOOKS:
+        stored = f"demo_{secrets.token_hex(6)}.txt"
+        raw = text.encode()
+        with open(os.path.join(FILES_DIR, stored), "wb") as f: f.write(raw)
+        cur = c.execute("""INSERT INTO books(title,author,genre,description,format,file_name,stored_name,
+          file_size,pages,content_text,demo,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)""",
+          (title, author, genre, "Demonstration book — delete it any time. Clean demo before real library counts matter.",
+           "txt", title + ".txt", stored, len(raw), 3, text, now_iso()))
+        ids.append(cur.lastrowid)
+        shelf = c.execute("SELECT id FROM shelves WHERE name=?", (genre,)).fetchone()
+        if shelf: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (cur.lastrowid, shelf["id"]))
+    c.execute("UPDATE books SET status='reading', progress=35 WHERE id=?", (ids[0],))
+    c.execute("UPDATE books SET favorite=1 WHERE id=?", (ids[1],))
+    log_activity(c, "Loaded demonstration books")
+    return ids
+def clear_demo(c, user):
+    rows = c.execute("SELECT * FROM books WHERE demo=1").fetchall()
+    for r in rows:
+        for fn in (r["stored_name"], r["cover_name"]):
+            if fn:
+                p = os.path.join(FILES_DIR, fn)
+                if os.path.exists(p): os.remove(p)
+        c.execute("DELETE FROM book_shelves WHERE book_id=?", (r["id"],))
+        c.execute("DELETE FROM notes WHERE book_id=?", (r["id"],))
+    c.execute("DELETE FROM books WHERE demo=1")
+    log_activity(c, "Removed demonstration books")
+    return len(rows)
+# ---------- backup ----------
+def make_backup(c, user, label="manual"):
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    name = f"lumen-backup-{label}-{stamp}.zip"
+    path = os.path.join(BACKUP_DIR, name)
+    c.commit()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(DB_PATH, "lumen.db")
+        for fn in sorted(os.listdir(FILES_DIR)):
+            z.write(os.path.join(FILES_DIR, fn), "files/" + fn)
+    log_activity(c, f"Created backup {name}")
+    return name
+def list_backups():
+    out = []
+    for fn in sorted(os.listdir(BACKUP_DIR), reverse=True):
+        if fn.endswith(".zip"):
+            p = os.path.join(BACKUP_DIR, fn)
+            out.append({"name": fn, "size": os.path.getsize(p),
+                        "modified": datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M")})
+    return out
+def maybe_auto_backup(c, user=None):
+    s = get_settings(c)
+    if s.get("auto_backup_enabled") != "1": return None
+    today = kabul_today()
+    if s.get("auto_backup_last_date") == today: return None
+    try:
+        name = make_backup(c, user, "auto")
+        set_setting(c, "auto_backup_last_date", today); set_setting(c, "auto_backup_last_file", name)
+        autos = [b for b in list_backups() if "-auto-" in b["name"]]
+        for old in autos[30:]:
+            try: os.remove(os.path.join(BACKUP_DIR, old["name"]))
+            except OSError: pass
+        c.commit(); return name
+    except Exception:
+        return None
+def restore_backup(c, user, filename):
+    filename = os.path.basename(filename or "")
+    path = os.path.join(BACKUP_DIR, filename)
+    if not os.path.exists(path): raise ApiError(404, "Backup file not found.")
+    with zipfile.ZipFile(path) as z:
+        if "lumen.db" not in z.namelist(): raise ApiError(400, "This is not a Lumen Books backup.")
+        safety = make_backup(c, user, "before-restore")
+        c.close()
+        with open(DB_PATH, "wb") as f: f.write(z.read("lumen.db"))
+        for n in z.namelist():
+            if n.startswith("files/") and not n.endswith("/"):
+                with open(os.path.join(FILES_DIR, os.path.basename(n)), "wb") as f: f.write(z.read(n))
+    init_db()
+    return safety
+def parse_pages(spec, total):
+    pages = []
+    for part in str(spec or "").split(","):
+        part = part.strip()
+        if not part: continue
+        if "-" in part:
+            a, b = part.split("-", 1); a, b = int(a), int(b)
+            pages += list(range(a-1, b))
+        else: pages.append(int(part)-1)
+    pages = [p for p in pages if 0 <= p < total]
+    if not pages: raise ApiError(400, "Choose valid pages, for example 1-3,5.")
+    return pages
+
+# ---------- HTTP ----------
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send_json(self, obj, code=200):
+        raw = json.dumps(obj).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+    def send_bytes(self, raw, mime, filename=None, inline=True):
+        self.send_response(200); self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(raw)))
+        if filename:
+            disp = "inline" if inline else "attachment"
+            self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
+        self.end_headers(); self.wfile.write(raw)
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 260 * 1024 * 1024: raise ApiError(413, "File too large.")
+        raw = self.rfile.read(n) if n else b"{}"
+        try: return json.loads(raw or b"{}")
+        except Exception: raise ApiError(400, "Bad request data.")
+    def user(self, c):
+        token = (self.headers.get("Authorization") or "").replace("Bearer ", "").strip()
+        if not token:
+            q = parse_qs(urlparse(self.path).query); token = (q.get("token") or [""])[0]
+        r = c.execute("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?", (token,)).fetchone()
+        return dict(r) if r else None
+    def require(self, c):
+        u = self.user(c)
+        if not u: raise ApiError(401, "Please sign in.")
+        return u
+    def do_GET(self): self.handle_req("GET")
+    def do_POST(self): self.handle_req("POST")
+    def handle_req(self, method):
+        parsed = urlparse(self.path); path = parsed.path; q = parse_qs(parsed.query)
+        try:
+            with DB_LOCK:
+                if not path.startswith("/api/"): return self.serve_static(path)
+                c = db()
+                try: self.api(c, method, path, q)
+                finally:
+                    try: c.commit()
+                    except Exception: pass
+                    c.close()
+        except ApiError as e: self.send_json({"error": e.msg}, e.code)
+        except BrokenPipeError: pass
+        except Exception as e: self.send_json({"error": f"Something went wrong: {e}"}, 500)
+    def serve_static(self, path):
+        if path in ("/", ""): path = "/index.html"
+        fp = os.path.normpath(os.path.join(STATIC_DIR, path.lstrip("/")))
+        if not fp.startswith(STATIC_DIR) or not os.path.isfile(fp):
+            fp = os.path.join(STATIC_DIR, "index.html")
+        raw = open(fp, "rb").read()
+        mime = {".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",
+                ".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".png":"image/png",".svg":"image/svg+xml"}.get(
+                os.path.splitext(fp)[1].lower(), "application/octet-stream")
+        self.send_bytes(raw, mime)
+    def api(self, c, method, path, q):
+        data = self.body() if method == "POST" else {}
+        if path == "/api/status":
+            s = get_settings(c)
+            return self.send_json({"setup_done": s.get("setup_done") == "1", "app_name": s.get("app_name"),
+                                   "user": (self.user(c) or {}).get("name")})
+        if path == "/api/setup" and method == "POST":
+            if get_settings(c).get("setup_done") == "1": raise ApiError(400, "Setup is already done. Sign in.")
+            name = (data.get("name") or "Reader").strip(); username = (data.get("username") or "admin").strip()
+            pw = data.get("password") or ""
+            if len(pw) < 4: raise ApiError(400, "Password must be at least 4 characters.")
+            h, salt = hash_password(pw)
+            cur = c.execute("INSERT INTO users(username,name,password_hash,salt,created_at) VALUES(?,?,?,?,?)",
+                            (username, name, h, salt, now_iso()))
+            set_setting(c, "setup_done", "1")
+            if data.get("app_name"): set_setting(c, "app_name", data["app_name"].strip())
+            token = secrets.token_hex(24)
+            c.execute("INSERT INTO sessions VALUES(?,?,?)", (token, cur.lastrowid, now_iso()))
+            maybe_auto_backup(c)
+            return self.send_json({"token": token, "name": name})
+        if path == "/api/login" and method == "POST":
+            r = c.execute("SELECT * FROM users WHERE username=?", ((data.get("username") or "").strip(),)).fetchone()
+            if not r: raise ApiError(401, "Wrong username or password.")
+            h, _ = hash_password(data.get("password") or "", r["salt"])
+            if not secrets.compare_digest(h, r["password_hash"]): raise ApiError(401, "Wrong username or password.")
+            token = secrets.token_hex(24)
+            c.execute("INSERT INTO sessions VALUES(?,?,?)", (token, r["id"], now_iso()))
+            maybe_auto_backup(c, dict(r))
+            return self.send_json({"token": token, "name": r["name"]})
+        user = self.require(c)
+        if path == "/api/logout":
+            token = (self.headers.get("Authorization") or "").replace("Bearer ", "")
+            c.execute("DELETE FROM sessions WHERE token=?", (token,)); return self.send_json({"ok": True})
+        if path == "/api/dashboard":
+            maybe_auto_backup(c, user)
+            return self.send_json({"dashboard": dashboard(c), "settings": public_settings(c)})
+        if path == "/api/books" and method == "GET":
+            rows = c.execute("SELECT * FROM books ORDER BY added_at DESC, id DESC").fetchall()
+            return self.send_json({"books": [book_dict(c, r) for r in rows],
+              "shelves": [dict(r) for r in c.execute("SELECT * FROM shelves ORDER BY name")]})
+        if path == "/api/books/import" and method == "POST":
+            ids, errors = [], []
+            for item in data.get("files") or []:
+                try: ids.append(import_book(c, user, item))
+                except ApiError as e: errors.append(e.msg)
+            if not ids and errors: raise ApiError(400, errors[0])
+            return self.send_json({"imported": ids, "errors": errors})
+        if path == "/api/search":
+            term = f"%{(q.get('q') or [''])[0]}%"
+            rows = c.execute("""SELECT DISTINCT b.* FROM books b LEFT JOIN notes n ON n.book_id=b.id
+              WHERE b.title LIKE ? OR b.author LIKE ? OR b.file_name LIKE ? OR b.genre LIKE ?
+              OR b.content_text LIKE ? OR n.text LIKE ? OR n.quote LIKE ? ORDER BY b.title""",
+              (term,)*7).fetchall()
+            return self.send_json({"books": [book_dict(c, r) for r in rows]})
+        m = re.match(r"^/api/books/(\d+)(?:/(\w+))?$", path)
+        if m:
+            bid, action = int(m.group(1)), m.group(2)
+            r = c.execute("SELECT * FROM books WHERE id=?", (bid,)).fetchone()
+            if not r: raise ApiError(404, "Book not found.")
+            if action is None and method == "GET": return self.send_json({"book": book_dict(c, r)})
+            if action == "file":
+                raw = open(book_file_path(r), "rb").read()
+                return self.send_bytes(raw, detect_mime(raw, r["file_name"]), r["file_name"], inline=True)
+            if action == "download":
+                raw = open(book_file_path(r), "rb").read()
+                return self.send_bytes(raw, detect_mime(raw, r["file_name"]), r["file_name"], inline=False)
+            if action == "cover":
+                if not r["cover_name"]: raise ApiError(404, "No cover image.")
+                raw = open(os.path.join(FILES_DIR, r["cover_name"]), "rb").read()
+                return self.send_bytes(raw, detect_mime(raw, r["cover_name"]))
+            if action == "content":
+                c.execute("UPDATE books SET last_opened=?, status=CASE WHEN status='want' THEN 'reading' ELSE status END WHERE id=?", (now_iso(), bid))
+                return self.send_json(read_book_content(c, r))
+            if action == "update" and method == "POST":
+                fields = ["title","author","publisher","year","isbn","language","genre","description","status","favorite","rating","progress"]
+                sets, vals = [], []
+                for f in fields:
+                    if f in data: sets.append(f"{f}=?"); vals.append(data[f])
+                if "position" in data:
+                    sets.append("position=?"); vals.append(json.dumps(data["position"]))
+                if sets:
+                    vals.append(bid); c.execute(f"UPDATE books SET {','.join(sets)} WHERE id=?", vals)
+                if "shelves" in data:
+                    c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
+                    for name in data["shelves"]:
+                        s = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
+                        if s: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (bid, s["id"]))
+                if data.get("cover_data"):
+                    raw = base64.b64decode(data["cover_data"].split(",")[-1])
+                    if len(raw) > 6 * 1024 * 1024 or detect_mime(raw) not in ("image/png", "image/jpeg", "image/webp"):
+                        raise ApiError(400, "Cover image is not a valid PNG/JPG/WebP image.")
+                    ext = ".png" if raw[:4] == b"\x89PNG" else ".webp" if raw[:4] == b"RIFF" else ".jpg"
+                    cn = f"cover_{secrets.token_hex(6)}{ext}"
+                    open(os.path.join(FILES_DIR, cn), "wb").write(raw)
+                    src = data.get("cover_source") if data.get("cover_source") in ("pdf-page", "upload") else "upload"
+                    old = r["cover_name"]
+                    c.execute("UPDATE books SET cover_name=?, cover_source=? WHERE id=?", (cn, src, bid))
+                    if old and old != cn and os.path.exists(os.path.join(FILES_DIR, old)):
+                        os.remove(os.path.join(FILES_DIR, old))
+                elif data.get("cover_source") in ("failed", "pdf-image-final"):
+                    # Remember a failed render so we do not retry on every load.
+                    if not r["cover_name"] or data["cover_source"] == "pdf-image-final":
+                        c.execute("UPDATE books SET cover_source=? WHERE id=?", (data["cover_source"], bid))
+                r2 = c.execute("SELECT * FROM books WHERE id=?", (bid,)).fetchone()
+                return self.send_json({"book": book_dict(c, r2)})
+            if action == "delete" and method == "POST":
+                for fn in (r["stored_name"], r["cover_name"]):
+                    if fn and os.path.exists(os.path.join(FILES_DIR, fn)): os.remove(os.path.join(FILES_DIR, fn))
+                c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
+                c.execute("DELETE FROM notes WHERE book_id=?", (bid,))
+                c.execute("DELETE FROM books WHERE id=?", (bid,))
+                log_activity(c, f"Deleted “{r['title']}” from library")
+                return self.send_json({"ok": True})
+            if action == "notes" and method == "GET":
+                return self.send_json({"notes": [dict(x) for x in c.execute(
+                    "SELECT * FROM notes WHERE book_id=? ORDER BY page, chapter, id", (bid,))]})
+            if action == "notes" and method == "POST":
+                cur = c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (bid, data.get("kind","note"), int(data.get("page") or 0), int(data.get("chapter") or 0),
+                     data.get("quote",""), data.get("text",""), data.get("color","yellow"), now_iso()))
+                return self.send_json({"id": cur.lastrowid})
+            if action == "export_notes":
+                notes = c.execute("SELECT * FROM notes WHERE book_id=? ORDER BY id", (bid,)).fetchall()
+                lines = [f"# Notes — {r['title']}", f"Author: {r['author']}", ""]
+                for n in notes:
+                    loc = f"page {n['page']}" if n["page"] else (f"chapter {n['chapter']+1}" if n["chapter"] else "")
+                    lines.append(f"## {n['kind'].title()} {loc}".strip())
+                    if n["quote"]: lines.append(f"> {n['quote']}")
+                    if n["text"]: lines.append(n["text"])
+                    lines.append("")
+                fmt = (q.get("format") or ["md"])[0]
+                raw = "\n".join(lines).encode()
+                return self.send_bytes(raw, "text/markdown; charset=utf-8" if fmt=="md" else "text/plain; charset=utf-8",
+                                       safe_name(r["title"]) + f"-notes.{fmt}", inline=False)
+        m = re.match(r"^/api/notes/(\d+)/delete$", path)
+        if m and method == "POST":
+            c.execute("DELETE FROM notes WHERE id=?", (int(m.group(1)),)); return self.send_json({"ok": True})
+        if path == "/api/dictionary":
+            return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
+        if path == "/api/notes/all":
+            rows = c.execute("""SELECT n.*, b.title AS book_title FROM notes n JOIN books b ON b.id=n.book_id
+              ORDER BY n.id DESC""").fetchall()
+            return self.send_json({"notes": [dict(r) for r in rows]})
+        if path == "/api/shelves" and method == "POST":
+            name = (data.get("name") or "").strip()
+            if not name: raise ApiError(400, "Shelf name is empty.")
+            c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)",
+                      (name, data.get("color") or "#7c5cff", now_iso()))
+            return self.send_json({"shelves": [dict(r) for r in c.execute("SELECT * FROM shelves ORDER BY name")]})
+        m = re.match(r"^/api/shelves/(\d+)/delete$", path)
+        if m and method == "POST":
+            c.execute("DELETE FROM book_shelves WHERE shelf_id=?", (int(m.group(1)),))
+            c.execute("DELETE FROM shelves WHERE id=?", (int(m.group(1)),)); return self.send_json({"ok": True})
+        if path == "/api/session" and method == "POST":
+            c.execute("INSERT INTO reading_sessions(book_id,minutes,pages,day,created_at) VALUES(?,?,?,?,?)",
+                      (data.get("book_id"), float(data.get("minutes") or 0), int(data.get("pages") or 0), kabul_today(), now_iso()))
+            return self.send_json({"dashboard": dashboard(c)})
+        if path == "/api/settings" and method == "POST":
+            for k in ("app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages","accent",
+                      "dict_provider","dict_model","dict_base_url"):
+                if k in data: set_setting(c, k, data[k])
+            if data.get("dict_api_key") == "__REMOVE__":
+                write_api_key("")
+            elif data.get("dict_api_key"):
+                write_api_key(str(data["dict_api_key"]))
+            return self.send_json({"settings": public_settings(c)})
+        if path == "/api/dictionary/test" and method == "POST":
+            # Test with the key typed in Settings (not saved yet) or the saved key.
+            saved = read_api_key()
+            try:
+                if data.get("dict_api_key") and data["dict_api_key"] != "__REMOVE__":
+                    write_api_key(str(data["dict_api_key"]))
+                for k in ("dict_provider","dict_model","dict_base_url"):
+                    if k in data: set_setting(c, k, data[k])
+                c.commit()
+                if not read_api_key():
+                    raise ApiError(400, "Paste your API key first, then press Test connection.")
+                probe = _ai_dictionary(c, "habit")
+                if not probe:
+                    raise ApiError(400, "Connection failed. Check the key, model name and internet, then try again.")
+                return self.send_json({"ok": True, "settings": public_settings(c),
+                                       "message": "Connected. Word meanings will now use your API."})
+            except ApiError:
+                raise
+            except Exception as e:
+                raise ApiError(400, f"Connection failed: {e}")
+        if path == "/api/demo/load" and method == "POST":
+            return self.send_json({"ids": load_demo(c, user)})
+        if path == "/api/demo/clear" and method == "POST":
+            return self.send_json({"removed": clear_demo(c, user)})
+        if path == "/api/backup/create" and method == "POST":
+            return self.send_json({"name": make_backup(c, user), "backups": list_backups()})
+        if path == "/api/backup/list":
+            s = get_settings(c)
+            return self.send_json({"backups": list_backups(), "auto_enabled": s.get("auto_backup_enabled")=="1",
+                                   "auto_last": s.get("auto_backup_last_file","")})
+        if path == "/api/backup/restore" and method == "POST":
+            safety = restore_backup(c, user, data.get("name"))
+            return self.send_json({"ok": True, "safety": safety})
+        m = re.match(r"^/api/backup/download/(.+)$", path)
+        if m:
+            fn = os.path.basename(unquote(m.group(1))); p = os.path.join(BACKUP_DIR, fn)
+            if not os.path.exists(p): raise ApiError(404, "Backup not found.")
+            return self.send_bytes(open(p,"rb").read(), "application/zip", fn, inline=False)
+        if path == "/api/tools/pdf" and method == "POST":
+            return self.pdf_tool(c, user, data)
+        raise ApiError(404, "Not found.")
+    def pdf_tool(self, c, user, data):
+        op = data.get("op")
+        def raw_of(bid):
+            r = c.execute("SELECT * FROM books WHERE id=?", (bid,)).fetchone()
+            if not r or r["format"] != "pdf": raise ApiError(400, "Choose a PDF book from your library.")
+            return r, open(book_file_path(r), "rb").read()
+        try:
+            if op == "merge":
+                ids = data.get("book_ids") or []
+                if len(ids) < 2: raise ApiError(400, "Choose at least 2 PDF books to merge.")
+                out = merge_split_pdf([(raw_of(i)[1], None) for i in ids])
+                name = "merged-books.pdf"
+            elif op in ("split","extract","delete","reorder","rotate","insert_blank","compress"):
+                r, raw = raw_of(data.get("book_id")); total = pdf_page_count(raw)
+                if not total: raise ApiError(400, "Could not read this PDF (it may be encrypted or compressed in a way this tool cannot open).")
+                if op == "compress":
+                    out = merge_split_pdf([(raw, None)]); name = safe_name(r["title"]) + "-compressed.pdf"
+                elif op == "rotate":
+                    pages = parse_pages(data.get("pages") or f"1-{total}", total)
+                    deg = int(data.get("degrees") or 90)
+                    out = merge_split_pdf([(raw, None)], rotations={p: deg for p in pages})
+                    name = safe_name(r["title"]) + "-rotated.pdf"
+                elif op == "insert_blank":
+                    at = max(0, min(total, int(data.get("at") or total)))
+                    blank = build_pdf([(595, 842, b"", [])])
+                    out = merge_split_pdf([(raw, list(range(at))), (blank, [0]), (raw, list(range(at, total)))])
+                    name = safe_name(r["title"]) + "-with-blank.pdf"
+                elif op == "reorder":
+                    order = parse_pages(data.get("pages"), total)
+                    out = merge_split_pdf([(raw, order)]); name = safe_name(r["title"]) + "-reordered.pdf"
+                elif op == "delete":
+                    drop = set(parse_pages(data.get("pages"), total))
+                    keep = [p for p in range(total) if p not in drop]
+                    if not keep: raise ApiError(400, "You cannot delete every page.")
+                    out = merge_split_pdf([(raw, keep)]); name = safe_name(r["title"]) + "-edited.pdf"
+                else:
+                    pages = parse_pages(data.get("pages"), total)
+                    out = merge_split_pdf([(raw, pages)])
+                    name = safe_name(r["title"]) + f"-pages-{data.get('pages')}.pdf"
+            else: raise ApiError(400, "Unknown PDF tool.")
+        except ApiError: raise
+        except Exception as e:
+            raise ApiError(400, f"This PDF could not be processed ({e}). Encrypted or compressed-object PDFs are refused instead of making a broken file. Your original is untouched.")
+        if data.get("save_to_library"):
+            item = {"name": name, "data": base64.b64encode(out).decode()}
+            bid = import_book(c, user, item)
+            return self.send_json({"ok": True, "book_id": bid, "name": name, "size": len(out)})
+        return self.send_json({"ok": True, "name": name, "size": len(out),
+                               "data": base64.b64encode(out).decode()})
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int, default=8777)
+    ap.add_argument("--no-browser", action="store_true"); args = ap.parse_args()
+    init_db()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"Lumen Books is running at {url} — keep this window open. Press Ctrl+C to stop.")
+    if not args.no_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try: server.serve_forever()
+    except KeyboardInterrupt: pass
+if __name__ == "__main__":
+    main()
