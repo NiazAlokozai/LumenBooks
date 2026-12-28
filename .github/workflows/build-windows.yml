@@ -48,6 +48,6 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: LumenBooks-Windows-Setup
-          path: ${{ env.DESKTOP_DIR }}/dist/LumenBooks-Setup-*.exe
+          name: AfghanReader-Windows-Setup
+          path: ${{ env.DESKTOP_DIR }}/dist/AfghanReader-Setup-*.exe
           if-no-files-found: error
