@@ -1026,7 +1026,6 @@ function vDashboard(){
   ${strip}
   ${goalHtml(d)}
   ${quoteHtml(d)}
-  ${freeBannerHtml()}
   ${dailyWordHtml()}
   ${cont.length?`<div class="focus-card"><div class="cover-wrap">${coverHtml(cont[0])}</div>
     <div style="flex:1;min-width:0"><div class="dw-label">Continue Reading</div>
@@ -2175,7 +2174,7 @@ function vSettings(){
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
     <p class="muted" style="line-height:1.65">Tap any word while reading: meaning in <b>English, پښتو and اردو</b>,
     with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.
-    Use <b>🔊 Speak</b> to hear the word, and <b>Sentence help</b> to understand the whole sentence word by word.</p></div>
+    Use <b>🔊 Speak</b> to hear the word.</p></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
     <p class="muted" style="line-height:1.65">With <b>Keep me signed in</b> ticked on the sign-in screen, this phone
     stays signed in for 90 days and renews while you use it — no password every time.
@@ -2454,67 +2453,6 @@ function speakWord(){
     if(v)u.voice=v;
     speechSynthesis.speak(u);
   }catch(e){toast("Voice is not available on this device.")}
-}
-async function sentenceHelp(btn){
-  const box=$("#dictSentence");if(!box)return;
-  const sentence=dictSentence||(dictEntry&&dictEntry.example)||"";
-  if(!sentence){box.innerHTML=`<div class="small muted">Select a sentence in the book, then tap a word in it.</div>`;return}
-  if(btn){btn.disabled=true;btn.textContent="Helping…"}
-  const words=[...new Set((sentence.match(/[A-Za-z][A-Za-z'-]*/g)||[])
-    .map(w=>w.toLowerCase()))].slice(0,14);
-  const rows=[];
-  for(const w of words){
-    try{
-      const d=await api("/api/dictionary?word="+encodeURIComponent(w));
-      const e=d.entry;
-      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span dir="rtl">${esc(e.ps||"")}</span><span class="muted">${esc((e.en||"").slice(0,70))}</span></div>`);
-    }catch(e){
-      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span class="muted">—</span><span></span></div>`);
-    }
-  }
-  box.innerHTML=`<div class="dict-ex">“${esc(sentence)}”</div>${rows.join("")}`;
-  if(btn){btn.disabled=false;btn.textContent="Sentence help"}
-  if(typeof applyLanguage==="function")applyLanguage();
-}
-let dictEntry=null, dictSeq=0;
-async function lookupWord(word){
-  word=(word||"").replace(/[’]/g,"'").trim();
-  /* 1-letter words (a, I) are real words too — allow them. */
-  if(!/^[A-Za-z](?:[A-Za-z0-9' ,.!?/-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
-  closeDict();
-  const seq=++dictSeq;
-  const backdrop=document.createElement("div");
-  backdrop.className="dict-backdrop";backdrop.id="dictBackdrop";
-  backdrop.onclick=closeDict;
-  document.body.appendChild(backdrop);
-  const pop=document.createElement("div");
-  pop.className="dict-pop dict-sheet";pop.id="dictPop";
-  pop.setAttribute("role","dialog");pop.setAttribute("aria-label",word);
-  pop.innerHTML=`<div class="dict-grab" aria-hidden="true"></div>
-    <div class="dict-head"><b>${esc(word)}</b>
-    <button class="dict-x" onclick="closeDict()" aria-label="Close">✕</button></div>
-    <div class="dict-body muted">Looking up meaning…</div>`;
-  document.body.appendChild(pop);
-  applyLanguage();
-  wireDictSwipe(pop);
-  try{
-    const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
-    if(seq!==dictSeq||!pop.isConnected)return;
-    dictEntry=d.entry;const e=d.entry;
-    pop.querySelector(".dict-body").innerHTML=`
-      ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
-      ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
-      ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
-      ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
-      ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
-      ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
-      <div class="dict-foot"><span class="small muted">${e.source==="glossary"?"Offline glossary":e.cached?"Saved on this phone":"Online — now saved offline"}</span>
-      <button class="btn ghost" onclick="speakWord()">🔊 Speak</button><button class="btn ghost" onclick="sentenceHelp(this)">Sentence help</button><button class="btn" onclick="saveVocab(this)">Save to Notebook</button><div id="dictSentence" style="flex-basis:100%"></div></div>`;
-    applyLanguage();
-  }catch(err){
-    if(seq!==dictSeq||!pop.isConnected)return;
-    pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
-  }
 }
 function wireDictSwipe(pop){
   /* Swipe the sheet down to close it, like a native Android bottom sheet. */

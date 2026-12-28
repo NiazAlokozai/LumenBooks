@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -1276,17 +1276,44 @@ FALLBACK_QUOTES = [
   ("A book is a gift you can open again and again.", "Garrison Keillor"),
   ("Today a reader, tomorrow a leader.", "Margaret Fuller"),
 ]
+FREE_QUOTE_TITLES = {"Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland",
+  "A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"}
+def clean_quote_sentence(sent):
+    """Return a clean sentence or None. PDF text extraction often yields
+    garbled fragments like 'These oft)(en ser)(v)e as formativ(e )...' —
+    such text must never become Quote of the Day."""
+    sent = re.sub(r"\s+", " ", (sent or "").replace("\u00ad", "")).strip(" \"\u201c\u201d")
+    sent = re.sub(r"^\d{1,4}[.)]?\s+", "", sent)          # leading page number
+    sent = re.sub(r"\s+([,.;:!?])", r"\1", sent)          # space before punctuation
+    if not (55 <= len(sent) <= 190): return None
+    if not sent[0].isupper() or sent[-1] not in ".!?": return None
+    # any bracket/parenthesis fragment = extraction garble (real quotes rarely need them)
+    if re.search(r"[()\[\]{}<>|\\/@#$%^*+=_~`]", sent): return None
+    if sum(ch.isdigit() for ch in sent) > 2: return None
+    words = sent.split()
+    if not (8 <= len(words) <= 30): return None
+    good = [w for w in words if re.fullmatch(r"[A-Za-z][A-Za-z'\u2019-]*[.,;:!?]?", w)]
+    if len(good) < len(words) * 0.95: return None
+    if sum(1 for w in words if len(w.strip(".,;:!?")) == 1) > 2: return None
+    alpha = sum(ch.isalpha() or ch.isspace() for ch in sent)
+    if alpha < len(sent) * 0.9: return None
+    if re.search(r"chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber|figure \d|table \d|http|www\.", sent, re.I): return None
+    if not re.search(r"\b(the|and|of|to|a|in|is|that|it|was|for|on|are|with|as|his|they|be|at|one|have|this)\b", sent, re.I): return None
+    return sent
 def quote_of_day(c):
     import hashlib as _h
     today = kabul_today()
     seed = int(_h.sha256(today.encode()).hexdigest()[:8], 16)
+    rows = c.execute("SELECT title,author,format,content_text FROM books WHERE content_text!=''").fetchall()
+    def prio(r):
+        if r["title"] in FREE_QUOTE_TITLES: return 0
+        return {"epub":1,"txt":2,"docx":3}.get((r["format"] or "").lower(), 4)  # PDF last
     cands = []
-    for r in c.execute("SELECT title,author,content_text FROM books WHERE content_text!=''").fetchall():
+    for r in sorted(rows, key=prio):
         text = re.sub(r"\s+", " ", r["content_text"] or "")
-        for sent in re.split(r"(?<=[.!?])\s+", text):
-            sent = sent.strip(" \"")
-            if 55 <= len(sent) <= 190 and sent[0].isupper() and sent[-1] in ".!?" and len(sent.split()) >= 8 and not re.search(r"chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber", sent, re.I):
-                cands.append({"text": sent, "title": r["title"], "author": r["author"] or ""})
+        for raw in re.split(r"(?<=[.!?])\s+", text):
+            sent = clean_quote_sentence(raw)
+            if sent: cands.append({"text": sent, "title": r["title"], "author": r["author"] or ""})
         if len(cands) > 400: break
     if cands:
         return cands[seed % len(cands)]

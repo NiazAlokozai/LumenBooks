@@ -274,14 +274,33 @@ async function readContent(book){
   if(book.format==="pdf")return {kind:"pdf",pages:book.pages,text:(book.content_text||"").slice(0,200000)};
   if(AUDIO_EXTS.includes(book.format))return {kind:"audio",format:book.format};
   return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
+const FREE_QUOTE_TITLES=new Set(["Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland","A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"]);
+function cleanQuoteSentence(sent){
+  sent=String(sent||"").replace(/\u00ad/g,"").replace(/\s+/g," ").trim().replace(/^["\u201c\u201d]|["\u201c\u201d]$/g,"");
+  sent=sent.replace(/^\d{1,4}[.)]?\s+/,"").replace(/\s+([,.;:!?])/g,"$1");
+  if(sent.length<55||sent.length>190)return null;
+  if(!/^[A-Z]/.test(sent)||!/[.!?]$/.test(sent))return null;
+  if(/[()\[\]{}<>|\\/@#$%^*+=_~`]/.test(sent))return null;
+  if((sent.match(/\d/g)||[]).length>2)return null;
+  const words=sent.split(" ");
+  if(words.length<8||words.length>30)return null;
+  const good=words.filter(w=>/^[A-Za-z][A-Za-z'\u2019-]*[.,;:!?]?$/.test(w));
+  if(good.length<words.length*0.95)return null;
+  if(words.filter(w=>w.replace(/[.,;:!?]/g,"").length===1).length>2)return null;
+  const alpha=[...sent].filter(ch=>/[A-Za-z\s]/.test(ch)).length;
+  if(alpha<sent.length*0.9)return null;
+  if(/chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber|figure \d|table \d|http|www\./i.test(sent))return null;
+  if(!/\b(the|and|of|to|a|in|is|that|it|was|for|on|are|with|as|his|they|be|at|one|have|this)\b/i.test(sent))return null;
+  return sent;}
 function quoteOfDay(books){
   const today=new Date().toISOString().slice(0,10);
   let seed=0;for(const ch of today)seed=(seed*31+ch.charCodeAt(0))>>>0;
+  const prio=b=>FREE_QUOTE_TITLES.has(b.title)?0:({epub:1,txt:2,docx:3}[(b.format||"").toLowerCase()]??4);
   const cands=[];
-  for(const b of books){const text=String(b.content_text||"").replace(/\s+/g," ");
-    for(const sent of text.split(/(?<=[.!?])\s+/)){const t=sent.trim().replace(/^"|"$/g,"");
-      if(t.length>=55&&t.length<=190&&/^[A-Z]/.test(t)&&/[.!?]$/.test(t)&&t.split(" ").length>=8&&!/chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber/i.test(t))
-        cands.push({text:t,title:b.title,author:b.author||""});}
+  for(const b of [...books].sort((a,b)=>prio(a)-prio(b))){
+    const text=String(b.content_text||"").replace(/\s+/g," ");
+    for(const raw of text.split(/(?<=[.!?])\s+/)){const t=cleanQuoteSentence(raw);
+      if(t)cands.push({text:t,title:b.title,author:b.author||""});}
     if(cands.length>400)break;}
   if(cands.length)return cands[seed%cands.length];
   const fb=[["A reader lives a thousand lives before he dies. The man who never reads lives only one.","George R.R. Martin"],

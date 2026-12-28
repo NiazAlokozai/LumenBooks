@@ -430,6 +430,14 @@ def main():
             check("audiobook content kind", _ac.get("kind") == "audio", str(_ac))
         _q = req("/api/dashboard")["dashboard"].get("quote") or {}
         check("quote of the day", bool(_q.get("text")) and bool(_q.get("title")), str(_q)[:200])
+        _garbled = "These oft)(en ser)(v)e as formativ(e ) (as)(ses)(sments, helping students t(o c)(onsider ho)(w the)(y ) (hav)(e gr)(o)(wn and t(o plan next st)(eps."
+        check("garbled pdf quote rejected", mod.clean_quote_sentence(_garbled) is None)
+        check("clean quote accepted", bool(mod.clean_quote_sentence(
+            "Reading a good book every day slowly changes the way a person thinks about the whole world.")))
+        _appjs = open(os.path.join(app, "static", "js", "app.js"), encoding="utf-8").read()
+        check("sentence help removed", "Sentence help" not in _appjs and "sentenceHelp" not in _appjs)
+        _dash = _appjs[_appjs.index("function vDashboard()"):_appjs.index("function vAuthors()")]
+        check("free books card off dashboard", "freeBannerHtml" not in _dash)
         check("id3 meta parser", mod.id3_meta(b"not mp3") == {})
         # --- Edit Book auto-fill: metadata search (mocked online + offline) ---
         import sqlite3 as _sq2

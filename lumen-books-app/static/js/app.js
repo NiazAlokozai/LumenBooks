@@ -974,7 +974,6 @@ function vDashboard(){
   ${strip}
   ${goalHtml(d)}
   ${quoteHtml(d)}
-  ${freeBannerHtml()}
   ${cont.length?`<div class="sec-title"><h3>Continue Reading</h3><div class="rule"></div>
     <button class="see" onclick="go('reading')">See all</button></div>${coverRow(cont,{wide:true,continue:true})}`:""}
   ${recent.length?`<div class="sec-title"><h3>Recently Added</h3><div class="rule"></div>
@@ -2083,7 +2082,7 @@ function vSettings(){
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
     <p class="muted" style="line-height:1.65">Tap any word while reading: meaning in <b>English, پښتو and اردو</b>,
     with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.
-    Use <b>🔊 Speak</b> to hear the word, and <b>Sentence help</b> to understand the whole sentence word by word.</p></div>
+    Use <b>🔊 Speak</b> to hear the word.</p></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
     <p class="muted" style="line-height:1.65">With <b>Keep me signed in</b> ticked on the sign-in screen, this computer
     stays signed in for 90 days and renews while you use it — no password every time.
@@ -2199,55 +2198,6 @@ function speakWord(){
     if(v)u.voice=v;
     speechSynthesis.speak(u);
   }catch(e){toast("Voice is not available on this device.")}
-}
-async function sentenceHelp(btn){
-  const box=$("#dictSentence");if(!box)return;
-  const sentence=dictSentence||(dictEntry&&dictEntry.example)||"";
-  if(!sentence){box.innerHTML=`<div class="small muted">Select a sentence in the book, then tap a word in it.</div>`;return}
-  if(btn){btn.disabled=true;btn.textContent="Helping…"}
-  const words=[...new Set((sentence.match(/[A-Za-z][A-Za-z'-]*/g)||[])
-    .map(w=>w.toLowerCase()))].slice(0,14);
-  const rows=[];
-  for(const w of words){
-    try{
-      const d=await api("/api/dictionary?word="+encodeURIComponent(w));
-      const e=d.entry;
-      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span dir="rtl">${esc(e.ps||"")}</span><span class="muted">${esc((e.en||"").slice(0,70))}</span></div>`);
-    }catch(e){
-      rows.push(`<div class="sent-row"><b>${esc(w)}</b><span class="muted">—</span><span></span></div>`);
-    }
-  }
-  box.innerHTML=`<div class="dict-ex">“${esc(sentence)}”</div>${rows.join("")}`;
-  if(btn){btn.disabled=false;btn.textContent="Sentence help"}
-  if(typeof applyLanguage==="function")applyLanguage();
-}
-let dictEntry=null;
-async function lookupWord(word,x,y){
-  word=(word||"").trim();
-  if(!/^[A-Za-z][A-Za-z0-9' ,.!?/-]{0,59}$/.test(word)||word.split(/\s+/).length>6)return;
-  closeDict();
-  const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
-  pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
-    <button class="dict-x" onclick="closeDict()">✕</button></div>
-    <div class="dict-body muted">Looking up meaning…</div>`;
-  document.body.appendChild(pop);
-  pop.style.left=Math.min(innerWidth-360,Math.max(12,x-40))+"px";
-  pop.style.top=Math.min(innerHeight-340,Math.max(12,y+16))+"px";
-  try{
-    const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
-    dictEntry=d.entry;const e=d.entry;
-    pop.querySelector(".dict-body").innerHTML=`
-      ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
-      ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
-      ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
-      ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
-      ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
-      ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
-      <div class="dict-foot"><span class="small muted">${e.source==="glossary"?"Offline glossary":e.cached?"Saved on this computer":"Online — now saved offline"}</span>
-      <button class="btn ghost small" onclick="speakWord()">🔊 Speak</button><button class="btn ghost small" onclick="sentenceHelp(this)">Sentence help</button><button class="btn small" onclick="saveVocab(this)">Save to Notebook</button><div id="dictSentence" style="flex-basis:100%"></div></div>`;
-  }catch(err){
-    pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
-  }
 }
 function closeDict(){$("#dictPop")?.remove();dictEntry=null}
 async function saveVocab(btn){
