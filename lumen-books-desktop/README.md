@@ -144,6 +144,13 @@ folder — the whole library, settings and backups. On first launch the new
 `server/` + `static/` are staged over the old code automatically.
 
 
+## Version 1.5.1 — corrected Afghanistan map
+
+Login golden map rebuilt from Natural Earth border coordinates with correct
+shape and Wakhan corridor; Kabul, Herat, Kandahar, Mazar-i-Sharif and
+Jalalabad placed by real coordinates. 3D tilt, rivers, mountains, trees
+and animated routes kept.
+
 ## Version 1.5.0 — 12,880-word offline dictionary + golden map login
 
 - Offline dictionary now has **12,880 words** with English, Pashto and Urdu meanings — about **2,000 more reader words** added, all available offline (EN/PS/UR).

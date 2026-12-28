@@ -439,7 +439,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* ---------- golden Afghanistan map on the welcome screen ---------- */
 .auth{display:flex;align-items:center;justify-content:center;gap:clamp(24px,4.5vw,72px);
   --mx:0;--my:0;perspective:1200px}
-.auth-map{position:relative;z-index:1;width:min(580px,47vw);flex:0 1 auto;pointer-events:none}
+.auth-map{position:relative;z-index:1;width:min(660px,50vw);flex:0 1 auto;pointer-events:none}
 .map-stage{transform:rotateY(calc(var(--mx)*8deg)) rotateX(calc(var(--my)*-8deg));
   transition:transform .35s ease-out;transform-style:preserve-3d;
   animation:mapFloat 7s ease-in-out infinite}
@@ -469,7 +469,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .map-kabul text{fill:#ffd9a3;font-size:15px;font-weight:700;letter-spacing:.32em;
   font-family:var(--serif);paint-order:stroke;stroke:rgba(16,13,11,.8);stroke-width:3.5}
 .map-kabul .pulse{fill:none;stroke:#f2b04e;stroke-width:1.8;opacity:0;
-  transform-origin:299px 144px;animation:kabulPulse 2.8s ease-out infinite}
+  transform-origin:365.3px 188.7px;animation:kabulPulse 2.8s ease-out infinite}
 .map-kabul .p2{animation-delay:1.4s}
 @keyframes kabulPulse{0%{transform:scale(.35);opacity:.95}100%{transform:scale(2.6);opacity:0}}
 .map-caption{text-align:center;margin-top:6px;font-size:11px;letter-spacing:.42em;

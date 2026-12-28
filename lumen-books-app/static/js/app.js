@@ -232,11 +232,11 @@ async function backfillPdfCovers(){
   if(done){await loadBooks();render();toast(`Real book covers added: ${done}`)}
 }
 /* ---------- golden Afghanistan map for the welcome screen ----------
-   Hand-drawn simplified outline (lon/lat projected), layered SVG:
+   Natural Earth border coordinates, simplified and projected (Wakhan corridor preserved), layered SVG:
    land + graticule, rivers, animated routes, Hindu Kush, trees, cities.
    Subtle 3D tilt + parallax follows the mouse; the form stays on top. */
 function afghanMapSvg(){
-  const land="M41 334 L20 285 L17 220 L27 163 L41 137 L65 118 L95 103 L129 76 L173 57 L218 42 L252 46 L289 38 L313 27 L347 49 L374 61 L411 53 L459 46 L445 65 L425 87 L391 110 L377 141 L391 163 L357 186 L323 205 L299 243 L282 281 L221 319 L139 338 Z";
+  const land="M98.5 144.6 L132.5 159.9 L157.7 154.5 L164.6 136.3 L191.0 130.2 L209.7 118.0 L216.4 85.9 L244.6 78.1 L249.8 63.8 L265.5 74.5 L275.6 75.8 L294.2 76.1 L319.3 84.5 L329.5 89.4 L353.7 76.5 L364.9 84.3 L375.7 65.9 L395.6 66.7 L400.8 60.8 L404.3 44.6 L418.7 30.6 L436.7 39.8 L433.1 52.1 L443.2 53.9 L440.1 87.7 L453.3 100.9 L464.9 92.5 L479.7 88.4 L500.5 70.5 L523.5 73.4 L557.9 73.5 L563.9 85.0 L544.4 89.5 L527.5 97.0 L489.2 101.6 L453.3 110.1 L433.9 127.6 L441.8 144.6 L445.6 164.6 L429.0 181.5 L430.4 196.9 L421.2 211.4 L389.4 210.2 L402.6 236.8 L381.3 247.0 L367.2 271.2 L369.0 295.4 L355.9 306.7 L343.6 302.9 L318.1 308.2 L314.4 319.4 L289.6 319.3 L271.0 342.1 L269.8 376.3 L226.5 393.0 L203.2 389.5 L196.5 398.3 L176.5 393.2 L143.1 399.2 L87.2 378.7 L117.5 342.2 L114.7 316.3 L89.5 309.6 L86.9 284.0 L75.9 251.9 L90.2 229.9 L75.7 224.0 L84.8 194.7 L98.5 144.6 Z";
   const mt=(x,y,s=1)=>`<g class="map-mt" transform="translate(${x} ${y}) scale(${s})">
     <path d="M-13 9 L0 -13 L13 9 Z"/><path class="snow" d="M-4.5 -5 L0 -13 L4.5 -5 L1.8 -7 L0 -4.6 L-1.8 -7 Z"/></g>`;
   const tree=(x,y)=>`<g class="map-tree" transform="translate(${x} ${y})">
@@ -245,7 +245,7 @@ function afghanMapSvg(){
   const city=(x,y,name,anchor="middle",dy=-11)=>`<g class="map-city">
     <circle cx="${x}" cy="${y}" r="3.4"/><text x="${x}" y="${y+dy}" text-anchor="${anchor}">${name}</text></g>`;
   return `<div class="auth-map" aria-hidden="true"><div class="map-stage">
-  <svg viewBox="0 0 483 365" role="img" aria-label="Golden map of Afghanistan">
+  <svg viewBox="0 0 640 430" role="img" aria-label="Golden map of Afghanistan">
     <defs>
       <radialGradient id="landFill" cx="58%" cy="38%" r="85%">
         <stop offset="0%" stop-color="#8a5a1d" stop-opacity=".55"/>
@@ -265,29 +265,29 @@ function afghanMapSvg(){
     <g class="map-layer" style="--d:4px">
       <path class="map-land" d="${land}" filter="url(#landGlow)"/>
       <g clip-path="url(#landClip)" class="map-grid">
-        ${[60,120,180,240,300].map(y=>`<path d="M0 ${y} H483"/>`).join("")}
-        ${[70,140,210,280,350,420].map(x=>`<path d="M${x} 0 V365"/>`).join("")}
+        ${[70,140,210,280,350].map(y=>`<path d="M0 ${y} H640"/>`).join("")}
+        ${[100,200,300,400,500].map(x=>`<path d="M${x} 0 V430"/>`).join("")}
       </g>
     </g>
     <g class="map-layer" style="--d:9px">
-      <path class="map-river" d="M184 49 L241 42 L303 30 L347 49 L374 61"/>
-      <path class="map-river" d="M279 129 L241 171 L201 217 L143 262 L75 281 L48 270"/>
-      <path class="map-river" d="M286 141 L299 144 L340 148 L377 160"/>
-      ${mt(252,106,.9)}${mt(279,94,1.1)}${mt(306,86,1.25)}${mt(333,84,1.1)}${mt(360,72,.95)}${mt(388,65,.8)}
-      ${tree(75,179)}${tree(102,209)}${tree(150,293)}${tree(197,300)}${tree(265,232)}${tree(326,179)}
+      <path class="map-river" d="M216.6 85.9 L249.9 63.8 L294.3 75.9 L329.7 89.6 L353.7 76.7 L375.7 65.8 L404.4 44.5 L418.8 30.5 L436.8 39.7 L443.1 53.8 L464.8 92.4 L500.5 70.3 L557.9 73.5"/>
+      <path class="map-river" d="M348.4 188.9 L318.3 215.0 L288.3 251.2 L254.9 283.3 L231.6 307.5 L204.9 331.6 L174.8 343.7 L138.1 335.6 L118.1 331.6"/>
+      <path class="map-river" d="M345.0 182.8 L365.4 188.5 L388.4 192.9 L406.8 193.7 L430.5 196.9"/>
+      ${mt(192,143,.8)}${mt(242,131,.95)}${mt(292,123,1.05)}${mt(342,131,1.15)}${mt(385,119,1.05)}${mt(425,106,.9)}${mt(465,90,.8)}${mt(509,78,.65)}
+      ${tree(135,211)}${tree(172,223)}${tree(258,324)}${tree(335,243)}${tree(415,163)}${tree(432,151)}${tree(375,251)}
     </g>
     <g class="map-layer" style="--d:15px">
-      <path class="map-route" d="M299 144 L241 148 L173 156 L105 152 L61 152"/>
-      <path class="map-route" d="M299 144 L258 182 L218 220 L180 255"/>
-      <path class="map-route" d="M299 144 L275 103 L252 76 L228 61"/>
-      <path class="map-route" d="M299 144 L323 146 L340 148"/>
-      ${city(61,152,"Herat")}${city(180,255,"Kandahar","middle",20)}
-      ${city(228,61,"Mazar-i-Sharif","middle",-12)}${city(340,148,"Jalalabad","middle",20)}
+      <path class="map-route" d="M365.4 188.5 L321.7 178.8 L264.9 174.8 L208.2 186.9 L131.5 196.9"/>
+      <path class="map-route" d="M365.4 188.5 L338.4 227.1 L308.3 267.3 L271.6 295.4 L248.6 306.3"/>
+      <path class="map-route" d="M365.4 188.5 L351.7 154.7 L325.0 126.6 L295.3 102.0"/>
+      <path class="map-route" d="M365.4 188.5 L388.4 192.9 L406.8 193.7"/>
+      ${city(131.6,196.8,"Herat")}${city(248.6,306.3,"Kandahar","middle",20)}
+      ${city(295.3,102.1,"Mazar-i-Sharif","middle",-12)}${city(406.8,193.5,"Jalalabad","middle",20)}
       <g class="map-kabul">
-        <circle class="pulse p1" cx="299" cy="144" r="10"/>
-        <circle class="pulse p2" cx="299" cy="144" r="10"/>
-        <path class="star" d="M299 132 l3.2 7.6 8.2.7 -6.2 5.4 1.9 8 -7.1-4.3 -7.1 4.3 1.9-8 -6.2-5.4 8.2-.7 Z"/>
-        <text x="299" y="124" text-anchor="middle">KABUL</text>
+        <circle class="pulse p1" cx="365.3" cy="188.7" r="10"/>
+        <circle class="pulse p2" cx="365.3" cy="188.7" r="10"/>
+        <path class="star" d="M365.3 176.7 l3.2 7.6 8.2.7 -6.2 5.4 1.9 8 -7.1-4.3 -7.1 4.3 1.9-8 -6.2-5.4 8.2-.7 Z"/>
+        <text x="365.3" y="168" text-anchor="middle">KABUL</text>
       </g>
     </g>
   </svg>
