@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate build/icon.png (1024) + build/icon.ico for Lumen Books.
+"""Generate build/icon.png (1024) + build/icon.ico for Afghan Reader.
 
-Dark charcoal rounded square, amber open book with a rising lumen sun.
+Dark charcoal rounded square, amber open book with a rising sun.
 Drawn at 4x and downscaled for smooth edges. Requires Pillow.
 """
 import math
@@ -40,7 +40,7 @@ amber = (245, 176, 65, 255)
 cream = (243, 231, 211, 255)
 page = (36, 26, 16, 255)
 
-# --- lumen sun rising from the spine, with rays
+# --- sun rising from the spine, with rays
 sun_y, sun_r = N * 0.30, 62 * S
 for ang in range(-75, 76, 25):
     a = math.radians(ang - 90)

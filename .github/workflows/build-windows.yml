@@ -1,4 +1,4 @@
-# Build the Lumen Books Windows installer (NSIS) on GitHub Actions.
+# Build the Afghan Reader Windows installer (NSIS) on GitHub Actions.
 #
 # Repo layout expected (either works):
 #   a) Monorepo: lumen-books-app/ and lumen-books-desktop/ side by side,

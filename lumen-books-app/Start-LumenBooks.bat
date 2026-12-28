@@ -1,5 +1,5 @@
 @echo off
-title Lumen Books
+title Afghan Reader
 cd /d "%~dp0"
 where py >nul 2>nul
 if %errorlevel%==0 (

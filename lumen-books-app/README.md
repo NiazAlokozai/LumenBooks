@@ -43,7 +43,7 @@ Never delete the whole app folder.
   Mozilla pdf.js (Apache-2.0, `static/vendor/pdfjs/`) on import, and books
   already in the library without a cover are backfilled automatically when
   the library opens — no re-import needed.
-- PDFs open in **Lumen's own reader** (canvas rendering, not the browser
+- PDFs open in **Afghan Reader's own reader** (canvas rendering, not the browser
   viewer): continuous scroll / one page / two pages, zoom, fit page/width,
   rotate, page thumbnails, contents outline, search in book, selectable
   text, bookmarks/notes per page. No Chrome or PDF reader required.
@@ -75,6 +75,10 @@ Automatic checking can be turned off in Settings → Updates.
 3. Publish a GitHub Release tagged `v1.0.1` with that installer attached and
    short notes — installed apps will remind their users to update.
 
+
+## Version 1.4.1 — name fix
+
+- Starting (splash) screen now says **AFGHAN READER**; remaining old-name text in the PDF reader and launcher cleaned up. Library, login and settings are preserved.
 
 ## Version 1.4.0 — big offline dictionary
 

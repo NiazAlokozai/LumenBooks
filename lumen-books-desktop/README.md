@@ -144,6 +144,10 @@ folder — the whole library, settings and backups. On first launch the new
 `server/` + `static/` are staged over the old code automatically.
 
 
+## Version 1.4.1 — name fix
+
+- Starting (splash) screen now says **AFGHAN READER**; remaining old-name text in the PDF reader and launcher cleaned up. Library, login and settings are preserved.
+
 ## Version 1.4.0 — big offline dictionary
 
 - Offline dictionary now has **10,283 words and phrases** with English, Pashto and Urdu meanings (user vocabulary file merged: 9,349 rows).

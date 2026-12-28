@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lumen Books workflow tests — run: python3 tests/test_workflow.py"""
+"""Afghan Reader workflow tests — run: python3 tests/test_workflow.py"""
 import base64, io, json, os, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASS = FAIL = 0

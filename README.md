@@ -16,7 +16,7 @@ are created. No Python, no browser, no PDF reader needed.
 ## Build the installer
 GitHub Actions: **Actions → Build Windows installer → Run workflow**
 (also runs on `v*` tags). It builds on `windows-latest` and uploads
-`AfghanReader-Setup-*.exe` as the `LumenBooks-Windows-Setup` artifact.
+`AfghanReader-Setup-*.exe` as the `AfghanReader-Windows-Setup` artifact.
 
 ## Layout
 - `lumen-books-app/` — the app (Python stdlib + SQLite server, `static/` frontend,
@@ -31,6 +31,10 @@ GitHub Actions: **Actions → Build Windows installer → Run workflow**
 cd lumen-books-app && python server/app.py   # http://127.0.0.1:8777
 ```
 
+
+## Version 1.4.1 — name fix
+
+- Starting (splash) screen now says **AFGHAN READER**; remaining old-name text in the PDF reader and launcher cleaned up. Library, login and settings are preserved.
 
 ## Version 1.4.0 — big offline dictionary
 

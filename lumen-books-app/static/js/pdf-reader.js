@@ -13,7 +13,7 @@ const PdfReader = (() => {
   async function mount() {
     const r = readerState; if (!r || r.content.kind !== "pdf") return;
     const el = root(); if (!el) return;
-    el.innerHTML = `<div class="pdf-loading">Opening book in Lumen reader…</div>`;
+    el.innerHTML = `<div class="pdf-loading">Opening book in Afghan Reader…</div>`;
     try {
       lib = await loadPdfJs();
       if (!doc || doc._bookId !== r.book.id) {
@@ -34,7 +34,7 @@ const PdfReader = (() => {
       if (tot) tot.textContent = doc.numPages;
       if (r.showToc) refreshToc();
     } catch (e) {
-      el.innerHTML = `<div class="pdf-loading">Could not open this PDF in the Lumen reader.<br>
+      el.innerHTML = `<div class="pdf-loading">Could not open this PDF in Afghan Reader.<br>
         <span class="small">${esc(e.message || e)}</span><br><br>
         <button class="btn small" onclick="downloadBook(${r.book.id})">Download original file</button></div>`;
     }
