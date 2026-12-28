@@ -37,14 +37,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
       - name: Rename APK
-        run: cp afghan-reader-android/android/app/build/outputs/apk/release/app-release.apk AfghanReader-Android-1.1.3.apk
+        run: |
+          VER=$(grep -o 'versionName "[^"]*"' afghan-reader-android/android/app/build.gradle | cut -d'"' -f2)
+          echo "APK_NAME=AfghanReader-Android-$VER.apk" >> "$GITHUB_ENV"
+          cp afghan-reader-android/android/app/build/outputs/apk/release/app-release.apk "AfghanReader-Android-$VER.apk"
       - name: Verify signature and package
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose --print-certs AfghanReader-Android-1.1.3.apk
-          "$AAPT" dump badging AfghanReader-Android-1.1.3.apk | head -5
+          "$APKSIGNER" verify --verbose --print-certs "$APK_NAME"
+          "$AAPT" dump badging "$APK_NAME" | head -5
       - uses: actions/upload-artifact@v4
         with:
           name: AfghanReader-Android-APK
-          path: AfghanReader-Android-1.1.3.apk
+          path: AfghanReader-Android-*.apk
