@@ -1346,6 +1346,7 @@ async function lookupWord(word,x,y){
     const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
     dictEntry=d.entry;const e=d.entry;
     pop.querySelector(".dict-body").innerHTML=`
+      ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
       ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
       ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
       ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}

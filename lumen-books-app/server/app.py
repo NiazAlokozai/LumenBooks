@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -819,6 +819,184 @@ def _ai_dictionary(c, word):
                 "example": d.get("example", ""), "source": "ai"}
     except Exception:
         return None
+# ---------- word-form morphology: every form translates ----------
+# forms.json: generated derived forms for every glossary word
+#   form -> [base, label]  (went->[go,past], children->[child,plural]...)
+# Suffix-stripping below covers noun/adj family forms (-tion/-ness/-ful...).
+_FORMS = None
+def word_forms():
+    global _FORMS
+    if _FORMS is None:
+        try:
+            with open(os.path.join(ROOT, "server", "forms.json"), encoding="utf-8") as f:
+                _FORMS = json.load(f)
+        except Exception:
+            _FORMS = {}
+    return _FORMS
+_MORPH_TABLES = {"labels": {"past": ["past form", "تېر وخت", "ماضی"], "participle": ["past participle form", "بشپړ بڼه", "مکمل صورت"], "ing": ["-ing form", "روان بڼه", "جاری صورت"], "s": ["-s form (present / plural)", "حال یا جمع بڼه", "حال یا جمع کی صورت"], "plural": ["plural form", "جمع", "جمع"], "comparative": ["comparative form (more)", "پرتلیزه بڼه، ترې زیات", "تقابلی صورت، زیادہ"], "superlative": ["superlative form (most)", "تر ټولو لوړه بڼه", "سب سے اعلیٰ صورت"], "adverb": ["adverb form", "قید بڼه", "متعلق فعل کی صورت"], "noun": ["noun form", "نوم بڼه", "اسم کی صورت"], "adjective": ["adjective form", "صفت بڼه", "صفت کی صورت"], "verb": ["verb form", "فعل بڼه", "فعل کی صورت"], "agent": ["person form (-er)", "کوونکی کس", "کرنے والا شخص"], "family": ["word-family form", "د کلمې کورنۍ بڼه", "لفظ کے خاندان کی صورت"], "contraction": ["short form", "لنډه بڼه", "مختصر صورت"], "possessive": ["possessive form (belonging)", "ملکیت بڼه", "ملکیت کی صورت"], "prefix": ["prefixed form", "مختاړی لرونکې بڼه", "سابقے والی صورت"]}, "form_psur": {"went": ["لاړ، ولاړ", "گیا"], "gone": ["تللی، لاړ", "گیا ہوا"], "children": ["ماشومان", "بچے"], "men": ["سړي، نارینه", "مرد"], "women": ["ښځې", "عورتیں"], "people": ["خلک", "لوگ"], "feet": ["پښې", "پاؤں"], "teeth": ["غاښونه", "دانت"], "geese": ["هېلۍ ګانې، قازان", "بطخیں، ہنس"], "mice": ["موږکان", "چوہے"], "better": ["ښه، ترې ښه", "بہتر، زیادہ اچھا"], "best": ["تر ټولو ښه", "سب سے اچھا، بہترین"], "worse": ["بدتر، ترې بد", "بدتر، زیادہ برا"], "worst": ["تر ټولو بد", "سب سے برا"], "was": ["و، وه", "تھا، تھی"], "were": ["وو، وې", "تھے، تھیں"], "been": ["و، شوی و", "رہا، ہوا تھا"], "being": ["اوسېدونکی، موجود", "ہوتے ہوئے"], "had": ["درلود، لرل یې", "رکھتا تھا، پاس تھا"], "did": ["وکړ، کړی و", "کیا، کیا تھا"], "done": ["شوی، بشپړ", "کیا ہوا، مکمل"], "saw": ["ولید، لیدلی و", "دیکھا"], "seen": ["لیدل شوی", "دیکھا ہوا"], "took": ["واخیست", "لیا"], "taken": ["اخیستل شوی", "لیا ہوا"], "gave": ["ورکړ", "دیا"], "given": ["ورکړل شوی", "دیا ہوا"], "came": ["راغی", "آیا"], "ran": ["منډه یې ووهله", "دوڑا"], "ate": ["وخوړ", "کھایا"], "wrote": ["ولیکل", "لکھا"], "written": ["لیکلی، لیکل شوی", "لکھا ہوا"], "spoke": ["وویل، خبرې یې وکړې", "بولا"], "spoken": ["ویل شوی", "بولا ہوا"], "thought": ["فکر یې وکړ، ګومان یې وکړ", "سوچا"], "bought": ["واخیست، پېرود یې وکړ", "خریدا"], "brought": ["راوړ", "لایا"], "taught": ["درس یې ورکړ، وښودل", "پڑھایا، سکھایا"], "found": ["وموند", "پایا، ملا"], "left": ["پرېښود، لاړ", "چھوڑا، گیا"], "felt": ["احساس یې وکړ", "محسوس کیا"], "kept": ["وساتل", "رکھا"], "slept": ["ویده شو", "سویا"], "met": ["ولیدل، سره مخ شو", "ملا"], "paid": ["ورکړ، پیسې یې ورکړې", "ادا کیا"], "said": ["وویل", "کہا"], "told": ["وویل، خبر یې ورکړ", "بتایا"], "became": ["شو، وګرځېد", "بن گیا، ہوا"], "began": ["پیل یې وکړ", "شروع کیا"], "drank": ["وڅښل", "پیا"], "sang": ["سندره یې وویله", "گایا"], "sat": ["کېناست", "بیٹھا"], "stood": ["ودرېد", "کھڑا ہوا"], "won": ["وګټل", "جیتا"], "lost": ["بایلل، ورک شو", "ہارا، کھو گیا"], "made": ["جوړ کړ، وکړ", "بنایا، کیا"], "heard": ["واورېدل", "سنا"], "knew": ["پوهېده، پېژندل یې", "جانتا تھا"], "grew": ["وده یې وکړه، لوی شو", "بڑھا"], "fell": ["ولوېد", "گرا"], "broke": ["مات کړ، مات شو", "توڑا، ٹوٹا"], "chose": ["وټاکل", "چنا"], "drove": ["موټر یې چلاوه", "چلایا"], "forgot": ["هېر کړ", "بھول گیا"], "understood": ["پوه شو", "سمجھ گیا"], "more": ["نور، زیات", "مزید، زیادہ"], "most": ["تر ټولو زیات، ډېر", "سب سے زیادہ، بیشتر"], "less": ["لږ، کم", "کم"], "least": ["تر ټولو لږ", "سب سے کم"]}, "special": {"decision": "decide", "truth": "true", "marriage": "marry", "student": "study", "responsible": "respond", "visible": "see", "admission": "admit", "permission": "permit", "explanation": "explain", "pronunciation": "pronounce", "comparison": "compare", "preparation": "prepare", "invitation": "invite", "imagination": "imagine", "historical": "history", "length": "long", "strength": "strong", "width": "wide", "depth": "deep", "strengthen": "strong", "simplify": "simple", "classification": "classify", "description": "describe", "destruction": "destroy", "introduction": "introduce", "production": "produce", "reduction": "reduce", "conclusion": "conclude", "inclusion": "include", "expansion": "expand", "extension": "extend", "tension": "tense", "division": "divide", "provision": "provide", "solution": "solve", "resolution": "resolve", "revolution": "revolve", "competition": "compete", "repetition": "repeat", "recognition": "recognize", "definition": "define", "construction": "construct", "instruction": "instruct", "connection": "connect", "collection": "collect", "protection": "protect", "selection": "select", "direction": "direct", "correction": "correct", "election": "elect", "injection": "inject", "inspection": "inspect", "objection": "object", "reflection": "reflect", "satisfaction": "satisfy", "attraction": "attract", "distraction": "distract", "extraction": "extract", "subtraction": "subtract", "addition": "add", "edition": "edit", "composition": "compose", "opposition": "oppose", "supposition": "suppose", "exposition": "expose", "deposition": "depose", "disposition": "dispose", "proposition": "propose", "transposition": "transpose", "knowledge": "know", "acknowledgement": "acknowledge", "judgement": "judge", "argument": "argue", "agreement": "agree", "movement": "move", "improvement": "improve", "achievement": "achieve", "announcement": "announce", "arrangement": "arrange", "appointment": "appoint", "assignment": "assign", "assistance": "assist", "existence": "exist", "insistence": "insist", "persistence": "persist", "resistance": "resist", "appearance": "appear", "disappearance": "disappear", "performance": "perform", "importance": "important", "difference": "different", "preference": "prefer", "reference": "refer", "conference": "confer", "inference": "infer", "interference": "interfere", "occurrence": "occur", "absence": "absent", "presence": "present", "silence": "silent", "violence": "violent", "confidence": "confident", "evidence": "evident", "residence": "resident", "president": "preside", "servant": "serve", "assistant": "assist", "active": "act", "creative": "create", "expensive": "expense", "effective": "effect", "attractive": "attract", "protective": "protect", "productive": "produce", "sensitive": "sense", "negative": "negate", "representative": "represent", "imaginative": "imagine", "informative": "inform", "educative": "educate", "national": "nation", "natural": "nature", "personal": "person", "original": "origin", "political": "politics", "believable": "believe", "changeable": "change", "desirable": "desire", "enjoyable": "enjoy", "lovable": "love", "memorable": "memory", "observable": "observe", "preferable": "prefer", "readable": "read", "recognizable": "recognize", "reliable": "rely", "remarkable": "remark", "removable": "remove", "respectable": "respect", "tolerable": "tolerate", "usable": "use", "washable": "wash", "wearable": "wear", "writable": "write", "healthy": "health", "wealthy": "wealth", "noisy": "noise", "sunny": "sun", "rainy": "rain", "cloudy": "cloud", "windy": "wind", "snowy": "snow", "dirty": "dirt", "hungry": "hunger", "angry": "anger", "thirsty": "thirst", "sleepy": "sleep", "easy": "ease", "heavy": "heaviness", "lucky": "luck", "funny": "fun", "growth": "grow", "health": "heal", "warmth": "warm", "youth": "young", "death": "die", "breath": "breathe", "bath": "bathe", "cloth": "clothe", "failure": "fail", "pleasure": "please", "measure": "measurable", "treasure": "treasury", "pressure": "press", "exposure": "expose", "closure": "close", "creature": "create", "structure": "construct", "adventure": "advent", "departure": "depart", "mixture": "mix", "signature": "sign", "furniture": "furnish", "architecture": "architect", "agriculture": "agricultural", "manufacture": "manufacturing"}, "contractions": {"don't": "do", "doesn't": "does", "didn't": "did", "can't": "can", "couldn't": "could", "won't": "will", "wouldn't": "would", "shouldn't": "should", "isn't": "is", "aren't": "are", "wasn't": "was", "weren't": "were", "haven't": "have", "hasn't": "has", "hadn't": "had", "mustn't": "must", "needn't": "need", "daren't": "dare", "i'm": "i", "you're": "you", "he's": "he", "she's": "she", "it's": "it", "we're": "we", "they're": "they", "i've": "i", "you've": "you", "we've": "we", "they've": "they", "i'll": "i", "you'll": "you", "he'll": "he", "she'll": "she", "we'll": "we", "they'll": "they", "i'd": "i", "you'd": "you", "he'd": "he", "she'd": "she", "we'd": "we", "they'd": "they", "let's": "let", "that's": "that", "there's": "there", "here's": "here", "what's": "what", "who's": "who", "where's": "where", "when's": "when", "why's": "why", "how's": "how", "ain't": "be", "shan't": "shall", "o'clock": "clock"}, "func": ["the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "by", "from", "as", "and", "but", "or", "if", "when", "than", "then", "there", "here", "what", "which", "who", "how", "why", "where", "all", "any", "some", "no", "not", "very", "too", "also", "just", "can", "will", "may", "might", "must", "shall", "should", "would", "could", "ought", "is", "are", "was", "were", "am", "be", "been", "being", "have", "has", "had", "do", "does", "did", "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her", "its", "our", "their", "this", "that", "these", "those", "me", "him", "us", "them", "mine", "yours", "hers", "ours", "theirs"]}
+def _undouble(s):
+    return s[:-1] if len(s) > 2 and s[-1] == s[-2] and s[-1] not in "aeiou" else s
+def _morph_candidates(word):
+    """Ordered (base_candidate, label) guesses for a tapped form."""
+    w = word; out = []; seen = set()
+    def add(cand, label):
+        if cand and cand != w and len(cand) >= 2 and cand.isalpha() and cand not in seen:
+            seen.add(cand); out.append((cand, label))
+    t = _MORPH_TABLES
+    if w in t["contractions"]: add(t["contractions"][w], "contraction")
+    if w in t["special"]: add(t["special"][w], "family")
+    if w.endswith("'s"): add(w[:-2], "possessive")
+    if w.endswith("s'"): add(w[:-2], "possessive")
+    # -ies/-ied/-ier/-iest/-ily/-iness -> y
+    for suf, lab in (("iness","noun"),("iest","superlative"),("ier","comparative"),
+                     ("ily","adverb"),("ies","s"),("ied","past")):
+        if w.endswith(suf) and len(w) > len(suf) + 1:
+            add(w[:-len(suf)] + "y", lab)
+    if w.endswith("ves") and len(w) > 4:
+        add(w[:-3] + "fe", "plural"); add(w[:-3] + "f", "plural")
+    if re.search(r"(oes|ches|shes|sses|xes|zes)$", w): add(w[:-2], "s")
+    if w.endswith("ying") and len(w) > 5: add(w[:-4] + "ie", "ing")
+    if w.endswith("cking"): add(w[:-5] + "c", "ing")
+    if w.endswith("ing") and len(w) > 4:
+        s = w[:-3]; add(s, "ing"); add(s + "e", "ing"); add(_undouble(s), "ing")
+    if w.endswith("ed") and len(w) > 3:
+        s = w[:-2]; add(s, "past"); add(w[:-1], "past"); add(_undouble(s), "past")
+    if w.endswith("est") and len(w) > 4:
+        s = w[:-3]; add(s, "superlative"); add(s + "e", "superlative"); add(_undouble(s), "superlative")
+    if w.endswith("er") and len(w) > 3:
+        s = w[:-2]; add(s, "family"); add(s + "e", "family"); add(_undouble(s), "comparative")
+    if w.endswith("or") and len(w) > 3:
+        add(w[:-2], "agent"); add(w[:-2] + "e", "agent")
+    if w.endswith("ly") and len(w) > 3:
+        if w.endswith("ally"): add(w[:-4], "adverb"); add(w[:-2], "adverb")
+        elif w.endswith("bly"): add(w[:-3] + "ble", "adverb")
+        add(w[:-2], "adverb"); add(w[:-1] + "e", "adverb")
+    if w.endswith("ness") and len(w) > 6: add(w[:-4], "noun")
+    if w.endswith("ivity"): add(w[:-5] + "ive", "noun")
+    if w.endswith("ility"): add(w[:-5] + "le", "noun")
+    if w.endswith("osity"): add(w[:-5] + "ous", "noun")
+    if w.endswith("ity") and len(w) > 4: add(w[:-3], "noun"); add(w[:-3] + "e", "noun")
+    if w.endswith("ssion"): add(w[:-5] + "ss", "noun"); add(w[:-5] + "mit", "noun")
+    if w.endswith("sion") and len(w) > 5:
+        add(w[:-4] + "de", "noun"); add(w[:-4] + "d", "noun"); add(w[:-4] + "se", "noun")
+    if w.endswith("tion") and len(w) > 5:
+        add(w[:-4] + "t", "noun"); add(w[:-3], "noun"); add(w[:-3] + "e", "noun")
+    if w.endswith("ation") and len(w) > 6:
+        add(w[:-5], "noun"); add(w[:-5] + "e", "noun")
+    if w.endswith("ion") and len(w) > 4:
+        add(w[:-3], "noun"); add(w[:-3] + "e", "noun")
+    if w.endswith("ment") and len(w) > 6: add(w[:-4], "noun")
+    if w.endswith("ful") and len(w) > 5: add(w[:-3], "adjective")
+    if w.endswith("less") and len(w) > 6: add(w[:-4], "adjective")
+    if w.endswith(("able", "ible")) and len(w) > 6:
+        s = w[:-4]; add(s, "adjective"); add(s + "e", "adjective"); add(_undouble(s), "adjective")
+    if w.endswith("ive") and len(w) > 5:
+        add(w[:-3], "adjective"); add(w[:-3] + "e", "adjective")
+    if w.endswith("ous") and len(w) > 5:
+        add(w[:-3], "adjective"); add(w[:-3] + "e", "adjective")
+    if w.endswith("ical") and len(w) > 6: add(w[:-2], "adjective")
+    if w.endswith("al") and len(w) > 4:
+        add(w[:-2], "adjective"); add(w[:-2] + "e", "adjective")
+    if w.endswith("ics") and len(w) > 5: add(w[:-1], "noun")
+    if w.endswith("ic") and len(w) > 4: add(w[:-2], "adjective"); add(w[:-2] + "e", "adjective")
+    if w.endswith("ish") and len(w) > 5: add(w[:-3], "adjective")
+    if w.endswith("like") and len(w) > 6: add(w[:-4], "adjective")
+    if w.endswith("wards"): add(w[:-5], "adverb")
+    if w.endswith("ward") and len(w) > 6: add(w[:-4], "adverb")
+    if w.endswith("wise") and len(w) > 6: add(w[:-4], "adverb")
+    for suf, lab in (("hood","noun"),("ship","noun"),("dom","noun"),("ism","noun"),
+                     ("ist","agent"),("ance","noun"),("ence","noun")):
+        if w.endswith(suf) and len(w) > len(suf) + 2:
+            add(w[:-len(suf)], lab)
+            if suf == "ance": add(w[:-4] + "ant", lab)
+            if suf == "ence": add(w[:-4] + "ent", lab)
+    if w.endswith(("ant", "ent")) and len(w) > 5: add(w[:-3], "family")
+    if w.endswith("age") and len(w) > 5: add(w[:-3], "noun"); add(w[:-3] + "e", "noun")
+    if w.endswith("ure") and len(w) > 5: add(w[:-3], "noun"); add(w[:-3] + "e", "noun")
+    if w.endswith("th") and len(w) > 4: add(w[:-2], "noun"); add(w[:-2] + "e", "noun")
+    if w.endswith("ify") and len(w) > 5: add(w[:-3], "verb"); add(w[:-3] + "e", "verb")
+    if w.endswith(("ize", "ise")) and len(w) > 5: add(w[:-3], "verb")
+    if w.endswith("en") and len(w) > 4: add(w[:-2], "verb"); add(w[:-1], "verb")
+    if w.endswith("y") and len(w) > 3:
+        add(w[:-1], "adjective"); add(w[:-1] + "e", "adjective"); add(_undouble(w[:-1]), "adjective")
+    if w.endswith("es") and len(w) > 3: add(w[:-2], "s"); add(w[:-1], "s")
+    if w.endswith("s") and not w.endswith(("ss", "us", "is")) and len(w) > 3:
+        add(w[:-1], "s")
+    for pre in ("un", "re", "dis", "mis", "pre", "non", "anti", "over", "under",
+                "out", "sub", "super", "inter", "trans", "de", "co"):
+        if w.startswith(pre) and len(w) > len(pre) + 3 and w not in (
+                "understand", "overcome", "outstanding", "research", "remember",
+                "receive", "recent", "result", "return", "report", "reason",
+                "respect", "response", "resource", "reduce", "require", "remain",
+                "design", "detail", "decide", "describe", "develop", "discover",
+                "discuss", "disease", "distance", "disturb", "prepare", "present",
+                "prevent", "provide", "produce", "protect", "promise", "propose",
+                "universe", "university", "unique", "united", "unit", "union",
+                "unless", "until", "upon", "coast", "code", "cold", "collect",
+                "college", "color", "colour", "come", "common", "company",
+                "compare", "complete", "computer", "concern", "condition",
+                "consider", "contain", "continue", "control", "correct", "cost",
+                "country", "course", "cover", "create", "culture", "custom"):
+            add(w[len(pre):], "prefix")
+    return out
+def _form_entry(word, base, label, exact=None):
+    g = glossary(); be = g.get(base) or {}
+    lab = _MORPH_TABLES["labels"].get(label, [label + " form", label, label])
+    psur = _MORPH_TABLES["form_psur"].get(word)
+    if exact:
+        en = exact.get("en", ""); ps = exact.get("ps", ""); ur = exact.get("ur", "")
+        example = exact.get("ex", "") or be.get("ex", "")
+        phonetic = exact.get("phonetic", "")
+    else:
+        en = f"{lab[0]} of {base} — {be.get('en','')}".strip(" —")
+        ps = f"({lab[1]} · {base}) {be.get('ps','')}".strip()
+        ur = f"({lab[2]} · {base}) {be.get('ur','')}".strip()
+        example = be.get("ex", ""); phonetic = be.get("phonetic", "")
+    if example.lower().startswith("please " + word.lower()):
+        example = be.get("ex", "")
+        if example.lower().startswith("please " + base.lower()):
+            example = ""
+    if psur:
+        ps, ur = psur[0], psur[1]
+    return {"word": word, "base": base, "form": label,
+            "form_label": f"{word} → {base} · {lab[0]}",
+            "en": en, "ps": ps, "ur": ur, "phonetic": phonetic,
+            "example": example, "source": "glossary"}
+def _offline_entry(word):
+    """Exact form first, then generated forms, then family morphology."""
+    g = glossary(); forms = word_forms()
+    if " " in word:
+        e = g.get(word)
+        if e:
+            return {"word": word, "en": e.get("en",""), "ps": e.get("ps",""),
+                    "ur": e.get("ur",""), "phonetic": e.get("phonetic",""),
+                    "example": e.get("ex",""), "source": "glossary"}
+        return None
+    exact = g.get(word)
+    if word in forms:
+        base, label = forms[word]
+        if base in g:
+            return _form_entry(word, base, label, exact)
+    if exact:
+        if word not in _MORPH_TABLES["func"]:
+            for cand, label in _morph_candidates(word):
+                if cand in g:
+                    return _form_entry(word, cand, label, exact)
+        return {"word": word, "en": exact.get("en",""), "ps": exact.get("ps",""),
+                "ur": exact.get("ur",""), "phonetic": exact.get("phonetic",""),
+                "example": exact.get("ex",""), "source": "glossary"}
+    for cand, label in _morph_candidates(word):
+        if cand in g:
+            return _form_entry(word, cand, label)
+        if cand in forms and forms[cand][0] in g:
+            return _form_entry(word, forms[cand][0], label)
+    # reverse family: base tapped, only derived form in glossary
+    for suf in ("tion", "sion", "ment", "ness", "ity", "er", "ing", "ed", "ly",
+                "ful", "less", "able", "ive", "ous", "al", "y", "s"):
+        for cand in (word + suf, (word[:-1] + suf) if word.endswith("e") else None):
+            if cand and cand in g:
+                return _form_entry(word, cand, "family")
+    return None
 def dictionary_lookup(c, word):
     # One word by click, or a short phrase by selecting text in the reader.
     word = re.sub(r"\s+", " ", (word or "").strip().lower()).strip("'- ")
@@ -833,6 +1011,9 @@ def dictionary_lookup(c, word):
             word = alt
         elif " " not in word:
             word = alt
+    offline = _offline_entry(word)
+    if offline and not read_api_key():
+        return offline
     row = c.execute("SELECT * FROM dictionary_cache WHERE word=?", (word,)).fetchone()
     if row and (row["source"] == "ai" or not read_api_key()):
         d = dict(row); d["word"] = word; d["cached"] = True; return d
@@ -843,13 +1024,8 @@ def dictionary_lookup(c, word):
         return ai
     if row:
         d = dict(row); d["word"] = word; d["cached"] = True; return d
-    g = glossary().get(word)
-    if g:
-        d = {"word": word, "en": g.get("en", ""), "ps": g.get("ps", ""), "ur": g.get("ur", ""),
-             "phonetic": g.get("phonetic", ""), "example": g.get("ex", ""), "source": "glossary"}
-        c.execute("INSERT OR REPLACE INTO dictionary_cache VALUES(?,?,?,?,?,?,?,?)",
-                  (word, d["en"], d["ps"], d["ur"], d["phonetic"], d["example"], "glossary", now_iso()))
-        return d
+    if offline:
+        return offline
     # online: English meaning + Pashto + Urdu (only when internet is available)
     en = phonetic = example = ""
     try:

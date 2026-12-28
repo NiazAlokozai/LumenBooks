@@ -208,7 +208,20 @@ def main():
         phrase = req("/api/dictionary?word=figure%20out")["entry"]
         check("dictionary phrase offline", bool(phrase.get("ps")) and bool(phrase.get("ur")), str(phrase))
         ent2 = req("/api/dictionary?word=Remarkable")["entry"]
-        check("dictionary cached", bool(ent2.get("cached")) and ent2["ps"] == ent["ps"])
+        check("dictionary repeat lookup same", ent2["ps"] == ent["ps"])
+        # word forms: every form translates offline with form label
+        forms = _json.load(open(os.path.join(ROOT,"server","forms.json"), encoding="utf-8"))
+        check("derived forms 20000+", len(forms) >= 20000, str(len(forms)))
+        for _w,_base in [("went","go"),("children","child"),("better","good"),
+                         ("quickly","quick"),("happiness","happy"),("running","run"),
+                         ("studies","study"),("being","be"),("teachers","teacher"),
+                         ("decisions","decision"),("carefully","careful"),("wolves","wolf"),
+                         ("babies","baby"),("has","have"),("does","do"),("gone","go")]:
+            _e = req("/api/dictionary?word="+_w)["entry"]
+            check(f"form {_w}->{_base}", _e.get("base")==_base and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
+        for _w in ["the","of","would","shall","must","among","although","myself","however"]:
+            _e = req("/api/dictionary?word="+_w)["entry"]
+            check(f"function word {_w}", bool(_e["en"]) and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
         # dictionary API key: save masked, never in backup, remove
         fake_key = "TESTKEY-1234567890abcd"
         st = req("/api/settings", {"dict_provider":"gemini","dict_model":"","dict_api_key":fake_key})["settings"]

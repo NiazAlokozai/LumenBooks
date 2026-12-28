@@ -5,7 +5,7 @@ Developer: **Niaz Ur Rehman Alokozai**
 Premium offline book reader for Android phones: golden Afghanistan map login,
 PDF + ePUB + TXT + DOCX reading inside the app, real book covers, library
 grid/list/search, shelves, notebook, bookmarks/highlights, reading progress,
-and a **12,880-word offline dictionary** (English / پښتو / اردو) — click a
+and a **12,997-word offline dictionary + 26,849 word forms (every verb/noun/adjective/adverb form translates)** (English / پښتو / اردو) — click a
 word in a book to see its meaning. English / Pashto / Dari interface with RTL.
 
 Books are copied into the app and stay on the phone (IndexedDB storage).

@@ -3,9 +3,9 @@
    Developer: Niaz Ur Rehman Alokozai.
    Replaces the desktop Python /api/* server with IndexedDB storage so the
    same premium UI runs fully offline inside the Android app. Books, notes,
-   settings and the 12,880-word glossary live on the phone only. */
+   settings and the 12,997-word glossary + 26,846 word forms live on the phone only. */
 (function(){
-const VERSION="1.0.0", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.0.1", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
@@ -296,6 +296,111 @@ let glossaryCache=null;
 async function glossary(){
   if(glossaryCache)return glossaryCache;
   const r=await realFetch("glossary.json");glossaryCache=await r.json();return glossaryCache}
+/* ---------- word-form morphology: every form translates ---------- */
+let formsCache=null;
+async function wordForms(){
+  if(formsCache)return formsCache;
+  try{const r=await realFetch("forms.json");formsCache=await r.json()}catch(e){formsCache={}}
+  return formsCache}
+const MORPH_TABLES={"labels": {"past": ["past form", "تېر وخت", "ماضی"], "participle": ["past participle form", "بشپړ بڼه", "مکمل صورت"], "ing": ["-ing form", "روان بڼه", "جاری صورت"], "s": ["-s form (present / plural)", "حال یا جمع بڼه", "حال یا جمع کی صورت"], "plural": ["plural form", "جمع", "جمع"], "comparative": ["comparative form (more)", "پرتلیزه بڼه، ترې زیات", "تقابلی صورت، زیادہ"], "superlative": ["superlative form (most)", "تر ټولو لوړه بڼه", "سب سے اعلیٰ صورت"], "adverb": ["adverb form", "قید بڼه", "متعلق فعل کی صورت"], "noun": ["noun form", "نوم بڼه", "اسم کی صورت"], "adjective": ["adjective form", "صفت بڼه", "صفت کی صورت"], "verb": ["verb form", "فعل بڼه", "فعل کی صورت"], "agent": ["person form (-er)", "کوونکی کس", "کرنے والا شخص"], "family": ["word-family form", "د کلمې کورنۍ بڼه", "لفظ کے خاندان کی صورت"], "contraction": ["short form", "لنډه بڼه", "مختصر صورت"], "possessive": ["possessive form (belonging)", "ملکیت بڼه", "ملکیت کی صورت"], "prefix": ["prefixed form", "مختاړی لرونکې بڼه", "سابقے والی صورت"]}, "form_psur": {"went": ["لاړ، ولاړ", "گیا"], "gone": ["تللی، لاړ", "گیا ہوا"], "children": ["ماشومان", "بچے"], "men": ["سړي، نارینه", "مرد"], "women": ["ښځې", "عورتیں"], "people": ["خلک", "لوگ"], "feet": ["پښې", "پاؤں"], "teeth": ["غاښونه", "دانت"], "geese": ["هېلۍ ګانې، قازان", "بطخیں، ہنس"], "mice": ["موږکان", "چوہے"], "better": ["ښه، ترې ښه", "بہتر، زیادہ اچھا"], "best": ["تر ټولو ښه", "سب سے اچھا، بہترین"], "worse": ["بدتر، ترې بد", "بدتر، زیادہ برا"], "worst": ["تر ټولو بد", "سب سے برا"], "was": ["و، وه", "تھا، تھی"], "were": ["وو، وې", "تھے، تھیں"], "been": ["و، شوی و", "رہا، ہوا تھا"], "being": ["اوسېدونکی، موجود", "ہوتے ہوئے"], "had": ["درلود، لرل یې", "رکھتا تھا، پاس تھا"], "did": ["وکړ، کړی و", "کیا، کیا تھا"], "done": ["شوی، بشپړ", "کیا ہوا، مکمل"], "saw": ["ولید، لیدلی و", "دیکھا"], "seen": ["لیدل شوی", "دیکھا ہوا"], "took": ["واخیست", "لیا"], "taken": ["اخیستل شوی", "لیا ہوا"], "gave": ["ورکړ", "دیا"], "given": ["ورکړل شوی", "دیا ہوا"], "came": ["راغی", "آیا"], "ran": ["منډه یې ووهله", "دوڑا"], "ate": ["وخوړ", "کھایا"], "wrote": ["ولیکل", "لکھا"], "written": ["لیکلی، لیکل شوی", "لکھا ہوا"], "spoke": ["وویل، خبرې یې وکړې", "بولا"], "spoken": ["ویل شوی", "بولا ہوا"], "thought": ["فکر یې وکړ، ګومان یې وکړ", "سوچا"], "bought": ["واخیست، پېرود یې وکړ", "خریدا"], "brought": ["راوړ", "لایا"], "taught": ["درس یې ورکړ، وښودل", "پڑھایا، سکھایا"], "found": ["وموند", "پایا، ملا"], "left": ["پرېښود، لاړ", "چھوڑا، گیا"], "felt": ["احساس یې وکړ", "محسوس کیا"], "kept": ["وساتل", "رکھا"], "slept": ["ویده شو", "سویا"], "met": ["ولیدل، سره مخ شو", "ملا"], "paid": ["ورکړ، پیسې یې ورکړې", "ادا کیا"], "said": ["وویل", "کہا"], "told": ["وویل، خبر یې ورکړ", "بتایا"], "became": ["شو، وګرځېد", "بن گیا، ہوا"], "began": ["پیل یې وکړ", "شروع کیا"], "drank": ["وڅښل", "پیا"], "sang": ["سندره یې وویله", "گایا"], "sat": ["کېناست", "بیٹھا"], "stood": ["ودرېد", "کھڑا ہوا"], "won": ["وګټل", "جیتا"], "lost": ["بایلل، ورک شو", "ہارا، کھو گیا"], "made": ["جوړ کړ، وکړ", "بنایا، کیا"], "heard": ["واورېدل", "سنا"], "knew": ["پوهېده، پېژندل یې", "جانتا تھا"], "grew": ["وده یې وکړه، لوی شو", "بڑھا"], "fell": ["ولوېد", "گرا"], "broke": ["مات کړ، مات شو", "توڑا، ٹوٹا"], "chose": ["وټاکل", "چنا"], "drove": ["موټر یې چلاوه", "چلایا"], "forgot": ["هېر کړ", "بھول گیا"], "understood": ["پوه شو", "سمجھ گیا"], "more": ["نور، زیات", "مزید، زیادہ"], "most": ["تر ټولو زیات، ډېر", "سب سے زیادہ، بیشتر"], "less": ["لږ، کم", "کم"], "least": ["تر ټولو لږ", "سب سے کم"]}, "special": {"decision": "decide", "truth": "true", "marriage": "marry", "student": "study", "responsible": "respond", "visible": "see", "admission": "admit", "permission": "permit", "explanation": "explain", "pronunciation": "pronounce", "comparison": "compare", "preparation": "prepare", "invitation": "invite", "imagination": "imagine", "historical": "history", "length": "long", "strength": "strong", "width": "wide", "depth": "deep", "strengthen": "strong", "simplify": "simple", "classification": "classify", "description": "describe", "destruction": "destroy", "introduction": "introduce", "production": "produce", "reduction": "reduce", "conclusion": "conclude", "inclusion": "include", "expansion": "expand", "extension": "extend", "tension": "tense", "division": "divide", "provision": "provide", "solution": "solve", "resolution": "resolve", "revolution": "revolve", "competition": "compete", "repetition": "repeat", "recognition": "recognize", "definition": "define", "construction": "construct", "instruction": "instruct", "connection": "connect", "collection": "collect", "protection": "protect", "selection": "select", "direction": "direct", "correction": "correct", "election": "elect", "injection": "inject", "inspection": "inspect", "objection": "object", "reflection": "reflect", "satisfaction": "satisfy", "attraction": "attract", "distraction": "distract", "extraction": "extract", "subtraction": "subtract", "addition": "add", "edition": "edit", "composition": "compose", "opposition": "oppose", "supposition": "suppose", "exposition": "expose", "deposition": "depose", "disposition": "dispose", "proposition": "propose", "transposition": "transpose", "knowledge": "know", "acknowledgement": "acknowledge", "judgement": "judge", "argument": "argue", "agreement": "agree", "movement": "move", "improvement": "improve", "achievement": "achieve", "announcement": "announce", "arrangement": "arrange", "appointment": "appoint", "assignment": "assign", "assistance": "assist", "existence": "exist", "insistence": "insist", "persistence": "persist", "resistance": "resist", "appearance": "appear", "disappearance": "disappear", "performance": "perform", "importance": "important", "difference": "different", "preference": "prefer", "reference": "refer", "conference": "confer", "inference": "infer", "interference": "interfere", "occurrence": "occur", "absence": "absent", "presence": "present", "silence": "silent", "violence": "violent", "confidence": "confident", "evidence": "evident", "residence": "resident", "president": "preside", "servant": "serve", "assistant": "assist", "active": "act", "creative": "create", "expensive": "expense", "effective": "effect", "attractive": "attract", "protective": "protect", "productive": "produce", "sensitive": "sense", "negative": "negate", "representative": "represent", "imaginative": "imagine", "informative": "inform", "educative": "educate", "national": "nation", "natural": "nature", "personal": "person", "original": "origin", "political": "politics", "believable": "believe", "changeable": "change", "desirable": "desire", "enjoyable": "enjoy", "lovable": "love", "memorable": "memory", "observable": "observe", "preferable": "prefer", "readable": "read", "recognizable": "recognize", "reliable": "rely", "remarkable": "remark", "removable": "remove", "respectable": "respect", "tolerable": "tolerate", "usable": "use", "washable": "wash", "wearable": "wear", "writable": "write", "healthy": "health", "wealthy": "wealth", "noisy": "noise", "sunny": "sun", "rainy": "rain", "cloudy": "cloud", "windy": "wind", "snowy": "snow", "dirty": "dirt", "hungry": "hunger", "angry": "anger", "thirsty": "thirst", "sleepy": "sleep", "easy": "ease", "heavy": "heaviness", "lucky": "luck", "funny": "fun", "growth": "grow", "health": "heal", "warmth": "warm", "youth": "young", "death": "die", "breath": "breathe", "bath": "bathe", "cloth": "clothe", "failure": "fail", "pleasure": "please", "measure": "measurable", "treasure": "treasury", "pressure": "press", "exposure": "expose", "closure": "close", "creature": "create", "structure": "construct", "adventure": "advent", "departure": "depart", "mixture": "mix", "signature": "sign", "furniture": "furnish", "architecture": "architect", "agriculture": "agricultural", "manufacture": "manufacturing"}, "contractions": {"don't": "do", "doesn't": "does", "didn't": "did", "can't": "can", "couldn't": "could", "won't": "will", "wouldn't": "would", "shouldn't": "should", "isn't": "is", "aren't": "are", "wasn't": "was", "weren't": "were", "haven't": "have", "hasn't": "has", "hadn't": "had", "mustn't": "must", "needn't": "need", "daren't": "dare", "i'm": "i", "you're": "you", "he's": "he", "she's": "she", "it's": "it", "we're": "we", "they're": "they", "i've": "i", "you've": "you", "we've": "we", "they've": "they", "i'll": "i", "you'll": "you", "he'll": "he", "she'll": "she", "we'll": "we", "they'll": "they", "i'd": "i", "you'd": "you", "he'd": "he", "she'd": "she", "we'd": "we", "they'd": "they", "let's": "let", "that's": "that", "there's": "there", "here's": "here", "what's": "what", "who's": "who", "where's": "where", "when's": "when", "why's": "why", "how's": "how", "ain't": "be", "shan't": "shall", "o'clock": "clock"}, "func": ["the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "by", "from", "as", "and", "but", "or", "if", "when", "than", "then", "there", "here", "what", "which", "who", "how", "why", "where", "all", "any", "some", "no", "not", "very", "too", "also", "just", "can", "will", "may", "might", "must", "shall", "should", "would", "could", "ought", "is", "are", "was", "were", "am", "be", "been", "being", "have", "has", "had", "do", "does", "did", "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her", "its", "our", "their", "this", "that", "these", "those", "me", "him", "us", "them", "mine", "yours", "hers", "ours", "theirs"]};
+function undouble(s){return s.length>2&&s[s.length-1]===s[s.length-2]&&!"aeiou".includes(s[s.length-1])?s.slice(0,-1):s}
+function morphCandidates(w){
+  const out=[],seen=new Set();
+  const add=(cand,label)=>{if(cand&&cand!==w&&cand.length>=2&&/^[a-z]+$/.test(cand)&&!seen.has(cand)){seen.add(cand);out.push([cand,label])}};
+  const t=MORPH_TABLES;
+  if(t.contractions[w])add(t.contractions[w],"contraction");
+  if(t.special[w])add(t.special[w],"family");
+  if(w.endsWith("'s"))add(w.slice(0,-2),"possessive");
+  if(w.endsWith("s'"))add(w.slice(0,-2),"possessive");
+  for(const [suf,lab] of [["iness","noun"],["iest","superlative"],["ier","comparative"],["ily","adverb"],["ies","s"],["ied","past"]])
+    if(w.endsWith(suf)&&w.length>suf.length+1)add(w.slice(0,-suf.length)+"y",lab);
+  if(w.endsWith("ves")&&w.length>4){add(w.slice(0,-3)+"fe","plural");add(w.slice(0,-3)+"f","plural")}
+  if(/(oes|ches|shes|sses|xes|zes)$/.test(w))add(w.slice(0,-2),"s");
+  if(w.endsWith("ying")&&w.length>5)add(w.slice(0,-4)+"ie","ing");
+  if(w.endsWith("cking"))add(w.slice(0,-5)+"c","ing");
+  if(w.endsWith("ing")&&w.length>4){const s=w.slice(0,-3);add(s,"ing");add(s+"e","ing");add(undouble(s),"ing")}
+  if(w.endsWith("ed")&&w.length>3){const s=w.slice(0,-2);add(s,"past");add(w.slice(0,-1),"past");add(undouble(s),"past")}
+  if(w.endsWith("est")&&w.length>4){const s=w.slice(0,-3);add(s,"superlative");add(s+"e","superlative");add(undouble(s),"superlative")}
+  if(w.endsWith("er")&&w.length>3){const s=w.slice(0,-2);add(s,"family");add(s+"e","family");add(undouble(s),"comparative")}
+  if(w.endsWith("or")&&w.length>3){add(w.slice(0,-2),"agent");add(w.slice(0,-2)+"e","agent")}
+  if(w.endsWith("ly")&&w.length>3){
+    if(w.endsWith("ally")){add(w.slice(0,-4),"adverb");add(w.slice(0,-2),"adverb")}
+    else if(w.endsWith("bly"))add(w.slice(0,-3)+"ble","adverb");
+    add(w.slice(0,-2),"adverb");add(w.slice(0,-1)+"e","adverb")}
+  if(w.endsWith("ness")&&w.length>6)add(w.slice(0,-4),"noun");
+  if(w.endsWith("ivity"))add(w.slice(0,-5)+"ive","noun");
+  if(w.endsWith("ility"))add(w.slice(0,-5)+"le","noun");
+  if(w.endsWith("osity"))add(w.slice(0,-5)+"ous","noun");
+  if(w.endsWith("ity")&&w.length>4){add(w.slice(0,-3),"noun");add(w.slice(0,-3)+"e","noun")}
+  if(w.endsWith("ssion")){add(w.slice(0,-5)+"ss","noun");add(w.slice(0,-5)+"mit","noun")}
+  if(w.endsWith("sion")&&w.length>5){add(w.slice(0,-4)+"de","noun");add(w.slice(0,-4)+"d","noun");add(w.slice(0,-4)+"se","noun")}
+  if(w.endsWith("tion")&&w.length>5){add(w.slice(0,-4)+"t","noun");add(w.slice(0,-3),"noun");add(w.slice(0,-3)+"e","noun")}
+  if(w.endsWith("ation")&&w.length>6){add(w.slice(0,-5),"noun");add(w.slice(0,-5)+"e","noun")}
+  if(w.endsWith("ion")&&w.length>4){add(w.slice(0,-3),"noun");add(w.slice(0,-3)+"e","noun")}
+  if(w.endsWith("ment")&&w.length>6)add(w.slice(0,-4),"noun");
+  if(w.endsWith("ful")&&w.length>5)add(w.slice(0,-3),"adjective");
+  if(w.endsWith("less")&&w.length>6)add(w.slice(0,-4),"adjective");
+  if((w.endsWith("able")||w.endsWith("ible"))&&w.length>6){const s=w.slice(0,-4);add(s,"adjective");add(s+"e","adjective");add(undouble(s),"adjective")}
+  if(w.endsWith("ive")&&w.length>5){add(w.slice(0,-3),"adjective");add(w.slice(0,-3)+"e","adjective")}
+  if(w.endsWith("ous")&&w.length>5){add(w.slice(0,-3),"adjective");add(w.slice(0,-3)+"e","adjective")}
+  if(w.endsWith("ical")&&w.length>6)add(w.slice(0,-2),"adjective");
+  if(w.endsWith("al")&&w.length>4){add(w.slice(0,-2),"adjective");add(w.slice(0,-2)+"e","adjective")}
+  if(w.endsWith("ics")&&w.length>5)add(w.slice(0,-1),"noun");
+  if(w.endsWith("ic")&&w.length>4){add(w.slice(0,-2),"adjective");add(w.slice(0,-2)+"e","adjective")}
+  if(w.endsWith("ish")&&w.length>5)add(w.slice(0,-3),"adjective");
+  if(w.endsWith("like")&&w.length>6)add(w.slice(0,-4),"adjective");
+  if(w.endsWith("wards"))add(w.slice(0,-5),"adverb");
+  if(w.endsWith("ward")&&w.length>6)add(w.slice(0,-4),"adverb");
+  if(w.endsWith("wise")&&w.length>6)add(w.slice(0,-4),"adverb");
+  for(const [suf,lab] of [["hood","noun"],["ship","noun"],["dom","noun"],["ism","noun"],["ist","agent"],["ance","noun"],["ence","noun"]])
+    if(w.endsWith(suf)&&w.length>suf.length+2){add(w.slice(0,-suf.length),lab);
+      if(suf==="ance")add(w.slice(0,-4)+"ant",lab);
+      if(suf==="ence")add(w.slice(0,-4)+"ent",lab)}
+  if((w.endsWith("ant")||w.endsWith("ent"))&&w.length>5)add(w.slice(0,-3),"family");
+  if(w.endsWith("age")&&w.length>5){add(w.slice(0,-3),"noun");add(w.slice(0,-3)+"e","noun")}
+  if(w.endsWith("ure")&&w.length>5){add(w.slice(0,-3),"noun");add(w.slice(0,-3)+"e","noun")}
+  if(w.endsWith("th")&&w.length>4){add(w.slice(0,-2),"noun");add(w.slice(0,-2)+"e","noun")}
+  if(w.endsWith("ify")&&w.length>5){add(w.slice(0,-3),"verb");add(w.slice(0,-3)+"e","verb")}
+  if((w.endsWith("ize")||w.endsWith("ise"))&&w.length>5)add(w.slice(0,-3),"verb");
+  if(w.endsWith("en")&&w.length>4){add(w.slice(0,-2),"verb");add(w.slice(0,-1),"verb")}
+  if(w.endsWith("y")&&w.length>3){add(w.slice(0,-1),"adjective");add(w.slice(0,-1)+"e","adjective");add(undouble(w.slice(0,-1)),"adjective")}
+  if(w.endsWith("es")&&w.length>3){add(w.slice(0,-2),"s");add(w.slice(0,-1),"s")}
+  if(w.endsWith("s")&&!/(ss|us|is)$/.test(w)&&w.length>3)add(w.slice(0,-1),"s");
+  const EXC=new Set(["understand","overcome","outstanding","research","remember","receive","recent","result","return","report","reason","respect","response","resource","reduce","require","remain","design","detail","decide","describe","develop","discover","discuss","disease","distance","disturb","prepare","present","prevent","provide","produce","protect","promise","propose","universe","university","unique","united","unit","union","unless","until","upon","coast","code","cold","collect","college","color","colour","come","common","company","compare","complete","computer","concern","condition","consider","contain","continue","control","correct","cost","country","course","cover","create","culture","custom"]);
+  for(const pre of ["un","re","dis","mis","pre","non","anti","over","under","out","sub","super","inter","trans","de","co"])
+    if(w.startsWith(pre)&&w.length>pre.length+3&&!EXC.has(w))add(w.slice(pre.length),"prefix");
+  return out}
+function formEntry(word,base,label,exact,g){
+  const be=g[base]||{},lab=MORPH_TABLES.labels[label]||[label+" form",label,label];
+  const psur=MORPH_TABLES.form_psur[word];
+  let en,ps,ur,example,phonetic;
+  if(exact){en=exact.en||"";ps=exact.ps||"";ur=exact.ur||"";example=exact.ex||be.ex||"";phonetic=exact.phonetic||""}
+  else{en=`${lab[0]} of ${base} — ${be.en||""}`.replace(/ —$/,"");
+    ps=`(${lab[1]} · ${base}) ${be.ps||""}`.trim();ur=`(${lab[2]} · ${base}) ${be.ur||""}`.trim();
+    example=be.ex||"";phonetic=be.phonetic||""}
+  if(example.toLowerCase().startsWith("please "+word.toLowerCase())){
+    example=be.ex||"";if(example.toLowerCase().startsWith("please "+base.toLowerCase()))example=""}
+  if(psur){ps=psur[0];ur=psur[1]}
+  return {word,base,form:label,form_label:`${word} → ${base} · ${lab[0]}`,
+    en,ps,ur,phonetic,example,source:"glossary"}}
+async function offlineEntry(word){
+  const g=await glossary(),forms=await wordForms();
+  if(word.includes(" ")){const e=g[word];
+    return e?{word,en:e.en||"",ps:e.ps||"",ur:e.ur||"",phonetic:e.phonetic||"",example:e.ex||"",source:"glossary"}:null}
+  const exact=g[word];
+  if(forms[word]&&g[forms[word][0]])return formEntry(word,forms[word][0],forms[word][1],exact,g);
+  if(exact){
+    if(!MORPH_TABLES.func.includes(word))
+      for(const [cand,label] of morphCandidates(word))
+        if(g[cand])return formEntry(word,cand,label,exact,g);
+    return {word,en:exact.en||"",ps:exact.ps||"",ur:exact.ur||"",phonetic:exact.phonetic||"",example:exact.ex||"",source:"glossary"}}
+  for(const [cand,label] of morphCandidates(word)){
+    if(g[cand])return formEntry(word,cand,label,null,g);
+    if(forms[cand]&&g[forms[cand][0]])return formEntry(word,forms[cand][0],label,null,g)}
+  for(const suf of ["tion","sion","ment","ness","ity","er","ing","ed","ly","ful","less","able","ive","ous","al","y","s"])
+    for(const cand of [word+suf,word.endsWith("e")?word.slice(0,-1)+suf:null])
+      if(cand&&g[cand])return formEntry(word,cand,"family",null,g);
+  return null}
 async function dictionaryLookup(wordIn){
   let word=String(wordIn||"").replace(/\s+/g," ").trim().toLowerCase().replace(/^['\- ]+|['\- ]+$/g,"");
   if(!word||word.length>60||word.split(" ").length>6)
@@ -303,11 +408,10 @@ async function dictionaryLookup(wordIn){
   const g=await glossary();
   if(!g[word]){const alt=word.replace(/[^a-z0-9' \-]/g,"").replace(/\s+/g," ").trim();
     if(g[alt])word=alt;else if(!word.includes(" "))word=alt}
+  const offline=await offlineEntry(word);
+  if(offline)return offline;
   const cached=await getOne("dict_cache",word).catch(()=>null);
   if(cached&&cached.source==="ai")return {...cached,word,cached:true};
-  if(g[word]){const e=g[word];
-    return {word,en:e.en||"",ps:e.ps||"",ur:e.ur||"",phonetic:e.phonetic||"",
-      example:e.ex||"",source:"glossary"}}
   if(cached)return {...cached,word,cached:true};
   /* online fallback only when internet is available; result cached offline */
   let en="",phonetic="",example="",ps="",ur="";
@@ -505,7 +609,7 @@ async function handleApi(path,method,body,headers,query){
     else if(body.dict_api_key)localStorage.setItem("afghan_dict_api_key",String(body.dict_api_key));
     return {settings:await publicSettings()}}
   if(path==="/api/dictionary/test"&&method==="POST")
-    throw new ApiError(400,"On Android the offline glossary (12,880 words) is used. AI dictionary keys are a desktop option for now.");
+    throw new ApiError(400,"On Android the offline glossary (12,997 words + 26,846 word forms) is used. AI dictionary keys are a desktop option for now.");
   if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};
   if(path==="/api/demo/clear"&&method==="POST")return {removed:await clearDemo()};
   if(path==="/api/update/check"){
