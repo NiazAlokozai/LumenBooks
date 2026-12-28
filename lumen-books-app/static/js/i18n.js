@@ -6,7 +6,7 @@
    never altered. Language choice is remembered on this computer. */
 "use strict";
 const I18N_ROWS = [
-["Lumen Books","د بورس مرستندوی","کمک‌کننده بورسیه"],
+["Afghan Reader","افغان ریډر","خواننده افغان"],
 ["Bachelor first · Fully funded first","لومړی لېسانس · لومړی بشپړ تمویل","اول لیسانس · اول تمویل کامل"],
 ["My journey","زما سفر","سفر من"],["Scholarships","بورسونه","بورسیه‌ها"],
 ["Prepare","چمتو کول","آماده‌سازی"],["System","سیسټم","سیستم"],
@@ -407,7 +407,7 @@ const I18N_ROWS = [
 ["Recent security activity","وروستی امنیتي فعالیت","فعالیت امنیتی اخیر"],
 ["No security activity recorded yet.","لا امنیتي فعالیت نه دی ثبت شوی.","هنوز فعالیت امنیتی ثبت نشده است."],
 ["Eligibility","وړتیا","واجد شرایط بودن"],
-["Lumen Books","لومن کتابونه","کتاب‌های لومن"],["My Library","زما کتابتون","کتابخانه من"],
+["Afghan Reader","افغان ریډر","خواننده افغان"],["My Library","زما کتابتون","کتابخانه من"],
 ["Continue Reading","لوستل جاري وساتئ","ادامه خواندن"],["Recently Added","نوي اضافه شوي","تازه اضافه‌شده"],
 ["All Books","ټول کتابونه","همه کتاب‌ها"],["Favorites","خوښ شوي","علاقه‌مندی‌ها"],
 ["Currently Reading","اوس لوستل کېږي","در حال خواندن"],["Completed","بشپړ شوي","تمام‌شده"],
@@ -484,6 +484,13 @@ const I18N_ROWS = [
 ["Reading status","د لوستلو حالت","وضعیت خواندن"],
 ["Reading goal — minutes per day","د لوستلو هدف — په ورځ کې دقیقې","هدف خواندن — دقیقه در روز"],
 ["Reading goal — pages per day","د لوستلو هدف — په ورځ کې پاڼې","هدف خواندن — صفحه در روز"],
+["Updates","نوي نسخې","به‌روزرسانی‌ها"],["Check for updates","د نوې نسخې کتنه","بررسی به‌روزرسانی"],
+["Download update","نوې نسخه ډاونلوډ کړئ","دانلود به‌روزرسانی"],
+["Remind me later","وروسته مې خبر کړئ","بعداً یادآوری کن"],
+["Skip this version","دا نسخه پرېږدئ","این نسخه را رد کن"],
+["Checking for updates…","د نوې نسخې کتنه روانه ده…","در حال بررسی به‌روزرسانی…"],
+["Check for updates automatically when the app starts","کله چې اپ پیل شي په اتومات ډول نوې نسخه وګورئ","هنگام شروع برنامه به‌طور خودکار به‌روزرسانی را بررسی کن"],
+["About","په اړه","درباره"],["Developer","جوړوونکی","توسعه‌دهنده"],
 ];
 const I18N_PATTERNS = [
   [/^(\d+) books$/, (m,l)=> l==="ps" ? `${m[1]} کتابونه` : `${m[1]} کتاب`],
@@ -508,6 +515,8 @@ const I18N_PATTERNS = [
   [/^Your documents \((\d+)\)$/, (m,l)=> l==="ps" ? `ستاسو اسناد (${m[1]})` : `اسناد شما (${m[1]})`],
   [/^Saved documents \((\d+)\)$/, (m,l)=> l==="ps" ? `خوندي اسناد (${m[1]})` : `اسناد ذخیره‌شده (${m[1]})`],
   [/^Your backups \((\d+)\)$/, (m,l)=> l==="ps" ? `ستاسو بیک اپونه (${m[1]})` : `پشتیبان‌های شما (${m[1]})`],
+  [/^New version ([\d.]+) is available$/, (m,l)=> l==="ps" ? `نوې نسخه ${m[1]} شته` : `نسخه جدید ${m[1]} موجود است`],
+  [/^You have version ([\d.]+)\.$/, (m,l)=> l==="ps" ? `ستاسو نسخه ${m[1]} ده.` : `نسخه شما ${m[1]} است.`],
 ];
 const I18N_MAP = { ps: new Map(), fa: new Map() };
 for (const [en, ps, fa] of I18N_ROWS) { I18N_MAP.ps.set(en, ps); I18N_MAP.fa.set(en, fa); }
@@ -558,7 +567,7 @@ function translateTree(root) {
 function applyLanguage() {
   document.documentElement.lang = currentLang === "ps" ? "ps" : currentLang === "fa" ? "fa" : "en";
   document.documentElement.dir = currentLang === "en" ? "ltr" : "rtl";
-  document.title = translateText("Lumen Books", currentLang);
+  document.title = translateText("Afghan Reader", currentLang);
   translateTree(document.body);
   document.querySelectorAll(".lang-select").forEach(s => { s.value = currentLang; });
 }

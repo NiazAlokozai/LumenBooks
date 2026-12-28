@@ -1,4 +1,6 @@
-# Lumen Books
+# Afghan Reader
+
+**Developer: Niaz Ur Rehman Alokozai**
 Premium personal digital library & reader. Offline, on your computer only.
 
 ## Design
@@ -21,7 +23,7 @@ and is remembered. English / پښتو / دری with right-to-left layout.
 - First time: create your library account. Then Import Books or load demonstration books.
 
 ## Import from Google Drive
-Download books from your Drive **Books** folder to your computer, then in Lumen Books use
+Download books from your Drive **Books** folder to your computer, then in Afghan Reader use
 **Import Folder** or drag the files in. PDF, EPUB, TXT, DOCX, MOBI/AZW3.
 No Drive login inside the app — your account stays private.
 
@@ -50,3 +52,25 @@ Never delete the whole app folder.
   A 500+ word offline glossary is bundled; with internet, other words are
   looked up online once and then saved on the computer for offline use.
   Save words to the Notebook vocabulary list.
+
+Optional API: Settings → Dictionary & Translation API lets you paste your own
+Gemini or OpenAI-compatible API key for better meanings. It is stored only on
+your computer, shown masked, removable, and never included in backups, exports
+or the program zip. Without a key, the offline glossary and free online lookup
+still work.
+
+## Updates
+Current version: **1.0.0**. When the app starts (and from Settings → Updates →
+**Check for updates**) it asks GitHub whether a newer release exists at
+https://github.com/NiazAlokozai/LumenBooks/releases — no account or key
+needed, and offline it simply stays silent. If a new version is out, a banner
+shows what's new with **Download update**, **Remind me later** (3 days) and
+**Skip this version**. Nothing is ever installed without your click.
+Automatic checking can be turned off in Settings → Updates.
+
+### Releasing a new version (developer)
+1. Bump `VERSION` in `server/app.py` **and** `version` in
+   `lumen-books-desktop/package.json` to the same number, e.g. `1.0.1`.
+2. Push to GitHub; the Actions workflow builds `AfghanReader-Setup-1.0.1.exe`.
+3. Publish a GitHub Release tagged `v1.0.1` with that installer attached and
+   short notes — installed apps will remind their users to update.

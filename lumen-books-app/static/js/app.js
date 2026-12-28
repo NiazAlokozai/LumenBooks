@@ -1,5 +1,6 @@
 "use strict";
-/* Lumen Books — premium dark library frontend.
+/* Afghan Reader — premium dark library frontend.
+   Developer: Niaz Ur Rehman Alokozai.
    Dark by default; light is an option in Settings. No lamp, no mascot. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -25,6 +26,14 @@ async function apiBlob(path){
   return r.blob();
 }
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+/* Human file size: small backups show KB, never a misleading "0.00 MB". */
+function fmtSize(bytes){
+  const n=Number(bytes)||0;
+  if(n<1024)return n+" B";
+  if(n<1024*1024)return (n/1024).toFixed(n<10240?1:0)+" KB";
+  if(n<1024*1024*1024)return (n/1048576).toFixed(2)+" MB";
+  return (n/1073741824).toFixed(2)+" GB";
+}
 /* ---------- icons (inline SVG, offline) ---------- */
 const ICON_PATHS={
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
@@ -65,7 +74,7 @@ function coverHtml(b){
   const pat=GENRE_PAT[String(b.genre||"").toLowerCase()]??(h%8);
   const initial=(String(b.title||"L").replace(/^the\s+/i,"").trim()[0]||"L").toUpperCase();
   const author=esc(b.author||"Unknown author");
-  const pub=esc(b.publisher||b.genre||"Lumen");
+  const pub=esc(b.publisher||b.genre||"Afghan Reader");
   if(b.cover_name){
     return `<div class="cover real-cover" style="--c1:${c1};--c2:${c2}">
       <img class="real" src="/api/books/${b.id}/cover?token=${token}" alt="${esc(b.title)}">
@@ -109,7 +118,60 @@ async function boot(){
 }
 async function loadBooks(){const d=await api("/api/books");books=d.books;shelves=d.shelves}
 async function loadAll(){await loadBooks();const d=await api("/api/dashboard");dash=d.dashboard;settings=d.settings;
-  setTimeout(backfillPdfCovers,600)}
+  setTimeout(backfillPdfCovers,600);setTimeout(()=>checkUpdates(false),1200)}
+/* ---------- update reminder (GitHub Releases; never auto-installs) ---------- */
+let updateInfo=null, updateCheckedThisSession=false;
+async function checkUpdates(force){
+  if(!token)return null;
+  if(!force&&updateCheckedThisSession)return updateInfo;
+  updateCheckedThisSession=true;
+  try{
+    updateInfo=await api("/api/update/check"+(force?"?force=1":""));
+    if(updateInfo.last_checked)settings.update_last_checked=updateInfo.last_checked;
+    renderUpdateBanner();
+    return updateInfo;
+  }catch(e){return null} /* offline: stay silent */
+}
+function renderUpdateBanner(){
+  const host=$("#updateBanner");if(!host)return;
+  const u=updateInfo;
+  if(!u||!u.should_show){host.innerHTML="";return}
+  host.innerHTML=`<div class="update-banner" role="status">
+    <div class="ub-icon">✦</div>
+    <div class="ub-text"><b>New version ${esc(u.latest_version)} is available</b>
+      <span class="muted">You have version ${esc(u.current_version)}.</span>
+      ${u.notes?`<div class="ub-notes">${esc(u.notes)}</div>`:""}</div>
+    <div class="ub-actions">
+      <button class="btn small" onclick="downloadUpdate()">Download update</button>
+      <button class="btn ghost small" onclick="snoozeUpdate()">Remind me later</button>
+      <button class="btn ghost small" onclick="skipUpdate()">Skip this version</button>
+    </div></div>`;
+  applyLanguage();
+}
+function downloadUpdate(){
+  const url=updateInfo&&(updateInfo.download_url||updateInfo.release_url);
+  if(url)window.open(url,"_blank"); /* Electron shell opens this in the system browser */
+}
+async function snoozeUpdate(){
+  await api("/api/update/action",{method:"POST",body:{action:"snooze",version:updateInfo?.latest_version}}).catch(()=>{});
+  if(updateInfo)updateInfo.should_show=false;renderUpdateBanner();
+  toast("We will remind you again in 3 days");
+}
+async function skipUpdate(){
+  await api("/api/update/action",{method:"POST",body:{action:"skip",version:updateInfo?.latest_version}}).catch(()=>{});
+  if(updateInfo)updateInfo.should_show=false;renderUpdateBanner();
+  toast("This version will not be shown again");
+}
+async function manualUpdateCheck(){
+  const msg=$("#updateMsg");if(msg)msg.textContent="Checking for updates…";
+  const u=await checkUpdates(true);
+  if(view==="settings")render();
+  const m2=$("#updateMsg");if(!m2)return;
+  if(!u||u.offline)m2.textContent="Could not check — no internet connection. Try again later.";
+  else if(u.update_available)m2.innerHTML=`<b>New version ${esc(u.latest_version)} is available.</b> `+
+    `<button class="btn small" onclick="downloadUpdate()">Download update</button>`;
+  else m2.textContent=`You are up to date — version ${u.current_version} is the latest.`;
+}
 /* ---------- real PDF covers: render page 1 with bundled Mozilla pdf.js ----------
    Runs after import and on library load, one book at a time so the library
    never freezes. Existing PDF books without a real cover are backfilled
@@ -172,13 +234,13 @@ async function backfillPdfCovers(){
 function renderAuth(setup){
   $("#app").innerHTML=`<div class="auth"><div class="auth-lang">${langSelectHtml()}</div>
   <div class="auth-card">
-    <div class="wm">LUMEN <b>BOOKS</b></div>
+    <div class="wm">AFGHAN <b>READER</b></div>
     <div class="wm-sub">Personal Library</div>
     <div class="wm-rule"></div>
     <p class="tagline">${setup?"Begin your library — your books, reading and notes, kept on this computer only."
       :"Welcome back to your library."}</p>
     ${setup?`<label class="f">Your name</label><input class="input" id="au_name" placeholder="Reader">
-    <label class="f">Library name</label><input class="input" id="au_app" value="Lumen Books">`:""}
+    <label class="f">Library name</label><input class="input" id="au_app" value="My Library">`:""}
     <label class="f">Username</label><input class="input" id="au_user" value="admin" autocomplete="username">
     <label class="f">Password</label><input class="input" id="au_pass" type="password" autocomplete="${setup?"new-password":"current-password"}"
       onkeydown="if(event.key==='Enter')doAuth(${setup})">
@@ -214,13 +276,12 @@ function shell(content,title){
         done=books.filter(b=>b.status==="completed").length,
         favs=books.filter(b=>b.favorite).length,
         notesTotal=books.reduce((n,b)=>n+(b.notes_count||0),0);
-  const appName=settings.app_name||"Lumen Books";
-  const wm=appName.toUpperCase().split(" ");
+  const libraryName=settings.app_name||"My Library";
   $("#app").innerHTML=`<div class="shell">
    <aside class="sidebar">
     <div class="wordmark">
-      <div class="wm">${esc(wm[0]||"LUMEN")} <b>${esc(wm.slice(1).join(" ")||"BOOKS")}</b></div>
-      <div class="wm-sub">Personal Library</div><div class="wm-rule"></div>
+      <div class="wm">AFGHAN <b>READER</b></div>
+      <div class="wm-sub">${esc(libraryName)}</div><div class="wm-rule"></div>
     </div>
     <button class="nav-item" onclick="focusSearch()">${ic("search")}<span>Search</span></button>
     ${navBtn("dashboard","home","Dashboard")}
@@ -264,8 +325,10 @@ function shell(content,title){
       <button class="btn ghost" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
       <button class="btn" onclick="document.getElementById('filePicker').click()">${ic("upload")}<span>Import Books</span></button>
     </div>
+    <div id="updateBanner"></div>
     <div id="viewBody">${content}</div>
    </main></div>`;
+  renderUpdateBanner();
   applyLanguage();
 }
 function focusSearch(){const s=$("#globalSearch");if(s){s.focus();s.select()}}
@@ -447,7 +510,7 @@ async function openDetail(id){
   ov.onclick=closeDetail;document.body.appendChild(ov);
   const p=document.createElement("aside");p.className="detail-panel";p.id="detailPanel";
   const meta=[["Format",b.format.toUpperCase()],
-    ["Pages / chapters",b.pages||"—"],["File size",(b.file_size/1048576).toFixed(2)+" MB"],
+    ["Pages / chapters",b.pages||"—"],["File size",fmtSize(b.file_size)],
     ["Genre",b.genre||"—"],["Publisher",b.publisher||"—"],["Year",b.year||"—"],
     ["ISBN",b.isbn||"—"],["Language",b.language||"—"],
     ["Added",(b.added_at||"").slice(0,10)||"—"],
@@ -500,7 +563,7 @@ async function downloadBook(id){const b=books.find(x=>x.id===id);downloadBlob(aw
 async function exportNotes(id,fmt){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/export_notes?format=${fmt}`),b.title+"-notes."+fmt)}
 async function deleteBook(id){
   const b=books.find(x=>x.id===id);
-  if(!confirm(`Delete “${b.title}” from your library? The copy inside Lumen Books will be removed. Your original file elsewhere is not touched.`))return;
+  if(!confirm(`Delete “${b.title}” from your library? The copy inside Afghan Reader will be removed. Your original file elsewhere is not touched.`))return;
   await api(`/api/books/${id}/delete`,{method:"POST",body:{}});await loadAll();closeDetail();render();toast("Book deleted");
 }
 function editBook(id){
@@ -812,7 +875,7 @@ async function vBackup(){
     <button class="btn" onclick="createBackup()">Create Backup Now</button></div>
     <div class="sec-title"><h3>Backups</h3><div class="rule"></div></div>
     <div class="card">${d.backups.length?`<table class="tbl"><tr><th>File</th><th>Size</th><th>Created</th><th></th></tr>
-      ${d.backups.map(b=>`<tr><td>${esc(b.name)}</td><td>${(b.size/1048576).toFixed(2)} MB</td><td>${esc(b.modified)}</td>
+      ${d.backups.map(b=>`<tr><td>${esc(b.name)}</td><td>${fmtSize(b.size)}</td><td>${esc(b.modified)}</td>
       <td style="white-space:nowrap"><button class="btn ghost small" onclick="downloadBackup('${esc(b.name)}')">Download</button>
       <button class="btn small" onclick="restoreBackup('${esc(b.name)}')">Restore</button></td></tr>`).join("")}</table>`
       :'<p class="muted">No backups yet.</p>'}</div>`;
@@ -848,7 +911,7 @@ function vSettings(){
       <button class="${theme==="light"?"active":""}" onclick="setTheme('light')">Light</button>
     </div>
     <p class="muted small" style="margin-top:9px">Dark is the default. Your choice is remembered on this computer.</p>
-    <label class="f">Library name</label><input class="input" id="s_app" value="${esc(settings.app_name||"Lumen Books")}">
+    <label class="f">Library name</label><input class="input" id="s_app" value="${esc(settings.app_name||"My Library")}">
     <div class="form-grid">
       <div><label class="f">Reading goal — minutes per day</label><input class="input" id="s_goal_min" type="number" value="${esc(settings.daily_goal_minutes||30)}"></div>
       <div><label class="f">Reading goal — pages per day</label><input class="input" id="s_goal_pages" type="number" value="${esc(settings.daily_goal_pages||20)}"></div>
@@ -857,6 +920,17 @@ function vSettings(){
     <label style="display:block;margin-top:18px"><input type="checkbox" id="s_auto" ${settings.auto_backup_enabled==="1"?"checked":""}>
       Automatic daily backup (keeps newest 30 automatic backups)</label>
     <button class="btn" style="margin-top:22px" onclick="saveSettings()">Save settings</button></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Updates</h3>
+    <p class="muted" style="line-height:1.65">Current version: <b>${esc(settings.app_version||"1.0.0")}</b>
+    ${settings.update_last_checked?` · Last checked: ${esc(settings.update_last_checked)}`:" · Not checked yet"}
+    <br>When a new version is released, the app reminds you here and on the library screen.
+    Nothing is installed without your click — Download update opens the installer download.</p>
+    <label style="display:block;margin-top:6px"><input type="checkbox" id="s_update_auto"
+      ${settings.update_auto_check!=="0"?"checked":""} onchange="saveUpdateAuto()">
+      Check for updates automatically when the app starts</label>
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap;align-items:center">
+      <button class="btn" onclick="manualUpdateCheck()">Check for updates</button>
+      <span class="small muted" id="updateMsg"></span></div></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Dictionary &amp; Translation API <span class="muted small">(optional)</span></h3>
     <p class="muted" style="line-height:1.65">Word meanings work without any key: offline glossary + free online lookup.
     If you add your own API key, meanings in English, پښتو and اردو become better quality.
@@ -880,6 +954,16 @@ function vSettings(){
       ${settings.dict_api_key_set?`<button class="btn danger" onclick="removeDictApi()">Remove key</button>`:""}
     </div>
     <p class="small muted" id="dictApiMsg" style="margin-top:11px"></p></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">About</h3>
+    <div class="wm" style="font-size:26px">AFGHAN <b>READER</b></div>
+    <p class="muted" style="line-height:1.7;margin-top:10px">
+    Version <b>${esc(settings.app_version||"1.0.0")}</b><br>
+    Developer: <b>Niaz Ur Rehman Alokozai</b><br>
+    A premium personal digital library and book reader — import, organize and
+    read your books offline, with real covers, shelves, notes, highlights and
+    word meanings in English, پښتو and اردو. Your books stay on this computer.<br>
+    <a href="https://github.com/NiazAlokozai/LumenBooks" target="_blank" rel="noopener"
+       style="color:var(--accent,#f5a623)">github.com/NiazAlokozai/LumenBooks</a></p></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Demonstration books</h3>
     <p class="muted">Demo books are marked (DEMO). Remove them before real library counts matter — your real books are never touched.</p>
     <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button>
@@ -889,6 +973,10 @@ function vSettings(){
     MOBI/AZW3 files are stored safely with metadata, but cannot be rendered yet — convert to EPUB/PDF (for example with Calibre) and import that copy.
     Google Drive: download books from your Drive <b>Books</b> folder, then Import Folder or drag them in. No Drive login inside the app, so your account stays private.</p></div>
   `,"Settings");
+}
+async function saveUpdateAuto(){
+  const d=await api("/api/settings",{method:"POST",body:{update_auto_check:$("#s_update_auto").checked?"1":"0"}});
+  settings=d.settings;toast("Update setting saved");
 }
 async function saveSettings(){
   const d=await api("/api/settings",{method:"POST",body:{app_name:$("#s_app").value,

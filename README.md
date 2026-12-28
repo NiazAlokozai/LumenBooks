@@ -1,4 +1,6 @@
-# Lumen Books
+# Afghan Reader
+
+**Developer: Niaz Ur Rehman Alokozai**
 
 Premium personal digital library & reader for Windows — dark library with
 real book covers, own built-in PDF reader (no Chrome or PDF reader needed),
@@ -7,14 +9,14 @@ shelves, notes, highlights, reading statistics. Books and data stay on
 your computer; the app works offline.
 
 ## Install (Windows)
-Download `LumenBooks-Setup-1.0.0.exe` from the Actions build artifacts
+Download `AfghanReader-Setup-1.0.0.exe` from the Actions build artifacts
 (or Releases), double-click, Next → Install. Desktop + Start Menu icons
 are created. No Python, no browser, no PDF reader needed.
 
 ## Build the installer
 GitHub Actions: **Actions → Build Windows installer → Run workflow**
 (also runs on `v*` tags). It builds on `windows-latest` and uploads
-`LumenBooks-Setup-*.exe` as the `LumenBooks-Windows-Setup` artifact.
+`AfghanReader-Setup-*.exe` as the `LumenBooks-Windows-Setup` artifact.
 
 ## Layout
 - `lumen-books-app/` — the app (Python stdlib + SQLite server, `static/` frontend,

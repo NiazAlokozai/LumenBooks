@@ -1,6 +1,7 @@
 'use strict';
 /**
- * Lumen Books — Electron shell.
+ * Afghan Reader — Electron shell.
+ * Developer: Niaz Ur Rehman Alokozai.
  *
  * The real app is the offline Python (stdlib + SQLite) server in
  * lumen-books-app (server/app.py + static/). This shell:
@@ -29,6 +30,9 @@ const net = require('net');
 const path = require('path');
 
 const isWin = process.platform === 'win32';
+// Renamed from "Lumen Books" to "Afghan Reader": keep the data folder at its
+// original location so existing libraries, books and logins survive the rename.
+try { app.setPath('userData', path.join(app.getPath('appData'), 'Lumen Books')); } catch (_) {}
 let mainWindow = null;
 let splashWindow = null;
 let backend = null;
@@ -156,7 +160,7 @@ async function startBackend() {
   backend.on('exit', (code) => {
     log.write(`backend exited code=${code}\n`);
     if (!quitting && mainWindow && !mainWindow.isDestroyed()) {
-      dialog.showErrorBox('Lumen Books',
+      dialog.showErrorBox('Afghan Reader',
         'The library engine stopped unexpectedly.\n' +
         `Details: ${path.join(app.getPath('userData'), 'logs', 'backend.log')}`);
       app.quit();
@@ -200,7 +204,7 @@ function isLocalUrl(url) {
 function createMainWindow(url) {
   mainWindow = new BrowserWindow({
     width: 1280, height: 820, minWidth: 960, minHeight: 640,
-    show: false, backgroundColor: '#14100c', title: 'Lumen Books',
+    show: false, backgroundColor: '#14100c', title: 'Afghan Reader',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
@@ -229,7 +233,7 @@ function createMainWindow(url) {
 function setupDownloads() {
   session.defaultSession.on('will-download', (_event, item) => {
     const dir = app.getPath('downloads');
-    let name = item.getFilename() || 'lumen-books-download';
+    let name = item.getFilename() || 'afghan-reader-download';
     let target = path.join(dir, name);
     for (let i = 1; fs.existsSync(target); i++) {
       const ext = path.extname(name);
@@ -263,10 +267,10 @@ function buildMenu() {
     {
       label: 'Help',
       submenu: [{
-        label: 'About Lumen Books',
+        label: 'About Afghan Reader',
         click: () => dialog.showMessageBox(mainWindow, {
-          type: 'info', title: 'About Lumen Books',
-          message: `Lumen Books ${app.getVersion()}`,
+          type: 'info', title: 'About Afghan Reader',
+          message: `Afghan Reader ${app.getVersion()}\nDeveloper: Niaz Ur Rehman Alokozai`,
           detail: 'Your personal digital library. Offline — books stay on this computer.\n' +
                   `Library data: ${runtimeDir()}`
         })
@@ -314,7 +318,7 @@ if (!app.requestSingleInstanceLock()) {
       createMainWindow(url);
     } catch (err) {
       if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
-      dialog.showErrorBox('Lumen Books could not start',
+      dialog.showErrorBox('Afghan Reader could not start',
         `${err.message}\n\nDetails: ${path.join(app.getPath('userData'), 'logs', 'backend.log')}`);
       app.quit();
     }

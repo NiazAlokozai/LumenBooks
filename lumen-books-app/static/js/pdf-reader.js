@@ -1,5 +1,5 @@
 "use strict";
-/* Lumen Books own PDF reader — Mozilla pdf.js rendering pages to canvas.
+/* Afghan Reader own PDF reader — Mozilla pdf.js rendering pages to canvas.
    No browser PDF viewer, no Chrome, no external PDF reader needed.
    Works fully offline inside the installed app. */
 const PdfReader = (() => {

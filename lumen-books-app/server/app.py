@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lumen Books — premium personal digital library & reader.
+"""Afghan Reader — premium personal digital library & reader.
+Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
 import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, sqlite3
@@ -20,10 +21,23 @@ os.makedirs(FILES_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
 DB_LOCK = threading.RLock()
 MAX_UPLOAD = 200 * 1024 * 1024
 FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
-DEFAULT_SETTINGS = {"app_name": "Lumen Books", "setup_done": "0",
+# App version. RELEASING A NEW VERSION: bump VERSION here AND the version in
+# lumen-books-desktop/package.json, then publish a GitHub Release tagged
+# v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
+# Installed apps check that release and remind the user to update.
+VERSION = "1.1.0"
+APP_NAME = "Afghan Reader"
+DEVELOPER = "Niaz Ur Rehman Alokozai"
+# GitHub repo that publishes releases (rename here if the repo is renamed).
+UPDATE_REPO = "NiazAlokozai/LumenBooks"
+UPDATE_API_URL = os.environ.get("LUMEN_UPDATE_API_URL") or \
+    f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"
+DEFAULT_SETTINGS = {"app_name": "My Library", "setup_done": "0",
     "auto_backup_enabled": "1", "auto_backup_last_date": "", "auto_backup_last_file": "",
     "daily_goal_minutes": "30", "daily_goal_pages": "20", "accent": "violet",
-    "dict_provider": "gemini", "dict_model": "", "dict_base_url": ""}
+    "dict_provider": "gemini", "dict_model": "", "dict_base_url": "",
+    "update_auto_check": "1", "update_last_checked": "", "update_cached": "",
+    "update_snooze_until": "", "update_skip_version": ""}
 
 def now_iso(): return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 def kabul_today():
@@ -85,6 +99,11 @@ def write_api_key(key):
         os.remove(API_KEY_PATH)
 def public_settings(c):
     d = get_settings(c); key = read_api_key()
+    d["app_version"] = VERSION
+    d["app_display_name"] = APP_NAME
+    d["developer"] = DEVELOPER
+    d["update_repo"] = UPDATE_REPO
+    d.pop("update_cached", None)
     d["dict_api_key_set"] = bool(key)
     d["dict_api_key_masked"] = ("••••" + key[-4:]) if len(key) >= 4 else ("••••" if key else "")
     return d
@@ -655,7 +674,7 @@ def glossary():
             _GLOSSARY = {}
     return _GLOSSARY
 def _fetch_json(url, timeout=6):
-    req = urllib.request.Request(url, headers={"User-Agent": "LumenBooks/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "AfghanReader/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "ignore"))
 def _translate_online(text, target):
@@ -755,6 +774,16 @@ def dictionary_lookup(c, word):
         f_ps = ex.submit(_translate_online, word, "ps")
         f_ur = ex.submit(_translate_online, word, "ur")
         ps, ur = f_ps.result(), f_ur.result()
+    # Translation services echo unknown words back (sometimes + "word" in
+    # Pashto/Urdu). That is not a meaning — discard echoes so unknown words
+    # get the honest "no meaning found" message instead of a fake entry.
+    def _echo(t):
+        # A real Pashto/Urdu meaning has no Latin letters; any Latin text
+        # left in the result is the service echoing the English word back.
+        t = (t or "").strip()
+        return not t or bool(re.search(r"[A-Za-z]{3,}", t))
+    if _echo(ps): ps = ""
+    if _echo(ur): ur = ""
     if not en and not ps and not ur:
         raise ApiError(404, f"No meaning found for “{word}”. It is not in the offline glossary, "
                             "and online lookup needs internet. Connect to internet once and "
@@ -920,10 +949,101 @@ def clear_demo(c, user):
     c.execute("DELETE FROM books WHERE demo=1")
     log_activity(c, "Removed demonstration books")
     return len(rows)
+# ---------- update checker (GitHub Releases, no key, offline-safe) ----------
+def parse_version(v):
+    parts = []
+    for piece in str(v or "").strip().lstrip("vV").split("."):
+        num = ""
+        for ch in piece:
+            if ch.isdigit(): num += ch
+            else: break
+        parts.append(int(num) if num else 0)
+    return tuple((parts + [0, 0, 0])[:3])
+def version_newer(latest, current=VERSION):
+    return parse_version(latest) > parse_version(current)
+_update_attempt = {"at": 0.0, "result": None}
+def _release_info(payload):
+    tag = str(payload.get("tag_name") or "").strip()
+    latest = tag.lstrip("vV")
+    download = ""
+    for asset in payload.get("assets") or []:
+        url = asset.get("browser_download_url") or ""
+        if url.lower().endswith(".exe"):
+            download = url; break
+    notes = re.sub(r"\s+", " ", str(payload.get("body") or "")).strip()
+    return {"latest_version": latest, "release_name": payload.get("name") or tag,
+            "notes": notes[:600], "download_url": download or payload.get("html_url") or "",
+            "release_url": payload.get("html_url") or "",
+            "published_at": payload.get("published_at") or ""}
+def check_for_update(c, force=False):
+    """Never raises: offline just means no reminder. Cached 6h; a failed
+    automatic check is retried at most hourly. Manual (force) always asks."""
+    s = get_settings(c)
+    base = {"current_version": VERSION, "latest_version": "", "update_available": False,
+            "should_show": False, "notes": "", "download_url": "", "release_url": "",
+            "release_name": "", "published_at": "",
+            "auto_check": s.get("update_auto_check", "1") == "1",
+            "last_checked": s.get("update_last_checked", ""), "offline": False, "cached": False}
+    if not force and not base["auto_check"]:
+        return base
+    now = datetime.now()
+    if not force and s.get("update_cached") and s.get("update_last_checked"):
+        try:
+            age = now - datetime.strptime(s["update_last_checked"], "%Y-%m-%d %H:%M:%S")
+            if age < timedelta(hours=6):
+                cached = json.loads(s["update_cached"]); cached["cached"] = True
+                cached["auto_check"] = base["auto_check"]
+                cached["last_checked"] = s["update_last_checked"]
+                return _update_visibility(c, cached)
+        except Exception:
+            pass
+    import time as _time
+    if not force and _update_attempt["result"] is not None and _time.time() - _update_attempt["at"] < 3600:
+        return _update_visibility(c, dict(_update_attempt["result"]))
+    try:
+        req = urllib.request.Request(UPDATE_API_URL, headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"AfghanReader/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+        info = _release_info(payload)
+        if not info["latest_version"]:
+            raise ValueError("no release tag")
+        result = dict(base); result.update(info)
+        result["update_available"] = version_newer(info["latest_version"])
+        result["last_checked"] = now_iso()
+        set_setting(c, "update_last_checked", result["last_checked"])
+        set_setting(c, "update_cached", json.dumps(result)); c.commit()
+    except Exception:
+        result = dict(base); result["offline"] = True
+    _update_attempt["at"] = _time.time(); _update_attempt["result"] = dict(result)
+    return _update_visibility(c, result)
+def _update_visibility(c, result):
+    s = get_settings(c)
+    show = bool(result.get("update_available"))
+    if show and s.get("update_skip_version") == result.get("latest_version"):
+        show = False
+    if show and s.get("update_snooze_until"):
+        try:
+            if datetime.now() < datetime.strptime(s["update_snooze_until"], "%Y-%m-%d %H:%M:%S"):
+                show = False
+        except Exception:
+            pass
+    result["should_show"] = show
+    return result
+def update_action(c, action, version):
+    if action == "snooze":
+        until = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")
+        set_setting(c, "update_snooze_until", until); c.commit()
+        return {"ok": True, "snooze_until": until}
+    if action == "skip":
+        set_setting(c, "update_skip_version", str(version or "")); c.commit()
+        return {"ok": True, "skip_version": str(version or "")}
+    raise ApiError(400, "Unknown update action.")
 # ---------- backup ----------
 def make_backup(c, user, label="manual"):
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    name = f"lumen-backup-{label}-{stamp}.zip"
+    name = f"afghan-reader-backup-{label}-{stamp}.zip"
     path = os.path.join(BACKUP_DIR, name)
     c.commit()
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -960,7 +1080,7 @@ def restore_backup(c, user, filename):
     path = os.path.join(BACKUP_DIR, filename)
     if not os.path.exists(path): raise ApiError(404, "Backup file not found.")
     with zipfile.ZipFile(path) as z:
-        if "lumen.db" not in z.namelist(): raise ApiError(400, "This is not a Lumen Books backup.")
+        if "lumen.db" not in z.namelist(): raise ApiError(400, "This is not an Afghan Reader backup.")
         safety = make_backup(c, user, "before-restore")
         c.close()
         with open(DB_PATH, "wb") as f: f.write(z.read("lumen.db"))
@@ -1043,6 +1163,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/status":
             s = get_settings(c)
             return self.send_json({"setup_done": s.get("setup_done") == "1", "app_name": s.get("app_name"),
+                                   "app_version": VERSION, "app_display_name": APP_NAME, "developer": DEVELOPER,
                                    "user": (self.user(c) or {}).get("name")})
         if path == "/api/setup" and method == "POST":
             if get_settings(c).get("setup_done") == "1": raise ApiError(400, "Setup is already done. Sign in.")
@@ -1197,7 +1318,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"dashboard": dashboard(c)})
         if path == "/api/settings" and method == "POST":
             for k in ("app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages","accent",
-                      "dict_provider","dict_model","dict_base_url"):
+                      "dict_provider","dict_model","dict_base_url","update_auto_check"):
                 if k in data: set_setting(c, k, data[k])
             if data.get("dict_api_key") == "__REMOVE__":
                 write_api_key("")
@@ -1228,6 +1349,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ids": load_demo(c, user)})
         if path == "/api/demo/clear" and method == "POST":
             return self.send_json({"removed": clear_demo(c, user)})
+        if path == "/api/update/check":
+            return self.send_json(check_for_update(c, force=(q.get("force") or [""])[0] == "1"))
+        if path == "/api/update/action" and method == "POST":
+            return self.send_json(update_action(c, data.get("action"), data.get("version")))
         if path == "/api/backup/create" and method == "POST":
             return self.send_json({"name": make_backup(c, user), "backups": list_backups()})
         if path == "/api/backup/list":
@@ -1301,7 +1426,7 @@ def main():
     init_db()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}"
-    print(f"Lumen Books is running at {url} — keep this window open. Press Ctrl+C to stop.")
+    print(f"Afghan Reader is running at {url} — keep this window open. Press Ctrl+C to stop.")
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try: server.serve_forever()

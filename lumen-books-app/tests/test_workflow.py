@@ -202,6 +202,123 @@ def main():
             check("dictionary unknown honest", False)
         except Exception:
             check("dictionary unknown honest", True)
+        # --- backup really contains data + size display ---
+        bk3 = req("/api/backup/create", {})
+        zpath = os.path.join(app, "backups", bk3["name"])
+        with zipfile.ZipFile(zpath) as z:
+            names = z.namelist()
+            db_bytes = z.read("lumen.db") if "lumen.db" in names else b""
+            file_entries = [n for n in names if n.startswith("files/") and not n.endswith("/")]
+        check("backup contains database", db_bytes[:15] == b"SQLite format 3" and len(db_bytes) > 1000)
+        check("backup contains book files", len(file_entries) >= 4, str(names))
+        lst = req("/api/backup/list")["backups"]
+        check("backup size is real bytes", lst and all(b["size"] > 0 for b in lst)
+              and any(b["name"] == bk3["name"] and b["size"] == os.path.getsize(zpath) for b in lst))
+        js = open(os.path.join(ROOT, "static/js/app.js"), encoding="utf-8").read()
+        check("size display uses KB for small", "function fmtSize" in js and '" KB"' in js
+              and "fmtSize(b.size)" in js and "(b.size/1048576).toFixed(2)" not in js)
+        # --- update checker ---
+        check("version compare", mod.version_newer("1.0.1", "1.0.0") and mod.version_newer("v2.0.0", "1.9.9")
+              and not mod.version_newer("1.0.0", "1.0.0") and not mod.version_newer("0.9.9", "1.0.0"))
+        info = mod._release_info({"tag_name": "v1.2.0", "name": "Lumen 1.2", "body": "New  things",
+            "html_url": "https://example.test/rel",
+            "assets": [{"browser_download_url": "https://example.test/x.txt"},
+                       {"browser_download_url": "https://example.test/LumenBooks-Setup-1.2.0.exe"}]})
+        check("release info picks exe", info["latest_version"] == "1.2.0"
+              and info["download_url"].endswith("Setup-1.2.0.exe") and info["notes"] == "New things")
+        check("app version exposed", req("/api/status").get("app_version") == mod.VERSION
+              and req("/api/dashboard")["settings"].get("app_version") == mod.VERSION)
+        stt = req("/api/status"); setts = req("/api/dashboard")["settings"]
+        check("renamed Afghan Reader + developer", stt.get("app_display_name") == "Afghan Reader"
+              and stt.get("developer") == "Niaz Ur Rehman Alokozai"
+              and setts.get("app_display_name") == "Afghan Reader"
+              and setts.get("developer") == "Niaz Ur Rehman Alokozai")
+        check("update repo constant", mod.UPDATE_REPO == "NiazAlokozai/LumenBooks")
+        html = open(os.path.join(ROOT, "static/index.html"), encoding="utf-8").read()
+        check("title Afghan Reader", "<title>Afghan Reader</title>" in html)
+        check("about + developer in UI", "Niaz Ur Rehman Alokozai" in js and "AFGHAN" in js
+              and "Lumen Books" not in js)
+        # integration: mock GitHub release v9.9.9 + second app instance
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        class MockRelease(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                body = json.dumps({"tag_name": "v9.9.9", "name": "Lumen Books 9.9.9",
+                    "body": "Mock new features", "html_url": "https://example.test/rel",
+                    "published_at": "2027-01-01T00:00:00Z",
+                    "assets": [{"browser_download_url": "https://example.test/LumenBooks-Setup-9.9.9.exe"}]}).encode()
+                self.send_response(200); self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        mock = HTTPServer(("127.0.0.1", 0), MockRelease)
+        threading.Thread(target=mock.serve_forever, daemon=True).start()
+        tmp2 = tempfile.mkdtemp(prefix="lumen-upd-")
+        env = dict(os.environ, LUMEN_UPDATE_API_URL=f"http://127.0.0.1:{mock.server_address[1]}/latest",
+                   LUMEN_DATA_DIR=os.path.join(tmp2, "data"), LUMEN_BACKUP_DIR=os.path.join(tmp2, "backups"))
+        proc2 = subprocess.Popen([sys.executable, os.path.join(app, "server", "app.py"),
+                                  "--port", "18778", "--no-browser"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            def req2(path, body=None, tok=""):
+                r = urllib.request.Request("http://127.0.0.1:18778" + path,
+                    data=json.dumps(body).encode() if body is not None else None,
+                    headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                    method="POST" if body is not None else "GET")
+                with urllib.request.urlopen(r, timeout=20) as resp:
+                    return json.loads(resp.read() or b"{}")
+            for _ in range(50):
+                try: req2("/api/status"); break
+                except Exception: time.sleep(0.2)
+            tok2 = req2("/api/setup", {"name": "R", "username": "admin", "password": "test1234"})["token"]
+            u = req2("/api/update/check", tok=tok2)
+            check("update found + banner shows", u["update_available"] and u["should_show"]
+                  and u["latest_version"] == "9.9.9" and u["download_url"].endswith("Setup-9.9.9.exe")
+                  and u["notes"] == "Mock new features" and bool(u["last_checked"]), str(u))
+            u = req2("/api/update/check", tok=tok2)
+            check("update result cached", u.get("cached") is True and u["should_show"])
+            req2("/api/update/action", {"action": "snooze", "version": "9.9.9"}, tok2)
+            u = req2("/api/update/check?force=1", tok=tok2)
+            check("snooze hides banner", u["update_available"] and not u["should_show"])
+            req2("/api/update/action", {"action": "skip", "version": "9.9.9"}, tok=tok2)
+            u = req2("/api/update/check?force=1", tok=tok2)
+            check("skip hides banner", u["update_available"] and not u["should_show"])
+            req2("/api/settings", {"update_auto_check": "0"}, tok2)
+            u = req2("/api/update/check", tok=tok2)
+            check("auto-check off respected", u["auto_check"] is False and not u["update_available"])
+            u = req2("/api/update/check?force=1", tok=tok2)
+            check("manual check still works", u["update_available"])
+        finally:
+            proc2.terminate()
+            try: proc2.wait(timeout=5)
+            except Exception: proc2.kill()
+            mock.shutdown(); shutil.rmtree(tmp2, ignore_errors=True)
+        # offline: unreachable update URL never raises, no banner
+        tmp3 = tempfile.mkdtemp(prefix="lumen-off-")
+        env = dict(os.environ, LUMEN_UPDATE_API_URL="http://127.0.0.1:9/latest",
+                   LUMEN_DATA_DIR=os.path.join(tmp3, "data"), LUMEN_BACKUP_DIR=os.path.join(tmp3, "backups"))
+        proc3 = subprocess.Popen([sys.executable, os.path.join(app, "server", "app.py"),
+                                  "--port", "18779", "--no-browser"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            def req3(path, body=None, tok=""):
+                r = urllib.request.Request("http://127.0.0.1:18779" + path,
+                    data=json.dumps(body).encode() if body is not None else None,
+                    headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                    method="POST" if body is not None else "GET")
+                with urllib.request.urlopen(r, timeout=20) as resp:
+                    return json.loads(resp.read() or b"{}")
+            for _ in range(50):
+                try: req3("/api/status"); break
+                except Exception: time.sleep(0.2)
+            tok3 = req3("/api/setup", {"name": "R", "username": "admin", "password": "test1234"})["token"]
+            u = req3("/api/update/check?force=1", tok=tok3)
+            check("offline update check silent", u["offline"] is True and not u["update_available"]
+                  and not u["should_show"] and u["current_version"] == mod.VERSION, str(u))
+        finally:
+            proc3.terminate()
+            try: proc3.wait(timeout=5)
+            except Exception: proc3.kill()
+            shutil.rmtree(tmp3, ignore_errors=True)
     finally:
         proc.terminate()
         try: proc.wait(timeout=5)

@@ -1,6 +1,8 @@
-# Lumen Books — Desktop (Electron)
+# Afghan Reader — Desktop (Electron)
 
-Installable Windows app for **Lumen Books**, the offline personal library &
+**Developer: Niaz Ur Rehman Alokozai**
+
+Installable Windows app for **Afghan Reader**, the offline personal library &
 reader (`../lumen-books-app`: Python stdlib + SQLite server + `static/`
 frontend). The end user needs **no Python, sees no black window, and no
 browser** — double-click the desktop icon and the library opens.
@@ -8,8 +10,8 @@ browser** — double-click the desktop icon and the library opens.
 ## How it works
 
 ```
-Lumen Books.exe (Electron shell, src/main.js)
-  ├─ stages server/ + static/  →  %APPDATA%\Lumen Books\app-runtime\
+Afghan Reader.exe (Electron shell, src/main.js)
+  ├─ stages server/ + static/  →  %APPDATA%\Afghan Reader\app-runtime\
   │     (refreshed every launch; data\ and backups\ beside them are
   │      never touched, so the library survives updates + uninstall)
   ├─ spawns bundled Python:  resources\python\python.exe server\app.py
@@ -57,10 +59,10 @@ already point at the staged folders.
 
 | What | Path (Windows) |
 |---|---|
-| Program | `%LOCALAPPDATA%\Programs\Lumen Books\` (per-user install, no admin) |
-| Library data (DB + book files) | `%APPDATA%\Lumen Books\app-runtime\data\` |
-| Backups | `%APPDATA%\Lumen Books\app-runtime\backups\` |
-| Backend log | `%APPDATA%\Lumen Books\logs\backend.log` |
+| Program | `%LOCALAPPDATA%\Programs\Afghan Reader\` (per-user install, no admin) |
+| Library data (DB + book files) | `%APPDATA%\Afghan Reader\app-runtime\data\` |
+| Backups | `%APPDATA%\Afghan Reader\app-runtime\backups\` |
+| Backend log | `%APPDATA%\Afghan Reader\logs\backend.log` |
 
 File → **Open Library Data Folder** opens the data folder from inside the
 app. Uninstalling does **not** delete the library
@@ -84,7 +86,7 @@ npm run dist:win
    embeddable amd64** zip from python.org into `resources/python/`
    (stdlib-only app; the embeddable build includes sqlite3).
 3. `electron-builder --win nsis` — produces
-   `dist\LumenBooks-Setup-<version>.exe`.
+   `dist\AfghanReader-Setup-<version>.exe`.
 
 Installer behaviour (NSIS): assisted wizard (`oneClick: false`), per-user
 (`perMachine: false`, no admin prompt), changeable install folder, desktop
@@ -136,7 +138,7 @@ A Linux AppImage can be built with `npm run dist:linux` (uses system
 ## Updating
 
 Bump `version` in `package.json`, rebuild, and ship the new
-`LumenBooks-Setup-<version>.exe`. Installing over the old version keeps
+`AfghanReader-Setup-<version>.exe`. Installing over the old version keeps
 shortcuts and — because data lives in `%APPDATA%`, outside the program
 folder — the whole library, settings and backups. On first launch the new
 `server/` + `static/` are staged over the old code automatically.
