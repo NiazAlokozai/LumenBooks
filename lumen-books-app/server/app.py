@@ -20,12 +20,13 @@ DB_PATH = os.path.join(DATA_DIR, "lumen.db")
 os.makedirs(FILES_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
 DB_LOCK = threading.RLock()
 MAX_UPLOAD = 200 * 1024 * 1024
-FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
+FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "ogg", "wav")
 # App version. RELEASING A NEW VERSION: bump VERSION here AND the version in
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
 VERSION = "1.6.0"
+AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -134,7 +135,7 @@ def detect_mime(raw, file_name="", stored=""):
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP": return "image/webp"
     ext = os.path.splitext(file_name or "")[1].lower()
     return {".pdf":"application/pdf",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
-      ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".txt":"text/plain; charset=utf-8",
+      ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".mp3":"audio/mpeg",".m4a":"audio/mp4",".m4b":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",
       ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ".mobi":"application/x-mobipocket-ebook",".azw3":"application/vnd.amazon.ebook"}.get(ext, stored or "application/octet-stream")
 
@@ -1169,7 +1170,7 @@ def import_book(c, user, item, fast=False):
 def import_book_result(c, user, item, fast=False):
     name = safe_name(item.get("name") or "book")
     ext = os.path.splitext(name)[1].lower().lstrip(".")
-    if ext not in FORMATS: raise ApiError(400, f"Unsupported file type: {name}. Use PDF, EPUB, TXT, DOCX or MOBI.")
+    if ext not in FORMATS: raise ApiError(400, f"Unsupported file type: {name}. Use PDF, EPUB, TXT, DOCX, MOBI or audio (MP3, M4A, M4B, OGG, WAV).")
     try: raw = base64.b64decode(item.get("data") or "", validate=False)
     except Exception: raise ApiError(400, f"Could not read {name}.")
     if not raw: raise ApiError(400, f"{name} is empty.")
@@ -1204,6 +1205,9 @@ def import_book_result(c, user, item, fast=False):
             else:
                 meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
                 cover = pdf_embedded_cover(raw)
+        elif ext in AUDIO_EXTS:
+            meta = id3_meta(raw) if ext == "mp3" else {}
+            if not item.get("genre"): item = {**item, "genre": "Audiobook"}
         elif ext in ("mobi", "azw3"):
             t = mobi_title(raw)
             if t: meta["title"] = t
@@ -1239,7 +1243,56 @@ def read_book_content(c, r):
         return {"kind": "chapters", "chapters": chapters_from_text(raw.decode("utf-8", "ignore"))}
     if r["format"] == "pdf":
         return {"kind": "pdf", "pages": r["pages"], "text": (r["content_text"] or "")[:200000]}
+    if r["format"] in AUDIO_EXTS:
+        return {"kind": "audio", "format": r["format"]}
     return {"kind": "unsupported", "message": "MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}
+def id3_meta(raw):
+    """Best-effort MP3 ID3v2 title/artist/album. Filename is the fallback."""
+    meta = {}
+    try:
+        if raw[:3] != b"ID3": return meta
+        size = ((raw[6] & 0x7f) << 21) | ((raw[7] & 0x7f) << 14) | ((raw[8] & 0x7f) << 7) | (raw[9] & 0x7f)
+        body, i = raw[10:10 + size], 0
+        frames = {"TIT2": "title", "TPE1": "author", "TALB": "description"}
+        while i + 10 <= len(body):
+            fid = body[i:i+4].decode("ascii", "ignore")
+            fsize = int.from_bytes(body[i+4:i+8], "big")
+            if not fid.strip("\x00") or fsize <= 0 or i + 10 + fsize > len(body): break
+            if fid in frames:
+                data = body[i+10:i+10+fsize]
+                enc = data[0] if data else 0
+                codec = {0: "latin-1", 1: "utf-16", 2: "utf-16-be", 3: "utf-8"}.get(enc, "utf-8")
+                meta[frames[fid]] = data[1:].decode(codec, "ignore").strip("\x00 ").strip()
+            i += 10 + fsize
+    except Exception:
+        pass
+    return {k: v for k, v in meta.items() if v}
+FALLBACK_QUOTES = [
+  ("A reader lives a thousand lives before he dies. The man who never reads lives only one.", "George R.R. Martin"),
+  ("Knowledge is power. Information is liberating.", "Kofi Annan"),
+  ("Reading is essential for those who seek to rise above the ordinary.", "Jim Rohn"),
+  ("There is no friend as loyal as a book.", "Ernest Hemingway"),
+  ("Once you learn to read, you will be forever free.", "Frederick Douglass"),
+  ("A book is a gift you can open again and again.", "Garrison Keillor"),
+  ("Today a reader, tomorrow a leader.", "Margaret Fuller"),
+]
+def quote_of_day(c):
+    import hashlib as _h
+    today = kabul_today()
+    seed = int(_h.sha256(today.encode()).hexdigest()[:8], 16)
+    cands = []
+    for r in c.execute("SELECT title,author,content_text FROM books WHERE content_text!=''").fetchall():
+        text = re.sub(r"\s+", " ", r["content_text"] or "")
+        for sent in re.split(r"(?<=[.!?])\s+", text):
+            sent = sent.strip(" \"")
+            if 55 <= len(sent) <= 190 and sent[0].isupper() and sent[-1] in ".!?" and len(sent.split()) >= 8 and not re.search(r"chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber", sent, re.I):
+                cands.append({"text": sent, "title": r["title"], "author": r["author"] or ""})
+        if len(cands) > 400: break
+    if cands:
+        return cands[seed % len(cands)]
+    text, author = FALLBACK_QUOTES[seed % len(FALLBACK_QUOTES)]
+    return {"text": text, "title": "Free Books", "author": author}
+
 def dashboard(c):
     books = c.execute("SELECT * FROM books").fetchall()
     today = kabul_today()
@@ -1264,7 +1317,8 @@ def dashboard(c):
       "pages_read": c.execute("SELECT COALESCE(SUM(pages),0) p FROM reading_sessions").fetchone()["p"],
       "streak": streak, "daily": daily,
       "goal_minutes": int(s.get("daily_goal_minutes") or 30), "goal_pages": int(s.get("daily_goal_pages") or 20),
-      "activity": [dict(r) for r in c.execute("SELECT * FROM activity ORDER BY id DESC LIMIT 12")]}
+      "activity": [dict(r) for r in c.execute("SELECT * FROM activity ORDER BY id DESC LIMIT 12")],
+      "quote": quote_of_day(c)}
 DEMO_BOOKS = [
  ("The Art of Focus (DEMO)", "Demo Author", "Personal Development", "#7c5cff",
   "Chapter 1\nAttention is a skill. Like a muscle, it grows when you use it every day in small, honest steps.\nPut the phone in another room. Open one book. Read ten pages. That is enough for today.\nChapter 2\nSmall steps compound. Ten pages a day is more than three thousand pages in a year.\nDo not wait for a perfect day. Begin with the page in front of you.\nChapter 3\nWhen your mind wanders, notice it kindly and return to the sentence. Returning is the exercise.\nFocus is not force. Focus is returning, again and again."),

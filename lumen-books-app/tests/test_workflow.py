@@ -419,6 +419,18 @@ def main():
         check("dictionary API option removed", not any(k.startswith("dict_") for k in _set), str(sorted(_set)))
         _de = req("/api/dictionary?word=purpose")["entry"]
         check("offline dictionary still works", bool(_de.get("ps")) and bool(_de.get("ur")), str(_de)[:200])
+        # --- Audiobooks + Quote of the Day ---
+        _wav = b"RIFF" + (36).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") + b"\x01\x00\x01\x00\x40\x1f\x00\x00\x80\x3e\x00\x00\x02\x00\x10\x00data" + (0).to_bytes(4, "little")
+        _au = req("/api/books/import", {"files": [{"name": "My Audio Story.wav",
+            "data": base64.b64encode(_wav).decode()}]})
+        _ab = [b for b in req("/api/books")["books"] if b["format"] == "wav"]
+        check("audiobook import wav", bool(_ab) and _ab[0]["genre"] == "Audiobook", str(_au)[:200])
+        if _ab:
+            _ac = req(f"/api/books/{_ab[0]['id']}/content")
+            check("audiobook content kind", _ac.get("kind") == "audio", str(_ac))
+        _q = req("/api/dashboard")["dashboard"].get("quote") or {}
+        check("quote of the day", bool(_q.get("text")) and bool(_q.get("title")), str(_q)[:200])
+        check("id3 meta parser", mod.id3_meta(b"not mp3") == {})
         # --- Edit Book auto-fill: metadata search (mocked online + offline) ---
         import sqlite3 as _sq2
         _mc = _sq2.connect(os.path.join(app, "data", "lumen.db")); _mc.row_factory = _sq2.Row

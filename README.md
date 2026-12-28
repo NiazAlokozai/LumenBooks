@@ -24,6 +24,7 @@ English book easily, free, offline.
 - Phone ↔ computer transfer file, reading goal ring + streak, 🏆 finished
   badge, and a confetti celebration with Pashto congratulations when you
   finish a book — share your achievement.
+- 🎧 Audiobooks (MP3/M4A/M4B/OGG/WAV, player, speed, sleep timer, bookmarks, remembered position), Listen TTS with speed/voice/sleep/highlight, ✨ Quote of the Day share card.
 - Golden Afghanistan map login, real covers, own PDF reader, ePUB reader,
   8 free books inside, keep-me-signed-in, update reminders.
 

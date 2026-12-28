@@ -206,6 +206,307 @@ function maybeCelebrate(id,wasCompleted){
   const b=books.find(x=>x.id===id);
   if(b)setTimeout(()=>celebrateBook(b),350);
 }
+/* ---------- Quote of the Day ✨ ---------- */
+function quoteHtml(d){
+  const q=d&&d.quote;if(!q||!q.text)return "";
+  return `<div class="quote-card">
+    <div class="quote-label">✨ Quote of the Day</div>
+    <blockquote>“${esc(q.text)}”</blockquote>
+    <div class="muted small">— ${esc(q.title||"")}${q.author?" · "+esc(q.author):""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn ghost small" onclick="saveQuote()">📓 Save to Notebook</button>
+      <button class="btn ghost small" onclick="shareQuoteCard()">↗ Share quote card</button>
+    </div></div>`;
+}
+async function saveQuote(){
+  const q=dash&&dash.quote;if(!q)return;
+  try{await api("/api/notes/vocabulary",{method:"POST",
+    body:{quote:q.text,text:`Quote of the Day — ${q.title||""}${q.author?" · "+q.author:""}`}});
+    toast("Quote saved to Notebook 📓");await loadAll();render()}
+  catch(e){toast(e.message)}
+}
+async function shareQuoteCard(){
+  const q=dash&&dash.quote;if(!q)return;
+  const cv=document.createElement("canvas");cv.width=1200;cv.height=630;
+  const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,630);g.addColorStop(0,"#1d1712");g.addColorStop(1,"#2b1f10");
+  x.fillStyle=g;x.fillRect(0,0,1200,630);
+  x.strokeStyle="#f2b04e";x.lineWidth=3;x.strokeRect(28,28,1144,574);
+  x.fillStyle="#f2b04e";x.font="700 34px Georgia,serif";
+  x.fillText("✨ Quote of the Day",64,92);
+  x.fillStyle="#f3e7cf";x.font="italic 44px Georgia,serif";
+  const words=("“"+q.text+"”").split(" ");let line="",y=180;
+  for(const w of words){if(x.measureText(line+" "+w).width>1060){x.fillText(line,64,y);y+=58;line=w}
+    else line=line?line+" "+w:w}
+  if(line)x.fillText(line,64,y);
+  x.fillStyle="#d8c49c";x.font="30px Georgia,serif";
+  x.fillText("— "+(q.title||"")+(q.author?" · "+q.author:""),64,Math.min(y+80,500));
+  x.fillStyle="#f2b04e";x.font="700 28px sans-serif";
+  x.fillText("AFGHAN READER · 150,000 words offline · Free for Afghanistan",64,566);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
+  const file=new File([blob],"afghan-reader-quote.png",{type:"image/png"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:"Quote of the Day — Afghan Reader"});return}
+    throw new Error("no file share");
+  }catch(e){downloadBlob(blob,"afghan-reader-quote.png");toast("Quote card saved as image ✓")}
+}
+
+/* ---------- Listen: text-to-speech with speed, voice, sleep timer 🎧 ---------- */
+let tts={sentences:[],idx:0,playing:false,rate:1,voiceURI:"",sleepMin:0,sleepUntil:0,chapter:-1};
+try{const p=JSON.parse(localStorage.getItem("afghan_tts")||"{}");
+  tts.rate=p.rate||1;tts.voiceURI=p.voiceURI||"";tts.sleepMin=p.sleepMin||0}catch(e){}
+function ttsSavePrefs(){localStorage.setItem("afghan_tts",
+  JSON.stringify({rate:tts.rate,voiceURI:tts.voiceURI,sleepMin:tts.sleepMin}))}
+function ttsVoices(){
+  if(!window.speechSynthesis)return [];
+  const vs=speechSynthesis.getVoices();
+  return vs.filter(v=>/^en/i.test(v.lang)).concat(vs.filter(v=>!/^en/i.test(v.lang)));
+}
+function ttsPanelHtml(){
+  const vs=ttsVoices();
+  return `<div class="tts-bar" id="ttsBar">
+    <button class="btn small" id="ttsPlayBtn" onclick="ttsToggle()">${tts.playing?"⏸ Pause":"▶ Listen"}</button>
+    <button class="btn ghost small" onclick="ttsStep(-1)" title="Previous sentence">⏮</button>
+    <button class="btn ghost small" onclick="ttsStep(1)" title="Next sentence">⏭</button>
+    <button class="btn ghost small" onclick="ttsStop()">⏹ Stop</button>
+    <label class="small muted">Speed
+      <select onchange="tts.rate=parseFloat(this.value);ttsSavePrefs();if(tts.playing)ttsSpeakCurrent()">
+      ${[0.7,0.85,1,1.15,1.3,1.5,1.75,2].map(r=>`<option value="${r}" ${tts.rate===r?"selected":""}>${r}×</option>`).join("")}
+      </select></label>
+    <label class="small muted">Voice
+      <select onchange="tts.voiceURI=this.value;ttsSavePrefs();if(tts.playing)ttsSpeakCurrent()" style="max-width:190px">
+      <option value="">Device default voice</option>
+      ${vs.map(v=>`<option value="${esc(v.voiceURI)}" ${tts.voiceURI===v.voiceURI?"selected":""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}
+      </select></label>
+    <label class="small muted">Sleep
+      <select onchange="tts.sleepMin=parseInt(this.value);ttsSavePrefs();ttsArmSleep()">
+      ${[[0,"Off"],[5,"5 min"],[10,"10 min"],[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"60 min"]]
+        .map(([v,l])=>`<option value="${v}" ${tts.sleepMin===v?"selected":""}>${l}</option>`).join("")}
+      </select></label>
+    <span class="small muted" id="ttsStatus">${tts.sentences.length?`Sentence ${tts.idx+1} / ${tts.sentences.length}`:"Press Listen — the chapter is read aloud."}</span>
+    <div class="tts-current" id="ttsCurrent"></div>
+  </div>`;
+}
+function ttsChapterSentences(){
+  const r=readerState;if(!r||r.content.kind!=="chapters")return [];
+  const ch=r.content.chapters[Math.min(r.chapter,r.content.chapters.length-1)];
+  const tmp=document.createElement("div");tmp.innerHTML=ch.html||"";
+  const text=(tmp.textContent||"").replace(/\s+/g," ").trim();
+  return text.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>1);
+}
+function ttsArmSleep(){
+  tts.sleepUntil=tts.sleepMin?Date.now()+tts.sleepMin*60000:0;
+  if(tts.sleepMin)toast(`Sleep timer: listening stops in ${tts.sleepMin} minutes 🌙`);
+}
+function ttsToggle(){
+  if(!window.speechSynthesis){toast("No voice on this device. Install an English voice in device Settings → Text-to-speech.");return}
+  if(tts.playing){speechSynthesis.pause();tts.playing=false;ttsRefresh();return}
+  if(speechSynthesis.paused&&tts.sentences.length){speechSynthesis.resume();tts.playing=true;ttsRefresh();return}
+  const r=readerState;
+  if(!tts.sentences.length||tts.chapter!==r.chapter){
+    tts.sentences=ttsChapterSentences();tts.idx=0;tts.chapter=r.chapter}
+  if(!tts.sentences.length){toast("No readable text in this chapter.");return}
+  if(tts.sleepMin&&!tts.sleepUntil)ttsArmSleep();
+  tts.playing=true;ttsSpeakCurrent();
+}
+function ttsSpeakCurrent(){
+  if(!tts.playing)return;
+  if(tts.sleepUntil&&Date.now()>tts.sleepUntil){
+    ttsStop();toast("Sleep timer finished. Good night 🌙");return}
+  if(tts.idx>=tts.sentences.length){
+    const r=readerState;
+    if(r&&r.chapter<r.content.chapters.length-1){
+      gotoChapter(r.chapter+1);
+      setTimeout(()=>{tts.sentences=ttsChapterSentences();tts.idx=0;tts.chapter=readerState.chapter;
+        if(tts.playing)ttsSpeakCurrent()},600);
+    }else{ttsStop();toast("End of book 🎉")}
+    return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(tts.sentences[tts.idx]);
+  u.lang="en-US";u.rate=tts.rate;
+  const v=ttsVoices().find(x=>x.voiceURI===tts.voiceURI)||ttsVoices()[0];
+  if(v)u.voice=v;
+  u.onend=()=>{if(tts.playing){tts.idx++;ttsSpeakCurrent()}};
+  u.onerror=()=>{if(tts.playing){tts.idx++;ttsSpeakCurrent()}};
+  speechSynthesis.speak(u);
+  ttsHighlight();ttsRefresh();ttsMediaSession();
+}
+function ttsStep(d){
+  if(!tts.sentences.length){tts.sentences=ttsChapterSentences();tts.chapter=readerState.chapter}
+  tts.idx=Math.max(0,Math.min(tts.sentences.length-1,tts.idx+d));
+  if(tts.playing)ttsSpeakCurrent();else{ttsHighlight();ttsRefresh()}
+}
+function ttsStop(){
+  tts.playing=false;tts.sleepUntil=0;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  document.querySelectorAll("mark.tts-hl").forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
+  ttsRefresh();
+}
+function ttsRefresh(){
+  const b=document.getElementById("ttsPlayBtn");
+  if(b)b.textContent=tts.playing?"⏸ Pause":"▶ Listen";
+  const st=document.getElementById("ttsStatus");
+  if(st&&tts.sentences.length)st.textContent=`Sentence ${Math.min(tts.idx+1,tts.sentences.length)} / ${tts.sentences.length}`;
+  const cur=document.getElementById("ttsCurrent");
+  if(cur)cur.textContent=tts.sentences[tts.idx]||"";
+}
+function ttsHighlight(){
+  document.querySelectorAll("mark.tts-hl").forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
+  const sent=(tts.sentences[tts.idx]||"").slice(0,90);
+  const page=document.getElementById("pageText");if(!page||sent.length<12)return;
+  const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);
+  let node;
+  while(node=walker.nextNode()){
+    const i=node.textContent.replace(/\s+/g," ").indexOf(sent.slice(0,50));
+    if(i>=0){
+      try{const range=document.createRange();
+        range.setStart(node,i);range.setEnd(node,Math.min(node.length,i+sent.length));
+        const mark=document.createElement("mark");mark.className="tts-hl";
+        range.surroundContents(mark);
+        mark.scrollIntoView({block:"center",behavior:"smooth"});
+      }catch(e){}
+      return}
+  }
+}
+function ttsMediaSession(){
+  try{
+    if(!("mediaSession" in navigator))return;
+    const b=readerState&&readerState.book;
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:b?b.title:"Afghan Reader",artist:b?(b.author||"Afghan Reader"):"Afghan Reader",
+      album:"Afghan Reader — Listen"});
+    navigator.mediaSession.setActionHandler("play",()=>ttsToggle());
+    navigator.mediaSession.setActionHandler("pause",()=>ttsToggle());
+    navigator.mediaSession.setActionHandler("stop",()=>ttsStop());
+    navigator.mediaSession.setActionHandler("nexttrack",()=>ttsStep(1));
+    navigator.mediaSession.setActionHandler("previoustrack",()=>ttsStep(-1));
+  }catch(e){}
+}
+if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)
+  speechSynthesis.onvoiceschanged=()=>{if(document.getElementById("ttsBar"))renderReader()};
+
+/* ---------- Audiobooks 🎧 ---------- */
+const AUDIO_FORMATS=["mp3","m4a","m4b","ogg","wav"];
+let audioSleepUntil=0,audioSaveInt=null;
+function fmtTime(sec){
+  if(!isFinite(sec)||sec<0)sec=0;
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.floor(sec%60);
+  return (h?h+":":"")+String(m).padStart(h?2:1,"0")+":"+String(s).padStart(2,"0");
+}
+function audioPlayerHtml(b){
+  const marks=(readerState.notes||[]).filter(n=>n.kind==="bookmark");
+  return `<div class="audio-wrap">
+    <div class="cover-wrap audio-cover">${coverHtml(b)}</div>
+    <h2 class="serif" style="margin:16px 0 2px">${esc(b.title)}</h2>
+    <div class="muted">${esc(b.author||"Unknown author")} · 🎧 Audiobook · ${esc((b.format||"").toUpperCase())}</div>
+    <audio id="audioEl" controls preload="metadata" style="width:min(640px,92vw);margin:22px auto 6px;display:block"></audio>
+    <div class="audio-times"><span id="audioNow">0:00</span>
+      <input type="range" id="audioSeek" min="0" max="1000" value="0" style="flex:1"
+        oninput="audioSeekTo(this.value)">
+      <span id="audioDur">--:--</span></div>
+    <div class="audio-controls">
+      <button class="btn ghost small" onclick="audioSkip(-30)">⏪ 30s</button>
+      <button class="btn small" id="audioPlayBtn" onclick="audioToggle()">▶ Play</button>
+      <button class="btn ghost small" onclick="audioSkip(30)">30s ⏩</button>
+      <label class="small muted">Speed
+        <select id="audioSpeed" onchange="audioSetSpeed(this.value)">
+        ${[0.75,1,1.25,1.5,1.75,2].map(r=>`<option value="${r}">${r}×</option>`).join("")}
+        </select></label>
+      <label class="small muted">Sleep
+        <select onchange="audioSetSleep(this.value)">
+        ${[[0,"Off"],[5,"5 min"],[10,"10 min"],[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"60 min"]]
+          .map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}
+        </select></label>
+      <button class="btn ghost small" onclick="audioBookmark()">🔖 Bookmark here</button>
+    </div>
+    <p class="muted small" id="audioStatus">Loading audio… position is remembered automatically.</p>
+    ${marks.length?`<div class="audio-marks"><h3>Bookmarks</h3>
+      ${marks.map(n=>`<button class="btn ghost small" onclick="audioGoto(${n.page||0})">🔖 ${fmtTime(n.page||0)}</button>`).join(" ")}
+      </div>`:""}
+  </div>`;
+}
+async function setupAudio(){
+  const r=readerState,b=r.book,el=document.getElementById("audioEl");
+  if(!el)return;
+  try{
+    const blob=await apiBlob(`/api/books/${b.id}/file`);
+    el.src=URL.createObjectURL(blob);
+  }catch(e){toast("Audio file could not be loaded: "+e.message);return}
+  const savedSpeed=parseFloat(localStorage.getItem("afghan_audio_speed")||"1");
+  el.playbackRate=savedSpeed;
+  const sel=document.getElementById("audioSpeed");if(sel)sel.value=String(savedSpeed);
+  el.addEventListener("loadedmetadata",()=>{
+    const pos=b.position&&b.position.audioTime;
+    if(pos&&pos<el.duration-5)el.currentTime=pos;
+    const d=document.getElementById("audioDur");if(d)d.textContent=fmtTime(el.duration);
+    const st=document.getElementById("audioStatus");
+    if(st)st.textContent=pos?`Resumed at ${fmtTime(pos)} — position is remembered automatically.`
+      :"Position is remembered automatically. Sleep timer and speed are above.";
+  });
+  el.addEventListener("timeupdate",()=>{
+    const now=document.getElementById("audioNow"),seek=document.getElementById("audioSeek");
+    if(now)now.textContent=fmtTime(el.currentTime);
+    if(seek&&el.duration)seek.value=Math.round(el.currentTime/el.duration*1000);
+    if(audioSleepUntil&&Date.now()>audioSleepUntil){
+      el.pause();audioSleepUntil=0;toast("Sleep timer finished. Good night 🌙")}
+  });
+  el.addEventListener("play",()=>{const p=document.getElementById("audioPlayBtn");if(p)p.textContent="⏸ Pause";audioMediaSession()});
+  el.addEventListener("pause",()=>{const p=document.getElementById("audioPlayBtn");if(p)p.textContent="▶ Play";audioSavePosition()});
+  el.addEventListener("ended",async()=>{
+    await audioSavePosition(true);
+    const bb=books.find(x=>x.id===b.id);if(bb){bb.status="completed";bb.progress=100;celebrateBook(bb)}
+  });
+  clearInterval(audioSaveInt);
+  audioSaveInt=setInterval(()=>{if(!el.paused)audioSavePosition()},8000);
+}
+async function audioSavePosition(finished){
+  const r=readerState,el=document.getElementById("audioEl");
+  if(!r||!el||!el.duration)return;
+  const prog=finished?100:Math.round(el.currentTime/el.duration*100);
+  const was=(r.book.progress||0)>=100||r.book.status==="completed";
+  await api(`/api/books/${r.book.id}/update`,{method:"POST",body:{
+    progress:Math.max(r.book.progress||0,prog),
+    status:prog>=100?"completed":"reading",
+    position:{...(r.book.position||{}),audioTime:Math.floor(el.currentTime)}}}).catch(()=>{});
+  r.book.progress=Math.max(r.book.progress||0,prog);
+  r.book.position={...(r.book.position||{}),audioTime:Math.floor(el.currentTime)};
+  if(prog>=100&&!was)maybeCelebrate(r.book.id,false);
+}
+function audioToggle(){const el=document.getElementById("audioEl");if(!el)return;
+  if(el.paused)el.play();else el.pause()}
+function audioSkip(d){const el=document.getElementById("audioEl");if(el)el.currentTime=Math.max(0,el.currentTime+d)}
+function audioSeekTo(v){const el=document.getElementById("audioEl");
+  if(el&&el.duration)el.currentTime=el.duration*v/1000}
+function audioGoto(sec){const el=document.getElementById("audioEl");
+  if(el){el.currentTime=sec;el.play()}}
+function audioSetSpeed(v){const el=document.getElementById("audioEl");
+  if(el)el.playbackRate=parseFloat(v);localStorage.setItem("afghan_audio_speed",v)}
+function audioSetSleep(min){
+  audioSleepUntil=parseInt(min)?Date.now()+parseInt(min)*60000:0;
+  if(parseInt(min))toast(`Sleep timer: audio stops in ${min} minutes 🌙`);
+}
+async function audioBookmark(){
+  const r=readerState,el=document.getElementById("audioEl");if(!r||!el)return;
+  await api(`/api/books/${r.book.id}/notes`,{method:"POST",
+    body:{kind:"bookmark",page:Math.floor(el.currentTime),chapter:0,
+      text:"Audio bookmark at "+fmtTime(el.currentTime)}}).catch(e=>toast(e.message));
+  r.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
+  toast("Bookmark saved at "+fmtTime(el.currentTime)+" 🔖");renderReader();
+}
+function audioMediaSession(){
+  try{
+    if(!("mediaSession" in navigator))return;
+    const b=readerState&&readerState.book,el=document.getElementById("audioEl");
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:b?b.title:"Audiobook",artist:b?(b.author||"Afghan Reader"):"Afghan Reader",
+      album:"Afghan Reader — Audiobooks"});
+    navigator.mediaSession.setActionHandler("play",()=>el&&el.play());
+    navigator.mediaSession.setActionHandler("pause",()=>el&&el.pause());
+    navigator.mediaSession.setActionHandler("seekbackward",()=>audioSkip(-30));
+    navigator.mediaSession.setActionHandler("seekforward",()=>audioSkip(30));
+  }catch(e){}
+}
 async function toggleFav(id){const b=books.find(x=>x.id===id);await api(`/api/books/${id}/update`,{method:"POST",body:{favorite:b.favorite?0:1}});await loadBooks();render()}
 
 /* ---------- three-dot book menu (card, list row and detail) ---------- */
@@ -583,6 +884,7 @@ function shell(content,title){
     <button class="nav-item" onclick="focusSearch()">${ic("search")}<span>Search</span></button>
     ${navBtn("dashboard","home","Dashboard")}
     ${navBtn("library","books","All Books",books.length)}
+    ${navBtn("audiobooks","books","🎧 Audiobooks",books.filter(b=>AUDIO_FORMATS.includes(b.format)).length)}
     ${navBtn("authors","authors","Authors",authorsList().length)}
     ${navBtn("notes","notebook","Notebook",notesTotal)}
     <div class="nav-sec">Libraries</div>
@@ -672,6 +974,7 @@ function render(){
     reading:()=>vLibrary(books.filter(b=>b.status==="reading"),"Currently Reading"),
     want:()=>vLibrary(books.filter(b=>b.status==="want"),"Want to Read"),
     finished:()=>vLibrary(books.filter(b=>b.status==="completed"),"Finished"),
+    audiobooks:()=>vLibrary(books.filter(b=>AUDIO_FORMATS.includes(b.format)),"🎧 Audiobooks"),
     favorites:()=>vLibrary(books.filter(b=>b.favorite),"Favorites"),
     recent:()=>vLibrary([...books].sort((a,b)=>(b.added_at||"").localeCompare(a.added_at||"")),"Recently Added"),
     search:()=>vLibrary(window._searchResults||[],"Search"),
@@ -722,6 +1025,7 @@ function vDashboard(){
     <p>Your books live only on this phone. Tap Import Books and choose PDF, EPUB, TXT, DOCX or MOBI from your phone storage.</p></div>
   ${strip}
   ${goalHtml(d)}
+  ${quoteHtml(d)}
   ${freeBannerHtml()}
   ${dailyWordHtml()}
   ${cont.length?`<div class="focus-card"><div class="cover-wrap">${coverHtml(cont[0])}</div>
@@ -911,7 +1215,7 @@ function vLibrary(list,title){
       ${[["added","Sort: Recently added"],["title","Sort: Title"],["author","Sort: Author"],["opened","Sort: Last opened"],["progress","Sort: Progress"]]
         .map(([v,l])=>`<option value="${v}" ${filter.sort===v?"selected":""}>${l}</option>`).join("")}</select>
     <select class="input" onchange="filter.format=this.value;render()"><option value="">All formats</option>
-      ${["pdf","epub","txt","docx","mobi","azw3"].map(f=>`<option ${filter.format===f?"selected":""}>${f}</option>`).join("")}</select>
+      ${["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav"].map(f=>`<option ${filter.format===f?"selected":""}>${f}</option>`).join("")}</select>
     <select class="input" onchange="filter.genre=this.value;render()"><option value="">All genres</option>
       ${genres.map(g=>`<option ${filter.genre===g?"selected":""}>${esc(g)}</option>`).join("")}</select>
     <select class="input" onchange="filter.author=this.value;render()"><option value="">All authors</option>
@@ -1004,7 +1308,7 @@ async function importFiles(files){
   if(importState)return toast("Import is already running — please wait or press Cancel.");
   const seen=new Set();const ok=[];let ignored=0;
   for(const f of files){
-    if(!/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name)){ignored++;continue}
+    if(!/\.(pdf|epub|txt|docx|mobi|azw3|mp3|m4a|m4b|ogg|wav)$/i.test(f.name)){ignored++;continue}
     const k=f.name.toLowerCase()+"|"+f.size;if(seen.has(k))continue;seen.add(k);ok.push(f);
   }
   if(!ok.length)return toast("No book files found (PDF, EPUB, TXT, DOCX, MOBI).");
@@ -1113,7 +1417,7 @@ function openImport(){
     <button class="import-card" onclick="pickFiles('.txt')">
       ${formatIcon("epub")}<span class="ic-t">TXT Books</span>
       <span class="ic-d">Plain text books · big readable text · tap a word for its meaning</span></button>
-    <button class="import-card" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">
+    <button class="import-card" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3,.mp3,.m4a,.m4b,.ogg,.wav')">
       ${formatIcon("pdf")}<span class="ic-t">All book types</span>
       <span class="ic-d">PDF, ePUB, TXT, DOCX, MOBI — mixed together, many at once</span></button>
   </div>`);
@@ -1392,6 +1696,8 @@ function renderReader(){
         <div class="reader-prog-label" id="readerProgLabel">${esc(b.format.toUpperCase())} · Chapter ${r.chapter+1} of ${c.chapters.length} · ${pct}% read</div>
       </div>
       ${r.showNotes?notesPanelHtml():""}</div>`;
+  }else if(c.kind==="audio"){
+    body=`<div class="reader-body"><div class="page-wrap">${audioPlayerHtml(b)}</div></div>`;
   }else{
     body=`<div class="reader-body"><div class="page-wrap"><div class="card" style="max-width:640px;margin:40px auto">
       <h3>${esc(b.title)}</h3><p>${esc(c.message||"This format cannot be read here yet.")}</p>
@@ -1435,6 +1741,7 @@ function renderReader(){
         <span class="small" id="pdfSearchCount"></span></span>`:""}
     <select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()" title="Reading theme">
       ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
+    ${c.kind==="chapters"?`<button class="btn small ${r.showTts?"on":""}" onclick="readerState.showTts=!readerState.showTts;renderReader()">🎧 Listen</button>`:""}
     <button class="btn small" onclick="addBookmark()">Bookmark</button>
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
     <button class="btn small desk-only" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
@@ -1444,6 +1751,8 @@ function renderReader(){
   if(c.kind==="pdf"){PdfReader.mount();
     document.querySelectorAll("[data-pdfmode]").forEach(b=>b.classList.toggle("on",b.dataset.pdfmode===r.pdf.mode))}
   if(c.kind==="chapters")setupChapterReader();
+  if(c.kind==="audio")setupAudio();
+  if(c.kind==="chapters"&&r.showTts)ttsRefresh();
 }
 function stripDupHeading(ch){
   /* Many ePUBs repeat the chapter title as their first heading; show it once. */

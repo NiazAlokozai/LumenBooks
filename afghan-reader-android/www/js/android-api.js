@@ -6,7 +6,8 @@
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
 const VERSION="1.2.0", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
-const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
+const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav"];
+const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
   accent:"violet",update_auto_check:"1",
@@ -250,7 +251,7 @@ async function importBookResult(item,fast){
   }catch(e){if(e instanceof ApiError)throw e;meta=meta||{}}
   const title=(meta.title||"").trim()||cleanTitle(name);
   const book={title,author:meta.author||"",publisher:meta.publisher||"",year:meta.year||"",
-    isbn:meta.isbn||"",language:meta.language||"",genre:item.genre||"",description:meta.description||"",
+    isbn:meta.isbn||"",language:meta.language||"",genre:item.genre||(AUDIO_EXTS.includes(ext)?"Audiobook":""),description:meta.description||"",
     format:ext,file_name:name,stored_name:name,cover_name:cover?"cover":"",cover_source:cover?"epub":"",
     file_size:raw.length,pages,progress:0,position:{},status:"want",favorite:0,rating:0,
     content_text:content,demo:0,added_at:nowIso(),last_opened:"",file_hash:hash,shelf_ids:[]};
@@ -271,7 +272,24 @@ async function readContent(book){
   if(book.format==="txt")return {kind:"chapters",
     chapters:chaptersFromText(new TextDecoder().decode(raw))};
   if(book.format==="pdf")return {kind:"pdf",pages:book.pages,text:(book.content_text||"").slice(0,200000)};
+  if(AUDIO_EXTS.includes(book.format))return {kind:"audio",format:book.format};
   return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
+function quoteOfDay(books){
+  const today=new Date().toISOString().slice(0,10);
+  let seed=0;for(const ch of today)seed=(seed*31+ch.charCodeAt(0))>>>0;
+  const cands=[];
+  for(const b of books){const text=String(b.content_text||"").replace(/\s+/g," ");
+    for(const sent of text.split(/(?<=[.!?])\s+/)){const t=sent.trim().replace(/^"|"$/g,"");
+      if(t.length>=55&&t.length<=190&&/^[A-Z]/.test(t)&&/[.!?]$/.test(t)&&t.split(" ").length>=8&&!/chapter|exact title|speculum|gutenberg|copyright|illustration|contents|transcriber/i.test(t))
+        cands.push({text:t,title:b.title,author:b.author||""});}
+    if(cands.length>400)break;}
+  if(cands.length)return cands[seed%cands.length];
+  const fb=[["A reader lives a thousand lives before he dies. The man who never reads lives only one.","George R.R. Martin"],
+  ["Once you learn to read, you will be forever free.","Frederick Douglass"],
+  ["Today a reader, tomorrow a leader.","Margaret Fuller"],
+  ["There is no friend as loyal as a book.","Ernest Hemingway"]];
+  const pair=fb[seed%fb.length];return {text:pair[0],title:"Free Books",author:pair[1]};}
+
 async function dashboard(){
   const books=await all("books"),sessions=await all("reading_sessions"),s=await getSettings();
   const today=kabulToday(),weekAgo=new Date(Date.parse(today)-6*86400e3).toISOString().slice(0,10);
@@ -291,7 +309,7 @@ async function dashboard(){
     minutes_total:Math.round(sum(()=>true)*10)/10,
     pages_read:sessions.reduce((a,x)=>a+(x.pages||0),0),streak,daily,
     goal_minutes:parseInt(s.daily_goal_minutes)||30,goal_pages:parseInt(s.daily_goal_pages)||20,
-    activity}}
+    activity,quote:quoteOfDay(books)}}
 /* ---------- dictionary ---------- */
 let glossaryCache=null;
 async function fetchJsonGz(name){

@@ -552,3 +552,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .celebrate-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .celebrate-stats span{background:var(--surface2);border:1px solid var(--border2);border-radius:999px;padding:6px 11px;font-size:13px}
 .finish-badge{background:rgba(242,176,78,.2);border:1px solid rgba(242,176,78,.6);border-radius:999px;padding:2px 9px;color:var(--text);font-weight:700}
+
+/* Quote of the Day, Listen (TTS), Audiobooks */
+.quote-card{border:1px solid rgba(242,176,78,.45);border-radius:18px;padding:20px 22px;margin:18px 0;
+  background:linear-gradient(135deg,rgba(242,176,78,.13),rgba(242,176,78,.03))}
+.quote-label{color:#f2b04e;font-weight:800;letter-spacing:.04em;font-size:13px;text-transform:uppercase}
+.quote-card blockquote{font-family:var(--serif);font-style:italic;font-size:23px;line-height:1.55;margin:10px 0 8px}
+.tts-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;
+  background:var(--surface2);border-bottom:1px solid var(--border2)}
+.tts-current{flex-basis:100%;font-style:italic;color:var(--muted);font-size:14.5px;line-height:1.5}
+mark.tts-hl{background:#f2b04e;color:#241a0f;border-radius:3px;padding:0 2px}
+.audio-wrap{text-align:center;padding:34px 18px 60px;color:var(--text)}
+.audio-cover{width:210px;margin:0 auto}
+.audio-times{display:flex;gap:12px;align-items:center;width:min(640px,92vw);margin:4px auto;color:var(--muted);font-size:14px}
+.audio-controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.audio-marks{margin-top:22px}
