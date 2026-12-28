@@ -114,7 +114,7 @@ async function boot(){
   const st=await api("/api/status").catch(()=>({setup_done:false}));
   if(!st.setup_done) return renderAuth(true);
   if(!token) return renderAuth(false);
-  try{await loadAll();render()}catch(e){token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
+  try{await loadAll();render();processPendingOpenFile()}catch(e){token="";localStorage.removeItem("lumen_token");sessionStorage.removeItem("lumen_token");renderAuth(false)}
 }
 async function loadBooks(){const d=await api("/api/books");books=d.books;shelves=d.shelves}
 async function loadAll(){await loadBooks();const d=await api("/api/dashboard");dash=d.dashboard;settings=d.settings;
@@ -263,7 +263,7 @@ async function doAuth(setup){
     localStorage.setItem("lumen_username",body.username.trim());
     if(keep){localStorage.setItem("lumen_token",token);sessionStorage.removeItem("lumen_token")}
     else{sessionStorage.setItem("lumen_token",token);localStorage.removeItem("lumen_token")}
-    await loadAll();view="dashboard";render();toast("Welcome to your library");
+    await loadAll();view="dashboard";render();toast("Welcome to your library");processPendingOpenFile();
   }catch(e){toast(e.message)}
 }
 async function signOut(){await api("/api/logout",{method:"POST",body:{}}).catch(()=>{});
@@ -335,7 +335,7 @@ function shell(content,title){
         placeholder="Title, Author, Series, Genre, or ISBN..." value="${esc(filter.q)}"
         onkeydown="if(event.key==='Enter')doSearch(this.value)"></div>
       <button class="btn ghost" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
-      <button class="btn" onclick="document.getElementById('filePicker').click()">${ic("upload")}<span>Import Books</span></button>
+      <button class="btn" onclick="openImport()">${ic("upload")}<span>Import Books</span></button>
     </div>
     <div id="updateBanner"></div>
     <div id="viewBody">${content}</div>
@@ -405,9 +405,11 @@ function vDashboard(){
   ${recent.length?`<div class="sec-title"><h3>Recently Added</h3><div class="rule"></div>
     <button class="see" onclick="go('library')">All Books</button></div>${coverRow(recent)}`
     :`<div class="empty"><div class="big">❦</div><h3>Your library is empty</h3>
-     <p>Import your first book, or load demonstration books to practise.</p>
+     <p>Import your first <b>PDF</b> or <b>ePUB</b> book, or load demonstration books to practise.</p>
+     <div class="empty-fmts"><button class="fmt-chip" onclick="pickFiles('.pdf')">${formatIcon("pdf")} PDF</button>
+     <button class="fmt-chip" onclick="pickFiles('.epub')">${formatIcon("epub")} ePUB</button></div>
      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap">
-       <button class="btn" onclick="document.getElementById('filePicker').click()">Import Books</button>
+       <button class="btn" onclick="openImport()">Import Books</button>
        <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button></div></div>`}
   ${favs.length?`<div class="sec-title"><h3>Favorites</h3><div class="rule"></div>
     <button class="see" onclick="go('favorites')">See all</button></div>${coverRow(favs)}`:""}
@@ -499,6 +501,41 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("dragover",e=>e.preventDefault());
 document.addEventListener("drop",e=>{if(!e.target.closest("#dropzone"))e.preventDefault()});
+
+/* ---------- Import: PDF and ePUB are first-class, shown with their icons ---------- */
+function formatIcon(kind){
+  if(kind==="pdf")return `<span class="fmt-icon pdf" aria-hidden="true">
+    <svg viewBox="0 0 48 60"><path d="M8 2h24l10 10v46H8z" fill="#d63a2f"/><path d="M32 2v10h10" fill="#a92318"/>
+    <path d="M24 14c-1 6-4 12-9 18 4-1 7-3 9-6 2 3 5 5 9 6-5-6-8-12-9-18zm0 12c.8 2 2 4 3.6 5.6h-7.2C22 30 23.2 28 24 26z" fill="#fff"/>
+    <text x="24" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="sans-serif">PDF</text></svg></span>`;
+  return `<span class="fmt-icon epub" aria-hidden="true">
+    <svg viewBox="0 0 48 60"><path d="M8 2h24l10 10v46H8z" fill="#7ab317"/><path d="M32 2v10h10" fill="#5c8a0e"/>
+    <path d="M24 12l11 11-11 11L13 23z" fill="none" stroke="#fff" stroke-width="3.4"/>
+    <path d="M19 23h10M24 18v10" stroke="#fff" stroke-width="3.4"/>
+    <text x="24" y="52" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="sans-serif">ePUB</text></svg></span>`;
+}
+function pickFiles(accept){
+  const fp=document.getElementById("filePicker");
+  fp.accept=accept; closeModal(); fp.click();
+}
+function openImport(){
+  modal(`<h3 style="margin-top:0;font-size:24px">Import Books</h3>
+  <p class="muted" style="line-height:1.6">Choose your book type. Both open inside Afghan Reader — no other reader needed.
+  You can also drag files anywhere onto the library, or double-click a PDF / ePUB file on your computer.</p>
+  <div class="import-grid">
+    <button class="import-card" onclick="pickFiles('.pdf')">
+      ${formatIcon("pdf")}<span class="ic-t">PDF Books</span>
+      <span class="ic-d">Own PDF reader · real cover from page 1 · search, thumbnails, Contents</span></button>
+    <button class="import-card" onclick="pickFiles('.epub')">
+      ${formatIcon("epub")}<span class="ic-t">ePUB Books</span>
+      <span class="ic-d">Beautiful reflow reader · chapters, font & theme control · click a word for meaning</span></button>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+    <button class="btn ghost" onclick="pickFiles('.pdf,.epub,.txt,.docx,.mobi,.azw3')">All book types (PDF, ePUB, TXT, DOCX, MOBI)</button>
+    <button class="btn ghost" onclick="closeModal();document.getElementById('folderPicker').click()">Import a whole folder</button>
+  </div>`);
+}
+
 async function loadDemo(){try{await api("/api/demo/load",{method:"POST",body:{}});await loadAll();render();toast("Demonstration books loaded")}catch(e){toast(e.message)}}
 async function addShelf(){
   const name=prompt("New shelf name (for example: Business)");if(!name)return;
@@ -615,6 +652,8 @@ async function openReader(id){
   const prefs=JSON.parse(localStorage.getItem("lumen_reader")||"{}");
   readerState={book:b,content,chapter:b.position?.chapter||0,page:b.position?.page||1,
     font:prefs.font||19,family:prefs.family||"Georgia,serif",spacing:prefs.spacing||1.8,
+    para:prefs.para??1.05,align:prefs.align||"justify",mode:prefs.mode||"scroll",
+    scrollFrac:b.position?.scroll||0,pageIdx:0,showAa:false,searchQ:"",searchHits:null,
     margin:prefs.margin||740,rtheme:prefs.rtheme||"sepia",two:prefs.two||false,
     showToc:false,showNotes:false,showThumbs:false,started:Date.now(),notes:[],
     pdf:{mode:prefs.pdfMode||"scroll",zoom:prefs.pdfZoom||"fit-width",rotation:0,outline:[],searchQ:""}};
@@ -625,15 +664,21 @@ async function openReader(id){
     el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}},1000);
 }
 function saveReaderPrefs(){const r=readerState;localStorage.setItem("lumen_reader",JSON.stringify(
-  {font:r.font,family:r.family,spacing:r.spacing,margin:r.margin,rtheme:r.rtheme,two:r.two,
+  {font:r.font,family:r.family,spacing:r.spacing,para:r.para,align:r.align,mode:r.mode,
+   margin:r.margin,rtheme:r.rtheme,two:r.two,
    pdfMode:r.pdf?.mode,pdfZoom:r.pdf?.zoom}))}
 async function saveProgress(){
   const r=readerState;if(!r)return;const b=r.book;let prog=b.progress||0;
-  if(r.content.kind==="chapters"&&r.content.chapters.length)
-    prog=Math.round(((r.chapter+1)/r.content.chapters.length)*100);
+  if(r.content.kind==="chapters"&&r.content.chapters.length){
+    const ws=r.content.chapters.map(x=>x.words||Math.max(1,(x.html||"").length/6));
+    const total=ws.reduce((a,x)=>a+x,0)||1;
+    const before=ws.slice(0,r.chapter).reduce((a,x)=>a+x,0);
+    prog=Math.min(100,Math.round(((before+(ws[r.chapter]||0)*(r.scrollFrac||0))/total)*100));
+    if(r.chapter>=r.content.chapters.length-1&&(r.scrollFrac||0)>0.97)prog=100;
+  }
   if(r.content.kind==="pdf"&&r.content.pages)prog=Math.round((r.page/r.content.pages)*100);
   await api(`/api/books/${b.id}/update`,{method:"POST",body:{progress:prog,
-    status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page}}}).catch(()=>{});
+    status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page,scroll:r.scrollFrac||0}}}).catch(()=>{});
   b.progress=prog;
 }
 async function closeReader(){
@@ -657,16 +702,27 @@ function renderReader(){
       ${r.showNotes?notesPanelHtml():""}</div>`;
   }else if(c.kind==="chapters"){
     const ch=c.chapters[Math.min(r.chapter,c.chapters.length-1)]||{title:"",html:"<p>No readable text found.</p>"};
+    const pct=Math.round(b.progress||0);
     body=`<div class="reader-body">
       ${r.showToc?tocPanelHtml():""}
-      <div class="page-wrap" id="pageWrap"><div class="page ${r.two?"two":""}" id="pageText"
-        style="font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px">
-        <h2>${esc(ch.title)}</h2>${ch.html}</div>
+      ${r.searchHits?searchPanelHtml():""}
+      <div class="page-wrap ${r.mode==="page"?"page-mode":""}" id="pageWrap">
+        <div class="page-clip" id="pageClip" style="max-width:${r.two?1160:r.margin}px">
+        <div class="page ${r.two&&r.mode!=="page"?"two":""}" id="pageText"
+        style="font-size:${r.font}px;font-family:${r.family};line-height:${r.spacing};max-width:${r.two?1160:r.margin}px;--para:${r.para}em;--align:${r.align}">
+        <h2>${esc(ch.title)}</h2>${ch.html}</div></div>
         <div class="reader-foot">
-          <button class="btn ghost" onclick="gotoChapter(${r.chapter-1})" ${r.chapter<=0?"disabled":""}>← Previous chapter</button>
-          <span class="muted">Chapter ${r.chapter+1} / ${c.chapters.length}</span>
-          <button class="btn" onclick="gotoChapter(${r.chapter+1})" ${r.chapter>=c.chapters.length-1?"disabled":""}>Next chapter →</button>
-        </div></div>
+          ${r.mode==="page"
+            ?`<button class="btn ghost" onclick="readerPage(-1)">← Previous page</button>
+              <span class="muted" id="pageLabel">Page 1</span>
+              <button class="btn" onclick="readerPage(1)">Next page →</button>`
+            :`<button class="btn ghost" onclick="gotoChapter(${r.chapter-1})" ${r.chapter<=0?"disabled":""}>← Previous chapter</button>
+              <span class="muted">Chapter ${r.chapter+1} / ${c.chapters.length}</span>
+              <button class="btn" onclick="gotoChapter(${r.chapter+1})" ${r.chapter>=c.chapters.length-1?"disabled":""}>Next chapter →</button>`}
+        </div>
+        <div class="reader-progress"><i id="readerProgBar" style="width:${pct}%"></i></div>
+        <div class="reader-prog-label" id="readerProgLabel">${esc(b.format.toUpperCase())} · Chapter ${r.chapter+1} of ${c.chapters.length} · ${pct}% read</div>
+      </div>
       ${r.showNotes?notesPanelHtml():""}</div>`;
   }else{
     body=`<div class="reader-body"><div class="page-wrap"><div class="card" style="max-width:640px;margin:40px auto">
@@ -678,13 +734,10 @@ function renderReader(){
     <span class="r-title">${esc(b.title)}</span>
     <span id="readTimer" class="small" style="color:#a08b6d">0:00</span><span style="flex:1"></span>
     <button class="btn small ${r.showToc?"on":""}" onclick="readerState.showToc=!readerState.showToc;renderReader()">Contents</button>
-    ${c.kind==="chapters"?`<button class="btn small" onclick="readerFont(-1)">A−</button><button class="btn small" onclick="readerFont(1)">A+</button>
-    <select onchange="readerState.family=this.value;saveReaderPrefs();renderReader()">
-      ${[["Georgia,serif","Serif"],["'Segoe UI',sans-serif","Sans"],["'Courier New',monospace","Mono"]]
-        .map(([v,l])=>`<option value="${v}" ${r.family===v?"selected":""}>${l}</option>`).join("")}</select>
-    <select onchange="readerState.spacing=parseFloat(this.value);saveReaderPrefs();renderReader()">
-      ${[[1.5,"Tight"],[1.8,"Normal"],[2.1,"Wide"]].map(([v,l])=>`<option value="${v}" ${r.spacing===v?"selected":""}>${l}</option>`).join("")}</select>
-    <button class="btn small ${r.two?"on":""}" onclick="readerState.two=!readerState.two;saveReaderPrefs();renderReader()">${r.two?"One page":"Two pages"}</button>`:""}
+    ${c.kind==="chapters"?`<button class="btn small ${r.showAa?"on":""}" onclick="readerState.showAa=!readerState.showAa;renderReader()" title="Reading settings">Aa</button>
+    <span class="pdf-search"><input id="epubSearchInput" placeholder="Search in book…" value="${esc(r.searchQ||"")}"
+      onkeydown="if(event.key==='Enter')searchInBook(this.value)">
+      <button class="btn small" onclick="searchInBook(document.getElementById('epubSearchInput').value)">Search</button></span>`:""}
     ${c.kind==="pdf"?`<button class="btn small ${r.showThumbs?"on":""}" onclick="readerState.showThumbs=!readerState.showThumbs;renderReader()">Pages</button>
       <button class="btn small" onclick="pdfPage(-1)">←</button>
       <span class="small">Page <input id="pdfPageInput" type="number" min="1" value="${r.page}" style="width:58px"
@@ -711,11 +764,11 @@ function renderReader(){
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
     <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
     <button class="btn small" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
-  </div>${body}`;
+  </div>${c.kind==="chapters"&&r.showAa?aaPanelHtml():""}${body}`;
   document.body.appendChild(el);applyLanguage();
   if(c.kind==="pdf"){PdfReader.mount();
     document.querySelectorAll("[data-pdfmode]").forEach(b=>b.classList.toggle("on",b.dataset.pdfmode===r.pdf.mode))}
-  const pw=$("#pageWrap");if(pw&&r.scrollTop)pw.scrollTop=r.scrollTop;
+  if(c.kind==="chapters")setupChapterReader();
 }
 function tocPanelHtml(){
   const r=readerState,c=r.content;
@@ -741,7 +794,139 @@ function pdfPage(d){PdfReader.goto(readerState.page+d)}
 function pdfGoto(v){PdfReader.goto(Math.max(1,parseInt(v)||1))}
 function readerFont(d){readerState.font=Math.max(13,Math.min(30,readerState.font+d));saveReaderPrefs();renderReader()}
 function gotoChapter(i){const r=readerState;if(i<0||i>=r.content.chapters.length)return;
-  r.chapter=i;r.scrollTop=0;renderReader();saveProgress()}
+  r.chapter=i;r.scrollTop=0;r.scrollFrac=0;r.pageIdx=0;renderReader();saveProgress()}
+
+function aaPanelHtml(){
+  const r=readerState;
+  const sel=(label,inner)=>`<label class="aa-field"><span>${label}</span>${inner}</label>`;
+  const opts=(list,cur)=>list.map(([v,l])=>`<option value="${v}" ${String(cur)===String(v)?"selected":""}>${l}</option>`).join("");
+  return `<div class="aa-panel">
+    <div class="aa-group"><span class="aa-label">Text size</span>
+      <button class="btn small" onclick="readerFont(-1)">A−</button>
+      <span class="aa-val">${r.font}</span>
+      <button class="btn small" onclick="readerFont(1)">A+</button></div>
+    ${sel("Font",`<select onchange="readerState.family=this.value;saveReaderPrefs();renderReader()">
+      ${opts([["Georgia,serif","Serif"],["'Segoe UI',sans-serif","Sans"],["'Courier New',monospace","Mono"],["'Times New Roman',serif","Times"]],r.family)}</select>`)}
+    ${sel("Line spacing",`<select onchange="readerState.spacing=parseFloat(this.value);saveReaderPrefs();renderReader()">
+      ${opts([[1.4,"Tight"],[1.65,"Cozy"],[1.8,"Normal"],[2.05,"Wide"],[2.3,"Extra wide"]],r.spacing)}</select>`)}
+    ${sel("Paragraph space",`<select onchange="readerState.para=parseFloat(this.value);saveReaderPrefs();renderReader()">
+      ${opts([[0,"None"],[0.6,"Small"],[1.05,"Normal"],[1.6,"Large"]],r.para)}</select>`)}
+    ${sel("Margins",`<select onchange="readerState.margin=parseInt(this.value);saveReaderPrefs();renderReader()">
+      ${opts([[560,"Wide margins"],[680,"Normal"],[740,"Comfortable"],[880,"Narrow margins"]],r.margin)}</select>`)}
+    ${sel("Alignment",`<select onchange="readerState.align=this.value;saveReaderPrefs();renderReader()">
+      ${opts([["justify","Justified"],["left","Left"],["center","Center"]],r.align)}</select>`)}
+    ${sel("Theme",`<select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()">
+      ${opts([["sepia","Sepia"],["light","Light"],["dark","Dark"]],r.rtheme)}</select>`)}
+    <div class="aa-group"><span class="aa-label">Reading mode</span>
+      <button class="btn small ${r.mode==="scroll"?"on":""}" onclick="readerState.mode='scroll';saveReaderPrefs();renderReader()">Scroll</button>
+      <button class="btn small ${r.mode==="page"?"on":""}" onclick="readerState.mode='page';readerState.pageIdx=0;saveReaderPrefs();renderReader()">Pages</button>
+      <button class="btn small ${r.two?"on":""}" onclick="readerState.two=!readerState.two;saveReaderPrefs();renderReader()">${r.two?"One column":"Two columns"}</button></div>
+  </div>`;
+}
+function chapterText(html){
+  const d=document.createElement("div");d.innerHTML=html||"";return d.textContent||"";
+}
+function searchInBook(q){
+  const r=readerState;q=(q||"").trim();r.searchQ=q;
+  if(q.length<2){r.searchHits=null;renderReader();return}
+  const hits=[];const needle=q.toLowerCase();
+  r.content.chapters.forEach((ch,i)=>{
+    const text=chapterText(ch.html);const low=text.toLowerCase();let at=0,count=0;
+    while(count<5&&(at=low.indexOf(needle,at))>=0){
+      hits.push({chapter:i,title:ch.title,
+        snippet:text.slice(Math.max(0,at-60),at+q.length+80).replace(/\s+/g," ")});
+      at+=needle.length;count++;
+    }
+  });
+  r.searchHits=hits;renderReader();
+  toast(hits.length?`${hits.length} result(s) for “${q}”`:`No results for “${q}”`);
+}
+function searchPanelHtml(){
+  const r=readerState;
+  return `<aside class="toc"><h3>Search: ${esc(r.searchQ)}</h3>
+    <button onclick="readerState.searchHits=null;readerState.searchQ='';renderReader()">✕ Close search</button>
+    ${r.searchHits.length?r.searchHits.map(h=>`<button onclick="gotoSearchHit(${h.chapter})">
+      <b>${esc(h.title)}</b><span class="muted small" style="display:block;margin-top:3px">…${esc(h.snippet)}…</span></button>`).join("")
+      :`<p class="muted small">Nothing found in this book.</p>`}
+  </aside>`;
+}
+function gotoSearchHit(i){
+  const r=readerState,q=r.searchQ;gotoChapter(i);
+  setTimeout(()=>{
+    const page=$("#pageText");if(!page||!q)return;
+    const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);
+    let node;while(node=walker.nextNode()){
+      const at=node.textContent.toLowerCase().indexOf(q.toLowerCase());
+      if(at>=0){
+        const range=document.createRange();
+        range.setStart(node,at);range.setEnd(node,at+q.length);
+        const mark=document.createElement("mark");mark.className="hl-yellow";
+        try{range.surroundContents(mark);mark.scrollIntoView({block:"center"})}catch(e){}
+        break;
+      }
+    }
+  },60);
+}
+function updateReaderProgressLabel(){
+  const r=readerState;if(!r)return;
+  const ws=r.content.chapters.map(x=>x.words||Math.max(1,(x.html||"").length/6));
+  const total=ws.reduce((a,x)=>a+x,0)||1;
+  const before=ws.slice(0,r.chapter).reduce((a,x)=>a+x,0);
+  const pct=Math.min(100,Math.round(((before+(ws[r.chapter]||0)*(r.scrollFrac||0))/total)*100));
+  r.book.progress=pct;
+  const bar=$("#readerProgBar"),lab=$("#readerProgLabel");
+  if(bar)bar.style.width=pct+"%";
+  if(lab)lab.textContent=`${r.book.format.toUpperCase()} · Chapter ${r.chapter+1} of ${r.content.chapters.length} · ${pct}% read`;
+}
+function setupChapterReader(){
+  const r=readerState,pw=$("#pageWrap"),page=$("#pageText");
+  if(!pw||!page)return;
+  if(r.mode==="page"){
+    requestAnimationFrame(()=>{
+      const w=Math.min(r.margin,pw.clientWidth-48);
+      const clip=$("#pageClip");
+      if(clip){clip.style.width=w+"px";clip.style.height=(pw.clientHeight-150)+"px"}
+      page.style.width=w+"px";page.style.maxWidth=w+"px";
+      page.style.height=(pw.clientHeight-150)+"px";
+      page.style.columnWidth=(w-120)+"px";page.style.columnGap="168px";
+      page.style.columnFill="auto";
+      r._pageStep=w+48;
+      r._pageCount=Math.max(1,Math.ceil(page.scrollWidth/r._pageStep));
+      r.pageIdx=Math.min(r.pageIdx||0,r._pageCount-1);
+      applyReaderPage();
+    });
+  }else{
+    const max=pw.scrollHeight-pw.clientHeight;
+    if(max>0&&(r.scrollFrac||0)>0)pw.scrollTop=max*r.scrollFrac;
+    let saveT=null;
+    pw.onscroll=()=>{
+      const m=pw.scrollHeight-pw.clientHeight;
+      r.scrollFrac=m>0?Math.min(1,Math.max(0,pw.scrollTop/m)):1;
+      updateReaderProgressLabel();
+      clearTimeout(saveT);saveT=setTimeout(saveProgress,900);
+    };
+  }
+  updateReaderProgressLabel();
+}
+function applyReaderPage(){
+  const r=readerState,page=$("#pageText");if(!page)return;
+  page.style.transform=`translateX(${-r.pageIdx*(r._pageStep||0)}px)`;
+  const lab=$("#pageLabel");
+  if(lab)lab.textContent=`Chapter ${r.chapter+1} / ${r.content.chapters.length} · Page ${r.pageIdx+1} / ${r._pageCount||1}`;
+  r.scrollFrac=r._pageCount>1?r.pageIdx/(r._pageCount-1):1;
+  updateReaderProgressLabel();
+}
+function readerPage(d){
+  const r=readerState;const next=(r.pageIdx||0)+d;
+  if(next<0){if(r.chapter>0){gotoChapter(r.chapter-1)}return}
+  if(next>=(r._pageCount||1)){
+    if(r.chapter<r.content.chapters.length-1)gotoChapter(r.chapter+1);
+    else{r.scrollFrac=1;saveProgress();toast("End of book 🎉")}
+    return;
+  }
+  r.pageIdx=next;applyReaderPage();saveProgress();
+}
+
 function notesPanelHtml(){
   const r=readerState;
   return `<aside class="notes-panel"><h3>Notes & Highlights</h3>
@@ -1019,7 +1204,23 @@ document.addEventListener("keydown",e=>{
     if(e.key==="ArrowLeft")pdfPage(-1);
   }
 });
-boot();
+
+
+/* ---------- Open with Afghan Reader (double-clicked .epub/.pdf in Windows) ---------- */
+let pendingOpenFile=new URLSearchParams(location.search).get("openfile")||"";
+if(pendingOpenFile)history.replaceState(null,"",location.pathname);
+async function processPendingOpenFile(){
+  if(!pendingOpenFile||!token)return;
+  const fpath=pendingOpenFile;pendingOpenFile="";
+  try{
+    toast("Opening book…");
+    const d=await api("/api/books/import-path",{method:"POST",body:{path:fpath}});
+    await loadAll();render();openReader(d.id);
+  }catch(e){toast(e.message)}
+}
+window.addEventListener("afghan-open-file",e=>{
+  pendingOpenFile=String(e.detail||"");processPendingOpenFile();
+});
 
 /* ---------- dictionary: click a difficult word -> English / Pashto / Urdu ---------- */
 function wordAtPoint(x,y){
@@ -1091,3 +1292,11 @@ document.addEventListener("click",e=>{
   }
   closeDict();
 });
+
+document.addEventListener("keydown",e=>{
+  if(!readerState||readerState.content.kind!=="chapters")return;
+  if(e.target.closest("input,textarea,select"))return;
+  if(e.key==="ArrowRight"){readerState.mode==="page"?readerPage(1):gotoChapter(readerState.chapter+1)}
+  if(e.key==="ArrowLeft"){readerState.mode==="page"?readerPage(-1):gotoChapter(readerState.chapter-1)}
+});
+boot();

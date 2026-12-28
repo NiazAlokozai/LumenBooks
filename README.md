@@ -30,3 +30,10 @@ GitHub Actions: **Actions → Build Windows installer → Run workflow**
 ```
 cd lumen-books-app && python server/app.py   # http://127.0.0.1:8777
 ```
+
+
+## Version 1.3.0 — ePUB first-class
+
+- Import Books shows **PDF** and **ePUB** options with their icons; both open inside Afghan Reader.
+- Premium ePUB reader: real cover, Contents from the book, font size/family, line & paragraph spacing, margins, alignment, light/dark/sepia themes, Scroll or Pages mode, search in book, bookmarks, highlights, notes, click-a-word dictionary (English/Pashto/Urdu), progress and last position restored.
+- Windows file association: double-clicking an **.epub** or **.pdf** file (also .txt/.docx) can open it with Afghan Reader — it imports the book if new and opens the reader directly.

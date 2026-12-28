@@ -28,6 +28,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const path = require('path');
+const { bookFilesFromArgv, isBookFile } = require('./open-file');
 
 const isWin = process.platform === 'win32';
 // Renamed from "Lumen Books" to "Afghan Reader": keep the data folder at its
@@ -38,6 +39,10 @@ let splashWindow = null;
 let backend = null;
 let backendPort = null;
 let quitting = false;
+// Files the user double-clicked ("Open with Afghan Reader") before the
+// library window was ready; delivered to the frontend once it loads.
+let pendingOpenFiles = bookFilesFromArgv(process.argv);
+let appUrl = null;
 
 // ---------------------------------------------------------------- paths
 function payloadDir() {
@@ -240,7 +245,25 @@ function createMainWindow(url) {
     mainWindow.show();
     maybeSmokeTest();
   });
-  mainWindow.loadURL(url);
+  appUrl = url;
+  const first = pendingOpenFiles.shift();
+  mainWindow.loadURL(first ? `${url}/?openfile=${encodeURIComponent(first)}` : url);
+  mainWindow.webContents.once('did-finish-load', () => {
+    const rest = pendingOpenFiles; pendingOpenFiles = [];
+    rest.forEach((f) => deliverOpenFile(f));
+  });
+}
+
+// Send a double-clicked book file to the already-open library window;
+// the frontend imports it (or finds the existing copy) and opens the reader.
+function deliverOpenFile(file) {
+  if (!isBookFile(file)) return;
+  if (!mainWindow || mainWindow.isDestroyed()) { pendingOpenFiles.push(file); return; }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.executeJavaScript(
+    `window.dispatchEvent(new CustomEvent('afghan-open-file', { detail: ${JSON.stringify(file)} }))`
+  ).catch(() => {});
 }
 
 // Exports (merged PDFs, backups…) land in Downloads with a clear name.
@@ -262,6 +285,21 @@ function buildMenu() {
     {
       label: 'File',
       submenu: [
+        {
+          label: 'Open Book (PDF / ePUB)…',
+          accelerator: 'CmdOrCtrl+O',
+          click: async () => {
+            const r = await dialog.showOpenDialog(mainWindow, {
+              title: 'Open a book in Afghan Reader',
+              filters: [
+                { name: 'Books (PDF, ePUB)', extensions: ['pdf', 'epub'] },
+                { name: 'All book types', extensions: ['pdf', 'epub', 'txt', 'docx', 'mobi', 'azw3'] }
+              ],
+              properties: ['openFile']
+            });
+            if (!r.canceled && r.filePaths[0]) deliverOpenFile(r.filePaths[0]);
+          }
+        },
         {
           label: 'Open Library Data Folder',
           click: () => shell.openPath(runtimeDir())
@@ -316,12 +354,16 @@ function maybeSmokeTest() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
+  app.on('second-instance', (_event, argv) => {
+    const files = bookFilesFromArgv(argv);
+    if (files.length) files.forEach(deliverOpenFile);
+    else if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
   });
+  // macOS: Finder "Open With" delivers files through this event.
+  app.on('open-file', (event, file) => { event.preventDefault(); deliverOpenFile(file); });
 
   app.whenReady().then(async () => {
     buildMenu();

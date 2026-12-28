@@ -142,3 +142,10 @@ Bump `version` in `package.json`, rebuild, and ship the new
 shortcuts and — because data lives in `%APPDATA%`, outside the program
 folder — the whole library, settings and backups. On first launch the new
 `server/` + `static/` are staged over the old code automatically.
+
+
+## Version 1.3.0 — ePUB first-class
+
+- Import Books shows **PDF** and **ePUB** options with their icons; both open inside Afghan Reader.
+- Premium ePUB reader: real cover, Contents from the book, font size/family, line & paragraph spacing, margins, alignment, light/dark/sepia themes, Scroll or Pages mode, search in book, bookmarks, highlights, notes, click-a-word dictionary (English/Pashto/Urdu), progress and last position restored.
+- Windows file association: double-clicking an **.epub** or **.pdf** file (also .txt/.docx) can open it with Afghan Reader — it imports the book if new and opens the reader directly.

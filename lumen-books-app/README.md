@@ -74,3 +74,10 @@ Automatic checking can be turned off in Settings → Updates.
 2. Push to GitHub; the Actions workflow builds `AfghanReader-Setup-1.0.1.exe`.
 3. Publish a GitHub Release tagged `v1.0.1` with that installer attached and
    short notes — installed apps will remind their users to update.
+
+
+## Version 1.3.0 — ePUB first-class
+
+- Import Books shows **PDF** and **ePUB** options with their icons; both open inside Afghan Reader.
+- Premium ePUB reader: real cover, Contents from the book, font size/family, line & paragraph spacing, margins, alignment, light/dark/sepia themes, Scroll or Pages mode, search in book, bookmarks, highlights, notes, click-a-word dictionary (English/Pashto/Urdu), progress and last position restored.
+- Windows file association: double-clicking an **.epub** or **.pdf** file (also .txt/.docx) can open it with Afghan Reader — it imports the book if new and opens the reader directly.

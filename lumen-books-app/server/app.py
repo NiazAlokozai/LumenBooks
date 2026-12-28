@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -87,6 +87,8 @@ def init_db():
         cols = {r[1] for r in c.execute("PRAGMA table_info(books)")}
         if "cover_source" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN cover_source TEXT DEFAULT ''")
+        if "file_hash" not in cols:
+            c.execute("ALTER TABLE books ADD COLUMN file_hash TEXT DEFAULT ''")
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
         for name, color in [("Computer Science","#38bdf8"),("English Learning","#34d399"),
@@ -167,17 +169,32 @@ def sanitize_html(s):
     s = re.sub(r"(?i)(href|src)\s*=\s*([\"'])\s*javascript:[^\"']*\2", r"\1=\2#\2", s)
     m = re.search(r"(?is)<body[^>]*>(.*)</body>", s)
     return m.group(1) if m else s
+def _epub_resolve(base, href):
+    href = unquote((href or "").split("#")[0])
+    return os.path.normpath(os.path.join(base, href)).replace("\\", "/")
 def epub_parse(raw):
-    """Return (meta dict, chapters [{title,html}], cover (bytes,ext) or None)."""
+    """Return (meta, chapters [{title,html,words}], cover or None).
+    Uses META-INF/container.xml to find the OPF, the EPUB3 nav / EPUB2 NCX
+    for real chapter titles, and inlines chapter images as data URIs so
+    illustrations show in the reader offline."""
     meta, chapters, cover = {}, [], None
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        names = z.namelist()
-        opf_name = next((n for n in names if n.lower().endswith(".opf")), None)
-        manifest, spine, base = {}, [], ""
+        names = z.namelist(); nameset = set(names)
+        opf_name = None
+        if "META-INF/container.xml" in nameset:
+            try:
+                root = ET.fromstring(z.read("META-INF/container.xml"))
+                for el in root.iter():
+                    if el.tag.endswith("rootfile") and el.get("full-path"):
+                        opf_name = el.get("full-path"); break
+            except Exception: pass
+        if not opf_name or opf_name not in nameset:
+            opf_name = next((n for n in names if n.lower().endswith(".opf")), None)
+        manifest, spine, base, toc_titles = {}, [], "", {}
         if opf_name:
             base = os.path.dirname(opf_name)
             root = ET.fromstring(z.read(opf_name))
-            ns = {"dc": "http://purl.org/dc/elements/1.1/", "opf": "http://www.idpf.org/2007/opf"}
+            ns = {"dc": "http://purl.org/dc/elements/1.1/"}
             def dc(tag):
                 el = root.find(f".//dc:{tag}", ns)
                 return (el.text or "").strip() if el is not None and el.text else ""
@@ -188,7 +205,7 @@ def epub_parse(raw):
                 if ident.text and re.search(r"97[89][\d\- ]{10,}", ident.text):
                     meta["isbn"] = ident.text.strip(); break
             for item in root.iter():
-                if item.tag.endswith("item"):
+                if item.tag.endswith("item") and item.get("id"):
                     manifest[item.get("id")] = (item.get("href",""), item.get("media-type",""), item.get("properties",""))
             for ref in root.iter():
                 if ref.tag.endswith("itemref"): spine.append(ref.get("idref"))
@@ -197,27 +214,70 @@ def epub_parse(raw):
                 if m.tag.endswith("meta") and m.get("name") == "cover": cover_id = m.get("content")
             for iid, (href, mt, props) in manifest.items():
                 if "cover-image" in props or iid == cover_id:
-                    path = os.path.normpath(os.path.join(base, unquote(href))).replace("\\", "/")
-                    if path in names:
+                    path = _epub_resolve(base, href)
+                    if path in nameset:
                         cover = (z.read(path), os.path.splitext(path)[1].lower() or ".jpg"); break
+            # TOC titles: EPUB3 nav document, else EPUB2 NCX
+            for iid, (href, mt, props) in manifest.items():
+                if "nav" in props.split():
+                    path = _epub_resolve(base, href)
+                    if path in nameset:
+                        doc = z.read(path).decode("utf-8", "ignore")
+                        for m in re.finditer(r'(?is)<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', doc):
+                            t = strip_tags(m.group(2))
+                            if t: toc_titles[_epub_resolve(os.path.dirname(path), m.group(1))] = t[:120]
+            if not toc_titles:
+                for iid, (href, mt, props) in manifest.items():
+                    if "ncx" in mt or href.lower().endswith(".ncx"):
+                        path = _epub_resolve(base, href)
+                        if path in nameset:
+                            try:
+                                nroot = ET.fromstring(z.read(path))
+                                for np_ in nroot.iter():
+                                    if np_.tag.endswith("navPoint"):
+                                        label = src = ""
+                                        for el in np_.iter():
+                                            if el.tag.endswith("text") and el.text and not label: label = el.text.strip()
+                                            if el.tag.endswith("content") and el.get("src"): src = el.get("src")
+                                        if label and src:
+                                            toc_titles[_epub_resolve(os.path.dirname(path), src)] = label[:120]
+                            except Exception: pass
+        def inline_images(body, chapter_path):
+            cbase = os.path.dirname(chapter_path)
+            def repl(m):
+                attr, q, src = m.group(1), m.group(2), m.group(3)
+                if src.startswith(("data:", "http://", "https://")): return m.group(0)
+                path = _epub_resolve(cbase, src)
+                if path not in nameset: return m.group(0)
+                data = z.read(path)
+                if len(data) > 3_000_000: return m.group(0)
+                mime = detect_mime(data, path)
+                return f'{attr}={q}data:{mime};base64,{base64.b64encode(data).decode()}{q}'
+            return re.sub(r'(?i)(src|xlink:href)\s*=\s*(["\'])([^"\']+)\2', repl, body)
         seen = set()
         for iid in spine:
             if iid not in manifest: continue
-            href, mt, _ = manifest[iid]
+            href, mt, props = manifest[iid]
+            if "nav" in props.split(): continue
             if "html" not in mt and not href.lower().endswith((".xhtml", ".html", ".htm")): continue
-            path = os.path.normpath(os.path.join(base, unquote(href))).replace("\\", "/")
-            if path not in names or path in seen: continue
+            path = _epub_resolve(base, href)
+            if path not in nameset or path in seen: continue
             seen.add(path)
             doc = z.read(path).decode("utf-8", "ignore")
             tm = re.search(r"(?is)<title[^>]*>(.*?)</title>", doc) or re.search(r"(?is)<h[12][^>]*>(.*?)</h[12]>", doc)
-            title = strip_tags(tm.group(1))[:120] if tm else f"Chapter {len(chapters)+1}"
-            body = sanitize_html(doc)
-            if strip_tags(body): chapters.append({"title": title or f"Chapter {len(chapters)+1}", "html": body})
+            title = toc_titles.get(path) or (strip_tags(tm.group(1))[:120] if tm else "")
+            body = inline_images(sanitize_html(doc), path)
+            text = strip_tags(body)
+            if text or "<img" in body.lower():
+                chapters.append({"title": title or f"Chapter {len(chapters)+1}", "html": body,
+                                 "words": len(text.split())})
         if not chapters:
             for n in sorted(names):
                 if n.lower().endswith((".xhtml", ".html", ".htm")):
-                    doc = z.read(n).decode("utf-8", "ignore"); body = sanitize_html(doc)
-                    if strip_tags(body): chapters.append({"title": f"Chapter {len(chapters)+1}", "html": body})
+                    doc = z.read(n).decode("utf-8", "ignore"); body = inline_images(sanitize_html(doc), n)
+                    text = strip_tags(body)
+                    if text: chapters.append({"title": toc_titles.get(n) or f"Chapter {len(chapters)+1}",
+                                               "html": body, "words": len(text.split())})
     return meta, chapters, cover
 def docx_parse(raw):
     meta, paras = {}, []
@@ -858,6 +918,12 @@ def import_book(c, user, item):
     except Exception: raise ApiError(400, f"Could not read {name}.")
     if not raw: raise ApiError(400, f"{name} is empty.")
     if len(raw) > MAX_UPLOAD: raise ApiError(400, f"{name} is too large (max 200 MB).")
+    file_hash = hashlib.sha256(raw).hexdigest()
+    try:
+        dup = c.execute("SELECT id FROM books WHERE file_hash=? AND format=?", (file_hash, ext)).fetchone()
+    except Exception:
+        dup = None
+    if dup: return dup[0]  # already in library: open the existing copy
     meta, content, pages, cover = {}, "", 0, None
     try:
         if ext == "epub":
@@ -888,11 +954,11 @@ def import_book(c, user, item):
         cover_name = f"cover_{secrets.token_hex(6)}{cover[1]}"
         with open(os.path.join(FILES_DIR, cover_name), "wb") as f: f.write(cover[0])
     cur = c.execute("""INSERT INTO books(title,author,publisher,year,isbn,language,genre,description,format,
-      file_name,stored_name,cover_name,cover_source,file_size,pages,content_text,added_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+      file_name,stored_name,cover_name,cover_source,file_size,pages,content_text,added_at,file_hash)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
       (title, meta.get("author",""), meta.get("publisher",""), meta.get("year",""), meta.get("isbn",""),
        meta.get("language",""), item.get("genre",""), meta.get("description",""), ext, name, stored,
-       cover_name, cover_source, len(raw), pages, content, now_iso()))
+       cover_name, cover_source, len(raw), pages, content, now_iso(), file_hash))
     log_activity(c, f"Imported “{title}”")
     return cur.lastrowid
 def book_file_path(r): return os.path.join(FILES_DIR, r["stored_name"])
@@ -901,7 +967,7 @@ def read_book_content(c, r):
     if not os.path.exists(path): raise ApiError(404, "Book file is missing from the library folder.")
     raw = open(path, "rb").read()
     if r["format"] == "epub":
-        _, chapters, _ = epub_parse(raw); return {"kind": "chapters", "chapters": chapters}
+        _, chapters, _ = epub_parse(raw); return {"kind": "chapters", "format": "epub", "chapters": chapters}
     if r["format"] == "docx":
         _, paras = docx_parse(raw); return {"kind": "chapters", "chapters": chapters_from_text("\n".join(paras))}
     if r["format"] == "txt":
@@ -1249,6 +1315,17 @@ class Handler(BaseHTTPRequestHandler):
                 except ApiError as e: errors.append(e.msg)
             if not ids and errors: raise ApiError(400, errors[0])
             return self.send_json({"imported": ids, "errors": errors})
+        if path == "/api/books/import-path" and method == "POST":
+            # Desktop shell: user double-clicked a .epub/.pdf file in Windows.
+            # Authenticated local request only; imports (or finds) and returns id.
+            data = data or {}; fpath = str(data.get("path") or "")
+            ext = os.path.splitext(fpath)[1].lower().lstrip(".")
+            if ext not in FORMATS or not os.path.isfile(fpath):
+                raise ApiError(400, "That book file could not be found. Use Import Books instead.")
+            with open(fpath, "rb") as fh: raw = fh.read()
+            bid = import_book(c, user, {"name": os.path.basename(fpath),
+                                         "data": base64.b64encode(raw).decode()})
+            c.commit(); return self.send_json({"id": bid})
         if path == "/api/search":
             term = f"%{(q.get('q') or [''])[0]}%"
             rows = c.execute("""SELECT DISTINCT b.* FROM books b LEFT JOIN notes n ON n.book_id=b.id

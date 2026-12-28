@@ -17,10 +17,14 @@ def make_epub():
         <package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
         <dc:title>Test Voyage</dc:title><dc:creator>Jane Tester</dc:creator><dc:language>en</dc:language>
         <dc:date>2024-01-01</dc:date></metadata>
-        <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
-        <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest>
+        <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+        <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>
+        <item id="pic" href="pic.png" media-type="image/png"/></manifest>
         <spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>''')
-        z.writestr("OEBPS/c1.xhtml", "<html><head><title>Departure</title></head><body><h1>Departure</h1><p>The ship left at dawn. Focus matters.</p></body></html>")
+        z.writestr("OEBPS/nav.xhtml", '<html><body><nav><ol><li><a href="c1.xhtml">The Great Departure</a></li><li><a href="c2.xhtml">Safe Arrival</a></li></ol></nav></body></html>')
+        z.writestr("OEBPS/pic.png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="))
+        z.writestr("OEBPS/c1.xhtml", '<html><head><title>Departure</title></head><body><h1>Departure</h1><p>The remarkable ship left at dawn. Focus matters.</p><img src="pic.png"/></body></html>')
         z.writestr("OEBPS/c2.xhtml", "<html><head><title>Arrival</title></head><body><h1>Arrival</h1><p>They arrived safely.</p></body></html>")
     return buf.getvalue()
 def make_docx():
@@ -86,7 +90,28 @@ def main():
         check("docx metadata", by_fmt["docx"]["title"] == "Docx Notes")
         content = req(f"/api/books/{by_fmt['epub']['id']}/content")
         check("epub chapters", content["kind"] == "chapters" and len(content["chapters"]) == 2)
-        check("epub chapter title", content["chapters"][0]["title"] == "Departure")
+        check("epub chapter title from nav TOC", content["chapters"][0]["title"] == "The Great Departure"
+              and content["chapters"][1]["title"] == "Safe Arrival", str([c["title"] for c in content["chapters"]]))
+        check("epub format marked", content.get("format") == "epub")
+        check("epub inline image", "data:image/png;base64," in content["chapters"][0]["html"])
+        check("epub chapter words", content["chapters"][0].get("words", 0) >= 5)
+        # dedupe: importing the same epub again returns the existing book
+        again = req("/api/books/import", {"files": [{"name": "voyage-copy.epub",
+                    "data": base64.b64encode(epub).decode()}]})
+        check("epub dedupe same file", again["imported"][0] == by_fmt["epub"]["id"])
+        # open-file path import (Windows double-click route)
+        epub_path = os.path.join(tmp, "double-clicked.epub")
+        with open(epub_path, "wb") as fh: fh.write(epub)
+        opened = req("/api/books/import-path", {"path": epub_path})
+        check("import-path opens existing epub", opened["id"] == by_fmt["epub"]["id"])
+        pdf_path = os.path.join(tmp, "double-clicked.pdf")
+        with open(pdf_path, "wb") as fh: fh.write(pdf)
+        opened = req("/api/books/import-path", {"path": pdf_path})
+        check("import-path opens existing pdf", opened["id"] == by_fmt["pdf"]["id"])
+        try:
+            req("/api/books/import-path", {"path": os.path.join(tmp, "missing.epub")}); ok = False
+        except AssertionError: ok = True
+        check("import-path missing file clear error", ok)
         content = req(f"/api/books/{by_fmt['docx']['id']}/content")
         check("docx readable", "Hello from docx" in content["chapters"][0]["html"])
         content = req(f"/api/books/{by_fmt['pdf']['id']}/content")
@@ -178,6 +203,7 @@ def main():
         gloss = _json.load(open(os.path.join(ROOT,"server","glossary.json"), encoding="utf-8"))
         check("glossary 500+ words", len(gloss) >= 500, str(len(gloss)))
         ent = req("/api/dictionary?word=remarkable")["entry"]
+        check("dictionary epub word en/ps/ur", bool(ent.get("en")) and bool(ent.get("ps")) and bool(ent.get("ur")), str(ent))
         check("dictionary glossary ps/ur", bool(ent["en"]) and bool(ent["ps"]) and bool(ent["ur"]))
         ent2 = req("/api/dictionary?word=Remarkable")["entry"]
         check("dictionary cached", bool(ent2.get("cached")) and ent2["ps"] == ent["ps"])
