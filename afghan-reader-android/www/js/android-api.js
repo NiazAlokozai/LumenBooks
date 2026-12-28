@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.1.2", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.1.3", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3"];
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
   auto_backup_last_date:"",auto_backup_last_file:"",daily_goal_minutes:"30",daily_goal_pages:"20",
