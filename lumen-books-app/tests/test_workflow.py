@@ -91,6 +91,29 @@ def main():
             {"name": f"many-{i}.txt", "data": base64.b64encode(f"Chapter 1\nBook number {i} unique text {i*7}.\n".encode()).decode()}
             for i in range(10)]})
         check("import 10 files at once", len(many["imported"]) == 10 and not many["errors"], str(many))
+        # bulk/folder robustness: 303 files incl. corrupt PDF, a duplicate and
+        # a large PDF must finish with a summary, never hang on one file
+        big_pdf = pdf + b"\n% padding\n" + b"x" * (3 * 1024 * 1024)
+        bulk_files = [{"name": f"bulk-{i}.txt",
+                       "data": base64.b64encode(f"Chapter 1\nBulk book {i} text {i*13}.\n".encode()).decode()}
+                      for i in range(300)]
+        bulk_files += [{"name": "corrupt.pdf", "data": base64.b64encode(b"not a pdf at all").decode()},
+                       {"name": "bulk-0-copy.txt", "data": bulk_files[0]["data"]},
+                       {"name": "large.pdf", "data": base64.b64encode(big_pdf).decode()}]
+        t0 = time.time()
+        bulk = req("/api/books/import", {"fast": True, "files": bulk_files})
+        check("bulk 303 import finishes", time.time() - t0 < 60, f"{time.time()-t0:.1f}s")
+        check("bulk 303 summary", len(bulk["imported"]) == 301 and len(bulk["duplicates"]) == 1
+              and len(bulk["errors"]) == 1, str({k: len(v) for k, v in bulk.items()}))
+        bulk2 = req("/api/books/import", {"fast": True, "files": bulk_files[:20]})
+        check("bulk re-import all duplicates (resume)", not bulk2["imported"] and len(bulk2["duplicates"]) == 20)
+        # remove-from-library keep-notes option
+        victim = bulk["imported"][0]
+        req(f"/api/books/{victim}/notes", {"kind": "note", "text": "keep me"})
+        req(f"/api/books/{victim}/delete", {"keep_notes": True})
+        kept = [n for n in req("/api/notes/all")["notes"] if n["text"] == "keep me"]
+        check("remove book keeps notes", len(kept) == 1 and kept[0]["book_id"] is None)
+        check("removed book gone", all(b["id"] != victim for b in req("/api/books")["books"]))
         books = req("/api/books")["books"]
         by_fmt = {b["format"]: b for b in books if not b["demo"]}
         check("epub metadata", by_fmt["epub"]["title"] == "Test Voyage" and by_fmt["epub"]["author"] == "Jane Tester")
@@ -105,7 +128,7 @@ def main():
         # dedupe: importing the same epub again returns the existing book
         again = req("/api/books/import", {"files": [{"name": "voyage-copy.epub",
                     "data": base64.b64encode(epub).decode()}]})
-        check("epub dedupe same file", again["imported"][0] == by_fmt["epub"]["id"])
+        check("epub dedupe same file", again["duplicates"][0] == by_fmt["epub"]["id"] and not again["imported"])
         # open-file path import (Windows double-click route)
         epub_path = os.path.join(tmp, "double-clicked.epub")
         with open(epub_path, "wb") as fh: fh.write(epub)

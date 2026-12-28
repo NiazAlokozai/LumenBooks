@@ -14,8 +14,16 @@ function setTheme(t){theme=t==="light"?"light":"dark";applyTheme();render()}
 applyTheme();
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3400)}
 async function api(path,opts={}){
-  const r=await fetch(path,{method:opts.method||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
-    body:opts.body?JSON.stringify(opts.body):undefined});
+  const ctrl=opts.timeoutMs?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>ctrl.abort(),opts.timeoutMs):null;
+  let r;
+  try{
+    r=await fetch(path,{method:opts.method||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+      body:opts.body?JSON.stringify(opts.body):undefined,signal:ctrl?ctrl.signal:undefined});
+  }catch(e){
+    if(e&&e.name==="AbortError")throw new Error("took too long (stuck or very large)");
+    throw e;
+  }finally{if(timer)clearTimeout(timer)}
   const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||"Something went wrong");
   return d;
@@ -96,6 +104,8 @@ function bookCard(b,opts={}){
   return `<article class="book-card" style="animation-delay:${Math.min(opts.i||0,12)*35}ms" onclick="openDetail(${b.id})">
     <div class="cover-wrap">${coverHtml(b)}
       <span class="fmt-chip">${esc(b.format.toUpperCase())}</span>
+      <button class="dots-btn" title="Book menu" aria-label="Book menu"
+        onclick="openBookMenu(event,${b.id})">⋯</button>
       <button class="fav-btn ${b.favorite?"on":""}" title="Favorite"
         onclick="event.stopPropagation();toggleFav(${b.id})">${b.favorite?"♥":"♡"}</button>
       ${pill}
@@ -109,6 +119,74 @@ function bookCard(b,opts={}){
     </div></article>`;
 }
 async function toggleFav(id){const b=books.find(x=>x.id===id);await api(`/api/books/${id}/update`,{method:"POST",body:{favorite:b.favorite?0:1}});await loadBooks();render()}
+
+/* ---------- three-dot book menu (card, list row and detail) ---------- */
+function closeBookMenu(){$("#bookMenu")?.remove()}
+document.addEventListener("click",e=>{if(!e.target.closest("#bookMenu")&&!e.target.closest(".dots-btn"))closeBookMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeBookMenu()});
+function openBookMenu(ev,id){
+  ev.stopPropagation();ev.preventDefault();closeBookMenu();
+  const b=books.find(x=>x.id===id);if(!b)return;
+  const m=document.createElement("div");m.id="bookMenu";m.className="book-menu";m.setAttribute("role","menu");
+  const item=(label,fn,cls="")=>`<button class="bm-item ${cls}" onclick="closeBookMenu();${fn}">${label}</button>`;
+  m.innerHTML=`<div class="bm-title">${esc(b.title)}</div>`
+    +item("📖 Open / Read",`openReader(${id})`)
+    +item("ℹ️ Details",`openDetail(${id})`)
+    +item("✏️ Edit details",`editBook(${id})`)
+    +item(b.favorite?"♥ Remove from Favorites":"♡ Add to Favorites",`toggleFav(${id})`)
+    +`<div class="bm-sep"></div><div class="bm-label">Reading status</div>`
+    +["want","reading","completed"].map(s=>item((b.status===s?"✓ ":"")+statusLabel(s),`setStatusMenu(${id},'${s}')`)).join("")
+    +`<div class="bm-sep"></div>`
+    +item("🗂 Add to shelf…",`shelfPicker(${id})`)
+    +(typeof shareBook==="function"?item("↗ Share book",`shareBook(${id})`):item("⬇ Download a copy",`downloadBook(${id})`))
+    +`<div class="bm-sep"></div>`
+    +item("🗑 Remove from library…",`removeBook(${id})`,"danger");
+  document.body.appendChild(m);
+  const r=ev.currentTarget.getBoundingClientRect();
+  const mw=248,mh=m.offsetHeight;
+  let x=Math.min(r.right-mw,innerWidth-mw-10); if(x<10)x=10;
+  let y=r.bottom+6; if(y+mh>innerHeight-10)y=Math.max(10,r.top-mh-6);
+  m.style.left=x+"px";m.style.top=y+"px";applyLanguage();
+}
+async function setStatusMenu(id,s){
+  await api(`/api/books/${id}/update`,{method:"POST",body:{status:s,progress:s==="completed"?100:undefined}});
+  await loadAll();render();toast(statusLabel(s));
+}
+function shelfPicker(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  modal(`<h3 style="margin-top:0">Add to shelf</h3>
+  <p class="muted">${esc(b.title)}</p>
+  <div style="display:flex;flex-direction:column;gap:8px;margin:14px 0">
+  ${shelves.map(s=>`<label class="chip" style="justify-content:flex-start;padding:11px 14px">
+    <input type="checkbox" class="sp_shelf" value="${esc(s.name)}" ${b.shelves.includes(s.name)?"checked":""}> ${esc(s.name)}</label>`).join("")||'<p class="muted">No shelves yet.</p>'}
+  </div>
+  <div style="display:flex;gap:10px"><button class="btn" onclick="saveShelves(${id})">Save</button>
+  <button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
+}
+async function saveShelves(id){
+  await api(`/api/books/${id}/update`,{method:"POST",body:{shelves:$$(".sp_shelf:checked").map(x=>x.value)}});
+  await loadAll();closeModal();render();toast("Shelves saved");
+}
+function removeBook(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  modal(`<h3 style="margin-top:0">Remove this book?</h3>
+  <p style="line-height:1.65"><b>${esc(b.title)}</b><br>
+  <span class="muted">The copy inside Afghan Reader will be removed. Your original file outside the app is not touched.</span></p>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+    <button class="btn ghost" style="justify-content:flex-start;padding:13px 16px" onclick="doRemoveBook(${id},true)">
+      Remove from library only <span class="muted small">— keep my notes & saved words</span></button>
+    <button class="btn danger" style="justify-content:flex-start;padding:13px 16px" onclick="doRemoveBook(${id},false)">
+      Delete book, its file and notes</button>
+    <button class="btn ghost" onclick="closeModal()">Cancel — keep the book</button>
+  </div>`);
+}
+async function doRemoveBook(id,keepNotes){
+  try{
+    await api(`/api/books/${id}/delete`,{method:"POST",body:{keep_notes:!!keepNotes}});
+    closeModal();closeDetail();await loadAll();render();
+    toast(keepNotes?"Removed from library — notes kept":"Book deleted");
+  }catch(e){toast(e.message)}
+}
 /* ---------- auth: minimal premium dark welcome ---------- */
 async function boot(){
   const st=await api("/api/status").catch(()=>({setup_done:false}));
@@ -207,7 +285,7 @@ async function renderPdfCover(b){
   }finally{doc.destroy()}
 }
 async function backfillPdfCovers(){
-  if(coverQueueRunning||!token)return;
+  if(coverQueueRunning||!token||importState)return;
   const queue=books.filter(needsCover);
   if(!queue.length)return;
   coverQueueRunning=true;
@@ -218,7 +296,9 @@ async function backfillPdfCovers(){
   for(const b of queue){
     coverAttempted.add(b.id);
     try{
-      const cover_data=await renderPdfCover(b);
+      if((b.file_size||0)>60*1024*1024)continue; /* huge PDF: generated cover stays */
+      const cover_data=await Promise.race([renderPdfCover(b),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('cover timeout')),25000))]);
       await api(`/api/books/${b.id}/update`,{method:"POST",body:{cover_data,cover_source:"pdf-page"}});
       done++;
     }catch(e){
@@ -617,6 +697,8 @@ function vLibrary(list,title){
       <div class="muted small">${esc(b.author||"Unknown author")}${b.genre?" · "+esc(b.genre):""} · ${b.format.toUpperCase()} · ${b.pages||"?"} pages</div>
       <div class="progress" style="max-width:320px;margin-top:9px"><i style="width:${Math.round(b.progress||0)}%"></i></div></div>
       <span class="chip">${esc(statusLabel(b.status))}</span>${b.favorite?'<span style="color:#f7b733;font-size:17px" title="Favorite">♥</span>':""}
+      <button class="dots-btn inline" title="Book menu" aria-label="Book menu"
+        onclick="openBookMenu(event,${b.id})">⋯</button>
       <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`).join(""))
     :(view==="search"
       ?`<div class="empty"><div class="big">❦</div><h3>No results for “${esc(filter.q)}”</h3>
@@ -649,9 +731,9 @@ function wireDropzone(){
   dz.ondrop=async e=>{e.preventDefault();dz.classList.remove("over");importFiles(await collectDroppedFiles(e.dataTransfer))};
 }
 async function fileToItem(f){
-  const buf=await f.arrayBuffer();let bin="";const bytes=new Uint8Array(buf);
-  for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
-  return {name:f.name,data:btoa(bin)};
+  const url=await new Promise((res,rej)=>{const r=new FileReader();
+    r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("could not read file"));r.readAsDataURL(f)});
+  return {name:f.name,data:String(url).split(",")[1]||""};
 }
 async function collectDroppedFiles(dt){
   const items=[...(dt.items||[])];const out=[];
@@ -669,36 +751,117 @@ async function collectDroppedFiles(dt){
     if(en){usedEntry=true;await walk(en)}}
   return usedEntry?out:[...dt.files];
 }
+
+/* Bad/stuck book during import: pause and ask the user. Nothing is silently
+   skipped unless the user chose "Skip all bad books". */
+function askBadBook(name,reason){
+  return new Promise(res=>{
+    modal(`<h3 style="margin-top:0">⚠️ This book has a problem</h3>
+    <p style="line-height:1.65"><b>${esc(name)}</b><br>
+    <span class="muted">${esc(reason)}</span></p>
+    <p class="muted">Import is paused. Books already added are safe in your library.</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+      <button class="btn" id="badSkip">Skip this book — continue with the rest</button>
+      <button class="btn ghost" id="badRetry">Try again</button>
+      <button class="btn ghost" id="badSkipAll">Skip all bad books — don't ask again</button>
+      <button class="btn ghost" id="badStop">Stop import here</button>
+    </div>`);
+    const pick=v=>{closeModal();res(v)};
+    document.getElementById("badSkip").onclick=()=>pick("skip");
+    document.getElementById("badRetry").onclick=()=>pick("retry");
+    document.getElementById("badSkipAll").onclick=()=>pick("skipall");
+    document.getElementById("badStop").onclick=()=>pick("stop");
+  });
+}
+
+
+function showImportProgress(total,done,name,added,dups,failed){
+  modal(`<h3 style="margin-top:0">Importing ${total} book(s)…</h3>
+    <div class="progress" style="height:12px"><i id="impBar" style="width:${total?Math.round(Math.max(0,done-1)/total*100):0}%"></i></div>
+    <p class="muted" id="impText">${done?done+" / "+total+" — "+esc(name):esc(name)}</p>
+    <p class="muted small" id="impCount">Added ${added} · already in library ${dups} · failed ${failed}</p>
+    <p class="muted small">If a book is bad or stuck, import pauses and asks you before skipping it.
+    Books already added stay in your library, and importing the same folder again safely skips
+    books already added. Real covers are made in the background after import.</p>
+    <button class="btn ghost" onclick="cancelImport()">Cancel import</button>`);
+}
+
+let importState=null;
+function cancelImport(){if(importState)importState.cancelled=true;
+  const t=document.getElementById("impText");if(t)t.textContent="Stopping after this book…"}
 async function importFiles(files){
-  const seen=new Set();const ok=[];
+  if(importState)return toast("Import is already running — please wait or press Cancel.");
+  const seen=new Set();const ok=[];let ignored=0;
   for(const f of files){
-    if(!/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name))continue;
+    if(!/\.(pdf|epub|txt|docx|mobi|azw3)$/i.test(f.name)){ignored++;continue}
     const k=f.name.toLowerCase()+"|"+f.size;if(seen.has(k))continue;seen.add(k);ok.push(f);
   }
   if(!ok.length)return toast("No book files found (PDF, EPUB, TXT, DOCX, MOBI).");
+  /* Small books first: progress moves fast and one huge file can never
+     block the whole folder. Covers are made later in the background. */
+  ok.sort((a,b)=>a.size-b.size);
   let done=0,added=0,dups=0;const errors=[];
   const existing=new Set(books.map(b=>b.file_hash).filter(Boolean));
-  modal(`<h3 style="margin-top:0">Importing ${ok.length} book(s)…</h3>
-    <div class="progress" style="height:12px"><i id="impBar" style="width:0%"></i></div>
-    <p class="muted" id="impText">Starting…</p>`);
+  importState={cancelled:false,skipAllBad:false};
+  showImportProgress(ok.length,0,"Starting…",0,0,0);
   for(const f of ok){
+    if(importState.cancelled)break;
     done++;
-    const bar=document.getElementById("impBar"),tx=document.getElementById("impText");
-    if(bar)bar.style.width=Math.round(done/ok.length*100)+"%";
+    const bar=document.getElementById("impBar"),tx=document.getElementById("impText"),ct=document.getElementById("impCount");
+    if(bar)bar.style.width=Math.round((done-1)/ok.length*100)+"%";
     if(tx)tx.textContent=`${done} / ${ok.length} — ${f.name}`;
-    try{
-      if(window.crypto&&crypto.subtle){
+    if(ct)ct.textContent=`Added ${added} · already in library ${dups} · failed ${errors.length}`;
+    let attempt=0;
+    while(true){
+     attempt++;
+     try{
+      if(f.size>200*1024*1024)throw new Error(f.name+" is too large (max 200 MB)");
+      if(f.size<=12*1024*1024&&window.crypto&&crypto.subtle){
         const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))]
           .map(x=>x.toString(16).padStart(2,"0")).join("");
-        if(existing.has(h)){dups++;continue}
+        if(existing.has(h)){dups++;break}
       }
-      const d=await api("/api/books/import",{method:"POST",body:{files:[await fileToItem(f)]}});
-      if(d.imported&&d.imported.length)added++;
-      (d.errors||[]).forEach(e=>errors.push(e));
-    }catch(e){errors.push(f.name+": "+e.message)}
+      /* Per-file timeout scaled by size: a bad or huge file is skipped and
+         reported, never allowed to freeze the whole import. */
+      const timeoutMs=Math.min(180000,30000+Math.round(f.size/1048576)*4000);
+      const item=await fileToItem(f);
+      const d=await Promise.race([
+        api("/api/books/import",{method:"POST",timeoutMs,body:{fast:true,files:[item]}}),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error("took too long (stuck or very large)")),timeoutMs+5000))]);
+      added+=(d.imported||[]).length;
+      if(f.size<=12*1024*1024&&window.crypto&&crypto.subtle){/* remember for dedupe in this batch */}
+      dups+=(d.duplicates||[]).length;
+      if((d.errors||[]).length)throw new Error(d.errors[0]);
+      if(!(d.imported||[]).length&&!(d.duplicates||[]).length)
+        throw new Error("not imported");
+      break;
+     }catch(e){
+      if(importState.skipAllBad||importState.cancelled){errors.push(f.name+": "+e.message);break}
+      const choice=await askBadBook(f.name,e.message);
+      showImportProgress(ok.length,done,f.name,added,dups,errors.length);
+      if(choice==="retry")continue;
+      if(choice==="skipall")importState.skipAllBad=true;
+      if(choice==="stop")importState.cancelled=true;
+      errors.push(f.name+": "+e.message+(choice==="stop"?" (import stopped by you)":" (skipped by you)"));
+      break;
+     }
+    }
   }
-  closeModal();await loadAll();render();
-  toast(`Imported ${added} book(s)`+(dups?` · ${dups} already in library`:"")+(errors.length?` · ${errors.length} failed: ${errors[0]}`:""));
+  const wasCancelled=importState.cancelled;importState=null;
+  await loadAll();render();
+  const left=ok.length-done+(wasCancelled?1:0);
+  modal(`<h3 style="margin-top:0">${wasCancelled?"Import stopped":"Import finished"}</h3>
+    <div class="meta-rows">
+      <div class="mr"><span class="mk">✅ Added</span><span>${added}</span></div>
+      <div class="mr"><span class="mk">↺ Already in library (skipped)</span><span>${dups}</span></div>
+      <div class="mr"><span class="mk">⚠️ Failed / skipped</span><span>${errors.length}</span></div>
+      ${ignored?`<div class="mr"><span class="mk">Not book files (ignored)</span><span>${ignored}</span></div>`:""}
+      ${wasCancelled?`<div class="mr"><span class="mk">Not reached yet</span><span>${Math.max(0,left)}</span></div>`:""}
+    </div>
+    ${errors.length?`<p class="muted small" style="line-height:1.7;max-height:180px;overflow:auto">
+      ${errors.slice(0,15).map(esc).join("<br>")}${errors.length>15?`<br>…and ${errors.length-15} more`:""}</p>`:""}
+    <p class="muted small">Importing the same folder again is safe — books already added are skipped automatically.</p>
+    <button class="btn" onclick="closeModal()">Done — see my books</button>`);
 }
 document.addEventListener("change",e=>{
   if(e.target.id==="filePicker"||e.target.id==="folderPicker"){importFiles([...e.target.files]);e.target.value=""}
@@ -775,6 +938,8 @@ async function openDetail(id){
     ["Last opened",(b.last_opened||"").slice(0,10)||"Never"]];
   p.innerHTML=`
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+      <button class="dots-btn inline" title="Book menu" aria-label="Book menu"
+        onclick="openBookMenu(event,${b.id})">⋯</button>
       <button class="btn ghost small" onclick="closeDetail()">Close ✕</button></div>
     <div class="detail-top">
       <div class="detail-cover"><div class="cover-wrap">${coverHtml(b)}
@@ -820,11 +985,7 @@ async function setRating(id,n){await api(`/api/books/${id}/update`,{method:"POST
 async function deleteNote(id,bookId){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});openDetail(bookId)}
 async function downloadBook(id){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/download`),b.file_name)}
 async function exportNotes(id,fmt){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/export_notes?format=${fmt}`),b.title+"-notes."+fmt)}
-async function deleteBook(id){
-  const b=books.find(x=>x.id===id);
-  if(!confirm(`Delete “${b.title}” from your library? The copy inside Afghan Reader will be removed. Your original file elsewhere is not touched.`))return;
-  await api(`/api/books/${id}/delete`,{method:"POST",body:{}});await loadAll();closeDetail();render();toast("Book deleted");
-}
+function deleteBook(id){removeBook(id)}
 function editBook(id){
   const b=books.find(x=>x.id===id);
   modal(`<h2 style="margin-top:0">Edit book</h2>

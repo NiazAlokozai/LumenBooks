@@ -223,7 +223,8 @@ async function bookDict(b){
     shelves:(b.shelf_ids||[]).map(id=>(shelves.find(s=>s.id===id)||{}).name).filter(Boolean),
     notes_count:notes.filter(n=>n.book_id===b.id).length,
     position:b.position||{}}}
-async function importBook(item){
+async function importBook(item,fast){const r=await importBookResult(item,fast);return r.id}
+async function importBookResult(item,fast){
   const name=String(item.name||"book").split(/[\\/]/).pop();
   const ext=(name.split(".").pop()||"").toLowerCase();
   if(!FORMATS.includes(ext))throw new ApiError(400,`Unsupported file type: ${name}. Use PDF, EPUB, TXT, DOCX or MOBI.`);
@@ -233,10 +234,11 @@ async function importBook(item){
   const hash=await sha256Hex(raw);
   const books=await all("books");
   const dup=books.find(b=>b.file_hash===hash&&b.format===ext);
-  if(dup)return dup.id;
+  if(dup)return {id:dup.id,duplicate:true};
   let meta={},content="",pages=0,cover=null;
   try{
-    if(ext==="epub"){const r=await epubParse(raw);meta=r.meta;cover=r.cover;
+    if(ext==="epub"&&fast&&raw.length>25*1024*1024){meta={}}
+    else if(ext==="epub"){const r=await epubParse(raw);meta=r.meta;cover=r.cover;
       content=r.chapters.map(c=>stripTags(c.html)).join(" ").slice(0,400000);pages=r.chapters.length}
     else if(ext==="docx"){const r=await docxParse(raw);content=r.paras.join("\n").slice(0,400000);
       pages=Math.max(1,Math.floor(content.length/1800))}
@@ -258,7 +260,7 @@ async function importBook(item){
     ext==="epub"?"application/epub+zip":"application/octet-stream"});
   if(cover)await put("covers",{id,bytes:cover.bytes,mime:cover.mime});
   await logActivity(`Imported “${title}”`);
-  return id}
+  return {id,duplicate:false}}
 async function readContent(book){
   const f=await getOne("files",book.id);
   if(!f)throw new ApiError(404,"Book file is missing from the library.");
@@ -604,11 +606,12 @@ async function handleApi(path,method,body,headers,query){
     const out=[];for(const b of books)out.push(await bookDict(b));
     return {books:out,shelves:(await all("shelves")).sort((a,b)=>a.name.localeCompare(b.name))}}
   if(path==="/api/books/import"&&method==="POST"){
-    const ids=[],errors=[];
+    const ids=[],dups=[],errors=[];
     for(const item of body.files||[]){
-      try{ids.push(await importBook(item))}catch(e){errors.push(e.message)}}
-    if(!ids.length&&errors.length)throw new ApiError(400,errors[0]);
-    return {imported:ids,errors}}
+      try{const r=await importBookResult(item,!!body.fast);
+        (r.duplicate?dups:ids).push(r.id)}
+      catch(e){errors.push(e.message)}}
+    return {imported:ids,duplicates:dups,errors}}
   if(path==="/api/search"){
     const q=(query.get("q")||"").toLowerCase(),notes=await all("notes");
     const books=(await all("books")).filter(b=>
@@ -647,7 +650,8 @@ async function handleApi(path,method,body,headers,query){
       await put("books",book);return {book:await bookDict(book)}}
     if(action==="delete"&&method==="POST"){
       await del("books",bid);await del("files",bid);await del("covers",bid);
-      for(const n of (await all("notes")).filter(n=>n.book_id===bid))await del("notes",n.id);
+      for(const n of (await all("notes")).filter(n=>n.book_id===bid)){
+        if(body&&body.keep_notes){n.book_id=null;await put("notes",n)}else await del("notes",n.id)}
       await logActivity(`Deleted “${book.title}” from library`);return {ok:true}}
     if(action==="notes"&&method==="GET"){
       const notes=(await all("notes")).filter(n=>n.book_id===bid)

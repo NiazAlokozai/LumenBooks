@@ -488,3 +488,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .free-banner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0;padding:16px;border:1px solid rgba(242,176,78,.55);border-radius:16px;background:linear-gradient(120deg,rgba(242,176,78,.18),rgba(242,176,78,.05))}
 .free-banner b{font-size:18px}
 .free-banner .btn{min-height:48px}
+
+/* three-dot book menu */
+.dots-btn{position:absolute;top:44px;inset-inline-end:7px;z-index:7;width:31px;height:31px;border-radius:50%;
+  border:1px solid rgba(255,225,170,.35);background:rgba(10,6,2,.62);color:#f3dfba;font-size:17px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.dots-btn:hover{background:rgba(60,38,10,.85);transform:scale(1.1)}
+.dots-btn.inline{position:static;flex:0 0 auto;background:var(--surface2,rgba(255,255,255,.06));color:var(--text);
+  border-color:var(--border2);width:36px;height:36px;font-size:19px}
+.book-menu{position:fixed;z-index:120;width:248px;max-height:82vh;overflow:auto;background:var(--surface);
+  color:var(--text);border:1px solid var(--border2);border-radius:14px;padding:7px;
+  box-shadow:0 24px 60px rgba(0,0,0,.65)}
+.bm-title{font-family:Georgia,serif;font-weight:700;font-size:14px;padding:8px 10px 6px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px}
+.bm-item{display:flex;width:100%;text-align:start;background:none;border:0;color:var(--text);cursor:pointer;
+  padding:10px;border-radius:9px;font-size:14.5px;min-height:42px;align-items:center}
+.bm-item:hover{background:rgba(242,176,78,.14)}
+.bm-item.danger{color:#ff9a8a}
+.bm-sep{height:1px;background:var(--border);margin:6px 4px}

@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3")
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.5.5"
+VERSION = "1.5.6"
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -305,10 +305,17 @@ def pdf_info_text(raw):
             try: meta[field] = s.decode("utf-8", "ignore").replace("\\(", "(").replace("\\)", ")").strip()
             except Exception: pass
     texts = []
+    if len(raw) > 40 * 1024 * 1024:
+        return meta, ""  # huge PDF: metadata only; text is read in the reader
+    scanned = 0
     for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+        scanned += 1
+        if scanned > 60: break
         data = m.group(1).rstrip(b"\r\n")
-        try: data = zlib.decompress(data)
+        if len(data) > 8 * 1024 * 1024: continue
+        try: data = zlib.decompress(data, bufsize=4 * 1024 * 1024)
         except Exception: continue
+        if len(data) > 8 * 1024 * 1024: continue
         for t in re.findall(rb"\((?:\\.|[^()\\])*\)\s*Tj", data):
             s = t[1:t.rindex(b")")]
             texts.append(s.decode("utf-8", "ignore").replace("\\(", "(").replace("\\)", ")"))
@@ -705,7 +712,14 @@ def merge_split_pdf(sources, rotations=None):
     return bytes(out)
 
 def pdf_page_count(raw):
-    return len(_pdf_pages(raw)[1])
+    # Fast count first: /Type /Page objects (not /Pages). The full object
+    # parse is only a fallback for small files — it crawls on huge PDFs and
+    # was one reason bulk import appeared stuck.
+    n = len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", raw))
+    if n: return n
+    if len(raw) > 20 * 1024 * 1024: return 0
+    try: return len(_pdf_pages(raw)[1])
+    except Exception: return 0
 
 def _pdf_stream_bytes(body):
     i = body.find(b"stream")
@@ -1183,7 +1197,11 @@ def pdf_embedded_cover(raw):
     """Fallback: largest portrait JPEG (DCTDecode) embedded in the PDF.
     The browser pdf.js renderer replaces this with true page 1 when it can."""
     best = None
+    if len(raw) > 60 * 1024 * 1024: return None  # cover is made later in background
+    seen_images = 0
     for m in re.finditer(rb"/Subtype\s*/Image", raw):
+        seen_images += 1
+        if seen_images > 80: break
         start = raw.rfind(b"<<", 0, m.start())
         sidx = raw.find(b"stream", m.end())
         if start < 0 or sidx < 0 or sidx - m.end() > 4000: continue
@@ -1210,7 +1228,10 @@ def book_dict(c, r):
     try: d["position"] = json.loads(d.get("position") or "{}")
     except Exception: d["position"] = {}
     return d
-def import_book(c, user, item):
+def import_book(c, user, item, fast=False):
+    bid, _dup = import_book_result(c, user, item, fast=fast)
+    return bid
+def import_book_result(c, user, item, fast=False):
     name = safe_name(item.get("name") or "book")
     ext = os.path.splitext(name)[1].lower().lstrip(".")
     if ext not in FORMATS: raise ApiError(400, f"Unsupported file type: {name}. Use PDF, EPUB, TXT, DOCX or MOBI.")
@@ -1223,13 +1244,16 @@ def import_book(c, user, item):
         dup = c.execute("SELECT id FROM books WHERE file_hash=? AND format=?", (file_hash, ext)).fetchone()
     except Exception:
         dup = None
-    if dup: return dup[0]  # already in library: open the existing copy
+    if dup: return dup[0], True  # already in library: open the existing copy
     meta, content, pages, cover = {}, "", 0, None
     try:
         if ext == "epub":
-            meta, chapters, cover = epub_parse(raw)
-            content = " ".join(strip_tags(ch["html"]) for ch in chapters)[:400000]
-            pages = len(chapters)
+            if fast and len(raw) > 25 * 1024 * 1024:
+                meta = {}  # huge ePUB: store now, chapters parse when opened
+            else:
+                meta, chapters, cover = epub_parse(raw)
+                content = " ".join(strip_tags(ch["html"]) for ch in chapters)[:400000]
+                pages = len(chapters)
         elif ext == "docx":
             meta, paras = docx_parse(raw); content = "\n".join(paras)[:400000]
             pages = max(1, len(content) // 1800)
@@ -1237,8 +1261,14 @@ def import_book(c, user, item):
             content = raw.decode("utf-8", "ignore")[:400000]; pages = max(1, len(content) // 1800)
         elif ext == "pdf":
             if raw[:4] != b"%PDF": raise ApiError(400, f"{name} is not a real PDF file.")
-            meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
-            cover = pdf_embedded_cover(raw)
+            if fast:
+                # Bulk import must never hang on one book: metadata + page
+                # count only. Search text and the real cover are made later
+                # in the background (cover) / when the book is opened.
+                meta, _ = pdf_info_text(raw[:300000]); pages = pdf_page_count(raw)
+            else:
+                meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
+                cover = pdf_embedded_cover(raw)
         elif ext in ("mobi", "azw3"):
             t = mobi_title(raw)
             if t: meta["title"] = t
@@ -1260,7 +1290,7 @@ def import_book(c, user, item):
        meta.get("language",""), item.get("genre",""), meta.get("description",""), ext, name, stored,
        cover_name, cover_source, len(raw), pages, content, now_iso(), file_hash))
     log_activity(c, f"Imported “{title}”")
-    return cur.lastrowid
+    return cur.lastrowid, False
 def book_file_path(r): return os.path.join(FILES_DIR, r["stored_name"])
 def read_book_content(c, r):
     path = book_file_path(r)
@@ -1637,12 +1667,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"books": [book_dict(c, r) for r in rows],
               "shelves": [dict(r) for r in c.execute("SELECT * FROM shelves ORDER BY name")]})
         if path == "/api/books/import" and method == "POST":
-            ids, errors = [], []
+            ids, dups, errors = [], [], []
             for item in data.get("files") or []:
-                try: ids.append(import_book(c, user, item))
+                try:
+                    bid, is_dup = import_book_result(c, user, item, fast=bool(data.get("fast")))
+                    (dups if is_dup else ids).append(bid)
                 except ApiError as e: errors.append(e.msg)
-            if not ids and errors: raise ApiError(400, errors[0])
-            return self.send_json({"imported": ids, "errors": errors})
+                except Exception as e:
+                    errors.append(f"{(item or {}).get('name','book')}: could not be imported ({e})")
+            return self.send_json({"imported": ids, "duplicates": dups, "errors": errors})
         if path == "/api/books/import-path" and method == "POST":
             # Desktop shell: user double-clicked a .epub/.pdf file in Windows.
             # Authenticated local request only; imports (or finds) and returns id.
@@ -1716,7 +1749,10 @@ class Handler(BaseHTTPRequestHandler):
                 for fn in (r["stored_name"], r["cover_name"]):
                     if fn and os.path.exists(os.path.join(FILES_DIR, fn)): os.remove(os.path.join(FILES_DIR, fn))
                 c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
-                c.execute("DELETE FROM notes WHERE book_id=?", (bid,))
+                if (data or {}).get("keep_notes"):
+                    c.execute("UPDATE notes SET book_id=NULL WHERE book_id=?", (bid,))
+                else:
+                    c.execute("DELETE FROM notes WHERE book_id=?", (bid,))
                 c.execute("DELETE FROM books WHERE id=?", (bid,))
                 log_activity(c, f"Deleted “{r['title']}” from library")
                 return self.send_json({"ok": True})
