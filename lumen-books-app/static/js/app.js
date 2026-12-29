@@ -1953,7 +1953,7 @@ function readerPage(d){
 function notesPanelHtml(){
   const r=readerState;
   return `<aside class="notes-panel"><h3>Notes & Highlights</h3>
-  <p class="small muted">Double-click any difficult word for its meaning in English, پښتو and اردو. Select text, then press Highlight. Or write a note here.</p>
+  <p class="small muted">Click any difficult word for its meaning in English, پښتو and اردو. Select text, then press Highlight. Or write a note here.</p>
   <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
   <button class="btn small" style="margin:10px 0 18px" onclick="addNote()">Save note</button>
   ${r.notes.map(n=>`<div class="note-item"><b>${esc(n.kind)}</b> <span class="muted small">
@@ -2262,19 +2262,37 @@ window.addEventListener("afghan-open-file",e=>{
 });
 
 /* ---------- dictionary: click a difficult word -> English / Pashto / Urdu ---------- */
+const WORD_CHAR=/[A-Za-z'’-]/;
+function wordFromText(text,i){
+  if(!text)return "";
+  i=Math.max(0,Math.min(i,text.length));
+  if(i>0&&!WORD_CHAR.test(text[i]||"")&&WORD_CHAR.test(text[i-1]))i--;
+  let a=i,b=i;
+  while(a>0&&WORD_CHAR.test(text[a-1]))a--;
+  while(b<text.length&&WORD_CHAR.test(text[b]))b++;
+  return text.slice(a,b).replace(/^[-'’]+|[-'’]+$/g,"");
+}
 function wordAtPoint(x,y){
   let range=null;
   if(document.caretRangeFromPoint)range=document.caretRangeFromPoint(x,y);
   else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);
     if(p){range=document.createRange();range.setStart(p.offsetNode,p.offset)}}
-  if(!range||!range.startContainer||range.startContainer.nodeType!==3)return "";
-  const text=range.startContainer.textContent;let i=range.startOffset;
-  let a=i,b=i;
-  while(a>0&&/[A-Za-z'-]/.test(text[a-1]))a--;
-  while(b<text.length&&/[A-Za-z'-]/.test(text[b]))b++;
-  return text.slice(a,b).replace(/^[-']+|[-']+$/g,"");
+  if(range&&range.startContainer&&range.startContainer.nodeType===3){
+    const w=wordFromText(range.startContainer.textContent,range.startOffset);
+    if(w)return w;
+  }
+  const el=document.elementFromPoint(x,y);
+  const host=el&&el.closest?el.closest(".textLayer span,#pageText p,#pageText li,#pageText h2,#pageText div"):null;
+  if(host){
+    const rect=host.getBoundingClientRect(),text=host.textContent||"";
+    if(rect.width>0&&text){
+      const i=Math.floor(((x-rect.left)/rect.width)*text.length);
+      return wordFromText(text,i);
+    }
+  }
+  return "";
 }
-/* ---------- pronunciation + sentence help (offline dictionary) ---------- */
+/* ---------- pronunciation (offline dictionary) ---------- */
 let dictSentence="";
 function captureSentence(word){
   try{
@@ -2308,7 +2326,41 @@ function speakWord(){
     speechSynthesis.speak(u);
   }catch(e){toast("Voice is not available on this device.")}
 }
-function closeDict(){$("#dictPop")?.remove();dictEntry=null}
+let dictEntry=null, dictSeq=0;
+async function lookupWord(word,x,y){
+  word=(word||"").replace(/[’]/g,"'").trim();
+  if(!/^[A-Za-z](?:[A-Za-z0-9' ,.!?/-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
+  closeDict();
+  const seq=++dictSeq;
+  const pop=document.createElement("div");pop.className="dict-pop";pop.id="dictPop";
+  pop.setAttribute("role","dialog");pop.setAttribute("aria-label",word);
+  pop.innerHTML=`<div class="dict-head"><b>${esc(word)}</b>
+    <button class="dict-x" onclick="closeDict()" aria-label="Close">✕</button></div>
+    <div class="dict-body muted">Looking up meaning…</div>`;
+  document.body.appendChild(pop);
+  pop.style.left=Math.min(innerWidth-360,Math.max(12,(x||innerWidth/2)-40))+"px";
+  pop.style.top=Math.min(innerHeight-340,Math.max(12,(y||120)+16))+"px";
+  applyLanguage();
+  try{
+    const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
+    if(seq!==dictSeq||!pop.isConnected)return;
+    dictEntry=d.entry;const e=d.entry;
+    pop.querySelector(".dict-body").innerHTML=`
+      ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
+      ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
+      ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
+      ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
+      ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
+      ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
+      <div class="dict-foot"><span class="small muted">${e.source==="glossary"?"Offline glossary":e.cached?"Saved on this computer":"Online — now saved offline"}</span>
+      <button class="btn ghost small" onclick="speakWord()">🔊 Speak</button><button class="btn small" onclick="saveVocab(this)">Save to Notebook</button></div>`;
+    applyLanguage();
+  }catch(err){
+    if(seq!==dictSeq||!pop.isConnected)return;
+    pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
+  }
+}
+function closeDict(){$("#dictPop")?.remove();dictEntry=null;dictSeq++}
 async function saveVocab(btn){
   if(!dictEntry){toast("Open a word meaning first, then save it.");return}
   const e=dictEntry;
@@ -2329,26 +2381,29 @@ async function saveVocab(btn){
     toast("Could not save: "+err.message);
   }
 }
+let dictPointerDown=null;
+document.addEventListener("pointerdown",e=>{
+  dictPointerDown={x:e.clientX,y:e.clientY,t:Date.now()};
+},{passive:true});
 document.addEventListener("dblclick",e=>{
   if(!readerState)return;
   if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
-  const sel=window.getSelection()?.toString().trim();
+  const sel=window.getSelection()?.toString().trim()||"";
   const word=sel&&sel.split(/\s+/).length<=6?sel:wordAtPoint(e.clientX,e.clientY);
   if(word)lookupWord(word,e.clientX,e.clientY);
 });
 document.addEventListener("click",e=>{
   if(e.target.closest(".dict-pop"))return;
   if(!readerState){closeDict();return}
-  /* single click on a word in the PDF text layer also looks it up */
-  if(e.target.closest(".textLayer")&&e.detail===1){
-    const word=wordAtPoint(e.clientX,e.clientY);
-    if(word&&word.length>=1)setTimeout(()=>{if(!window.getSelection()?.toString().trim())
-      lookupWord(word,e.clientX,e.clientY)},260);
-    return;
-  }
-  if(readerState.content.kind==="chapters"&&e.detail===1&&!e.target.closest("a,button,input,select,textarea,.reader-bar,.toc,.notes-panel")){
-    const word=wordAtPoint(e.clientX,e.clientY);
-    if(word&&word.length>=1&&!window.getSelection()?.toString().trim()){lookupWord(word,e.clientX,e.clientY);return}
+  if(e.detail>1)return; /* double-click handler above opens the meaning */
+  const inText=e.target.closest(".textLayer,#pageText");
+  if(inText&&!e.target.closest("a,button,input,select,textarea,.reader-bar,.toc,.notes-panel")){
+    const dragged=dictPointerDown&&Math.hypot(e.clientX-dictPointerDown.x,e.clientY-dictPointerDown.y)>8;
+    const sel=window.getSelection()?.toString().trim()||"";
+    /* Dragging to select a phrase is for Highlight — do not steal it. */
+    if(dragged&&sel.includes(" "))return;
+    const word=(sel&&!sel.includes(" "))?sel:wordAtPoint(e.clientX,e.clientY);
+    if(word){lookupWord(word,e.clientX,e.clientY);return}
   }
   closeDict();
 });

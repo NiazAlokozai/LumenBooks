@@ -2529,7 +2529,7 @@ function wordAtPoint(x,y){
   }
   return "";
 }
-/* ---------- pronunciation + sentence help (offline dictionary) ---------- */
+/* ---------- pronunciation (offline dictionary) ---------- */
 let dictSentence="";
 function captureSentence(word){
   try{
@@ -2582,6 +2582,45 @@ function wireDictSwipe(pop){
     dy=0;
   });
 }
+let dictEntry=null, dictSeq=0;
+async function lookupWord(word){
+  word=(word||"").replace(/[’]/g,"'").trim();
+  if(!/^[A-Za-z](?:[A-Za-z0-9' ,.!?/-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
+  closeDict();
+  const seq=++dictSeq;
+  const backdrop=document.createElement("div");
+  backdrop.className="dict-backdrop";backdrop.id="dictBackdrop";
+  backdrop.onclick=closeDict;
+  document.body.appendChild(backdrop);
+  const pop=document.createElement("div");
+  pop.className="dict-pop dict-sheet";pop.id="dictPop";
+  pop.setAttribute("role","dialog");pop.setAttribute("aria-label",word);
+  pop.innerHTML=`<div class="dict-grab" aria-hidden="true"></div>
+    <div class="dict-head"><b>${esc(word)}</b>
+    <button class="dict-x" onclick="closeDict()" aria-label="Close">✕</button></div>
+    <div class="dict-body muted">Looking up meaning…</div>`;
+  document.body.appendChild(pop);
+  applyLanguage();
+  wireDictSwipe(pop);
+  try{
+    const d=await api("/api/dictionary?word="+encodeURIComponent(word.toLowerCase()));
+    if(seq!==dictSeq||!pop.isConnected)return;
+    dictEntry=d.entry;const e=d.entry;
+    pop.querySelector(".dict-body").innerHTML=`
+      ${e.form_label?`<div class="dict-form">${esc(e.form_label)}</div>`:""}
+      ${e.phonetic?`<div class="dict-phon">${esc(e.phonetic)}</div>`:""}
+      ${e.en?`<div class="dict-row"><span class="dict-lang">English</span><div>${esc(e.en)}</div></div>`:""}
+      ${e.ps?`<div class="dict-row"><span class="dict-lang">پښتو Pashto</span><div class="dict-rtl" dir="rtl">${esc(e.ps)}</div></div>`:""}
+      ${e.ur?`<div class="dict-row"><span class="dict-lang">اردو Urdu</span><div class="dict-rtl" dir="rtl">${esc(e.ur)}</div></div>`:""}
+      ${e.example?`<div class="dict-ex">“${esc(e.example)}”</div>`:""}
+      <div class="dict-foot"><span class="small muted">${e.source==="glossary"?"Offline glossary":e.cached?"Saved on this phone":"Online — now saved offline"}</span>
+      <button class="btn ghost small" onclick="speakWord()">🔊 Speak</button><button class="btn small" onclick="saveVocab(this)">Save to Notebook</button></div>`;
+    applyLanguage();
+  }catch(err){
+    if(seq!==dictSeq||!pop.isConnected)return;
+    pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
+  }
+}
 function closeDict(){$("#dictPop")?.remove();$("#dictBackdrop")?.remove();dictEntry=null;dictSeq++}
 async function saveVocab(btn){
   if(!dictEntry){toast("Open a word meaning first, then save it.");return}
@@ -2626,8 +2665,8 @@ document.addEventListener("dblclick",e=>{
   if(!readerState)return;
   if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
   const sel=window.getSelection()?.toString().trim()||"";
-  /* Single words already open on tap; double-click is for a short phrase. */
-  if(sel&&sel.includes(" ")&&sel.split(/\s+/).length<=6)lookupWord(sel);
+  const word=sel&&sel.split(/\s+/).length<=6?sel:wordAtPoint(e.clientX,e.clientY);
+  if(word)lookupWord(word);
 });
 
 document.addEventListener("keydown",e=>{

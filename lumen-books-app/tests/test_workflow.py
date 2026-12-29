@@ -457,6 +457,16 @@ def main():
             "Reading a good book every day slowly changes the way a person thinks about the whole world.")))
         _appjs = open(os.path.join(app, "static", "js", "app.js"), encoding="utf-8").read()
         check("sentence help removed", "Sentence help" not in _appjs and "sentenceHelp" not in _appjs)
+        # --- Dictionary popup must exist (1.6.1 sentence-help removal deleted it) ---
+        check("lookupWord defined", "async function lookupWord(word,x,y)" in _appjs
+              and "let dictEntry=null" in _appjs and 'id="dictPop"' in _appjs
+              and "Save to Notebook" in _appjs and "speakWord()" in _appjs)
+        check("single click word lookup", ".textLayer,#pageText" in _appjs
+              and "dictPointerDown" in _appjs)
+        for _w in ("contrarian", "is", "am", "went"):
+            _e = req("/api/dictionary?word=" + _w)["entry"]
+            check("dictionary " + _w, bool(_e.get("en")) and bool(_e.get("ps")) and bool(_e.get("ur")),
+                  str(_e)[:200])
         _dash = _appjs[_appjs.index("function vDashboard()"):_appjs.index("function vAuthors()")]
         check("free books card off dashboard", "freeBannerHtml" not in _dash)
         # --- Shelves: create new shelf (prompt() is unsupported in Electron/WebView) ---
