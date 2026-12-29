@@ -529,6 +529,45 @@ def main():
             check("autofill offline Pride and Prejudice (starter book)",
                   not _r["online"] and _c0.get("author") == "Jane Austen" and _c0.get("year") == "1813"
                   and bool(_c0.get("description")), str(_r)[:300])
+
+            # UTF-16BE PDF metadata (Psychology of Money screenshot garble)
+            _t16 = b"\xfe\xff" + "The Psychology of Money".encode("utf-16-be")
+            _a16 = b"\xfe\xff" + "Morgan Housel".encode("utf-16-be")
+            _pdf16 = b"%PDF-1.4\n1 0 obj<</Title (" + _t16 + b") /Author (" + _a16 + b")>>endobj\n%%EOF"
+            _m16, _ = mod.pdf_info_text(_pdf16)
+            check("pdf utf16 title clean", _m16.get("title") == "The Psychology of Money", str(_m16))
+            check("pdf utf16 author clean", _m16.get("author") == "Morgan Housel", str(_m16))
+            check("garbled replacement cleanup",
+                  mod.clean_meta_text("\ufffdT\ufffdh\ufffde") == "The")
+            check("normalize pashto meaning title",
+                  mod.normalize_search_title("Believe It to Achieve It Pashto Meaning") == "Believe It to Achieve It")
+            # misnamed audio containers sniffed by bytes
+            check("sniff mp4-as-mp3", mod.sniff_audio(b"\x00\x00\x00\x18ftypM4A ")[0] == "m4a")
+            check("sniff aac-as-mp3", mod.sniff_audio(b"\xff\xf1\x50\x80")[0] == "aac")
+            check("sniff amr", mod.sniff_audio(b"#!AMR\n")[0] == "amr")
+            check("sniff mp3 frame", mod.sniff_audio(b"\xff\xfb\x90\x00")[0] == "mp3")
+            # offline library candidate merges with online, fills + cover/shelf
+            _mc.execute("INSERT INTO books(title,author,format,file_name,stored_name,cover_name) VALUES(?,?,?,?,?,?)",
+                        ("The Psychology of Money", "", "pdf", "pom.pdf", "x.pdf", "cover_x.jpg"))
+            _mc.commit()
+            os.environ.pop("LUMEN_METADATA_OFFLINE", None)
+            _orig_ol, _orig_gb = mod._openlibrary_candidates, mod._googlebooks_candidates
+            mod._openlibrary_candidates = lambda t, a, i: [{"title": "The Psychology of Money",
+                "author": "Morgan Housel", "genre": "Business", "language": "English",
+                "publisher": "Harriman House", "year": "2020", "isbn": "9780857197689",
+                "description": "Timeless lessons on wealth.", "cover_url": "https://covers.openlibrary.org/b/id/1-M.jpg",
+                "source": "Open Library", "subjects": ["Finance"]}]
+            mod._googlebooks_candidates = lambda t, a, i: []
+            try:
+                _r = mod.metadata_search(_mc, "The Psychology of Money Pashto Meaning", "", "")
+                _c = [x for x in _r["candidates"] if x.get("author") == "Morgan Housel"]
+                check("offline+online merged candidate fills",
+                      bool(_c) and _c[0].get("publisher") == "Harriman House" and bool(_c[0].get("cover_book_id")),
+                      str(_r)[:400])
+            finally:
+                mod._openlibrary_candidates, mod._googlebooks_candidates = _orig_ol, _orig_gb
+
+            os.environ["LUMEN_METADATA_OFFLINE"] = "1"
             _r = mod.metadata_search(_mc, "Zqxwv Unknown Booktitle", "", "")
             check("autofill offline unknown honest message",
                   not _r["candidates"] and "Connect to internet" in _r["message"], str(_r)[:200])

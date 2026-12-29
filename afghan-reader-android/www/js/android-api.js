@@ -5,10 +5,33 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.2.3", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
-const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav"];
-const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav"];
-const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};
+const VERSION="1.2.4", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm"];
+const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm","wma"];
+const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
+
+function cleanMetaText(s){s=String(s||"").replace(/\u0000/g,"");
+  if((s.match(/\ufffd/g)||[]).length>=2)s=s.replace(/\ufffd/g,"");
+  return s.replace(/[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/g," ").replace(/\s+/g," ").trim()}
+function normalizeSearchTitle(s){let t=cleanMetaText(s);
+  t=t.replace(/\[[^\]]*\]|\([^)]*\)/g," ");
+  t=t.replace(/\b(pashto|urdu|dari|english)?\s*(meaning|translation|summary|audiobook|ebook|pdf|epub|free download|download)\b/gi," ");
+  t=t.replace(/\b\d+(st|nd|rd|th)\s+edition\b|\bedition\b/gi," ");
+  t=t.replace(/\s+by\s+[A-Z][\w. ]+$/,"");t=t.replace(/[_\-]+/g," ");
+  return t.replace(/\s+/g," ").trim().replace(/^[ .,-]+|[ .,-]+$/g,"")}
+function sniffAudio(raw){
+  if(!raw||!raw.length)return null;
+  const ascii=(a,b)=>String.fromCharCode(...raw.slice(a,b));
+  if(ascii(0,3)==="ID3")return {ext:"mp3",mime:"audio/mpeg",label:"MP3"};
+  if(ascii(0,4)==="RIFF"&&ascii(8,12)==="WAVE")return {ext:"wav",mime:"audio/wav",label:"WAV"};
+  if(ascii(4,8)==="ftyp")return {ext:ascii(8,11)==="M4B"?"m4b":"m4a",mime:"audio/mp4",label:"M4A/M4B (AAC in MP4)"};
+  if(ascii(0,4)==="OggS")return {ext:"ogg",mime:"audio/ogg",label:"OGG"};
+  if(ascii(0,4)==="fLaC")return {ext:"flac",mime:"audio/flac",label:"FLAC"};
+  if(ascii(0,5)==="#!AMR")return {ext:"amr",mime:"audio/amr",label:"AMR voice audio"};
+  if(raw[0]===0x1a&&raw[1]===0x45&&raw[2]===0xdf&&raw[3]===0xa3)return {ext:"webm",mime:"audio/webm",label:"WebM audio"};
+  if(raw.length>2&&raw[0]===0xff&&(raw[1]&0xe0)===0xe0)
+    return ((raw[1]>>1)&0x3)===0?{ext:"aac",mime:"audio/aac",label:"AAC"}:{ext:"mp3",mime:"audio/mpeg",label:"MP3"};
+  return null}
 const mimeFor=(ext,fallback)=>AUDIO_MIME[ext]||(ext==="pdf"?"application/pdf":
   ext==="epub"?"application/epub+zip":fallback||"application/octet-stream");
 const DEFAULT_SETTINGS={app_name:"My Library",setup_done:"0",auto_backup_enabled:"1",
@@ -240,13 +263,22 @@ function pdfPageCount(raw){
   return Math.max(0,...counts,pages)}
 function pdfMeta(raw){
   const s=new TextDecoder("latin1").decode(raw.slice(0,400000));
-  const grab=k=>{const m=s.match(new RegExp(`/${k}\\s*\\(([^)]{1,200})\\)`));
-    return m?m[1].replace(/\\([()\\])/g,"$1").trim():""};
+  const grab=k=>{const m=s.match(new RegExp(`/${k}\\s*\\((?:\\\\.|[^()\\\\]){1,400}\\)`));
+    if(!m)return "";
+    let inner=m[0].slice(m[0].indexOf("(")+1,-1);
+    const bytes=new Uint8Array([...inner].map(ch=>ch.charCodeAt(0)&0xff));
+    if(bytes[0]===0xfe&&bytes[1]===0xff)return cleanMetaText(new TextDecoder("utf-16be").decode(bytes.slice(2)));
+    if(bytes[0]===0xff&&bytes[1]===0xfe)return cleanMetaText(new TextDecoder("utf-16le").decode(bytes.slice(2)));
+    if(bytes.length>=4&&bytes[0]===0&&bytes[2]===0)return cleanMetaText(new TextDecoder("utf-16be").decode(bytes));
+    try{return cleanMetaText(new TextDecoder("utf-8",{fatal:true}).decode(bytes))}
+    catch(e){return cleanMetaText(inner.replace(/\\([()\\])/g,"$1"))}};
   return {title:grab("Title"),author:grab("Author")}}
 /* ---------- books ---------- */
 async function bookDict(b){
   const shelves=await all("shelves"),notes=await all("notes");
-  return {...b,content_text:undefined,
+  const clean={...b};for(const f of ["title","author","publisher","genre","language","description"])
+    if(clean[f])clean[f]=cleanMetaText(clean[f]);
+  return {...clean,content_text:undefined,
     shelves:(b.shelf_ids||[]).map(id=>(shelves.find(s=>s.id===id)||{}).name).filter(Boolean),
     notes_count:notes.filter(n=>n.book_id===b.id).length,
     position:b.position||{}}}
@@ -260,7 +292,7 @@ async function importBookResult(item,fast){
   if(raw.length>200*1024*1024)throw new ApiError(400,`${name} is too large (max 200 MB).`);
   const hash=await sha256Hex(raw);
   const books=await all("books");
-  const dup=books.find(b=>b.file_hash===hash&&b.format===ext);
+  const dup=books.find(b=>b.file_hash===hash);
   if(dup)return {id:dup.id,duplicate:true};
   let meta={},content="",pages=0,cover=null;
   try{
@@ -276,10 +308,13 @@ async function importBookResult(item,fast){
         throw new ApiError(400,`${name} is not a real PDF file.`);
       meta=pdfMeta(raw);pages=pdfPageCount(raw)}
   }catch(e){if(e instanceof ApiError)throw e;meta=meta||{}}
+  let realExt=ext;
+  if(AUDIO_EXTS.includes(ext)){const sn=sniffAudio(raw.slice(0,128));if(sn)realExt=sn.ext}
+  meta=Object.fromEntries(Object.entries(meta||{}).map(([k,v])=>[k,cleanMetaText(v)]));
   const title=(meta.title||"").trim()||cleanTitle(name);
   const book={title,author:meta.author||"",publisher:meta.publisher||"",year:meta.year||"",
     isbn:meta.isbn||"",language:meta.language||"",genre:item.genre||(AUDIO_EXTS.includes(ext)?"Audiobook":""),description:meta.description||"",
-    format:ext,file_name:name,stored_name:name,cover_name:cover?"cover":"",cover_source:cover?"epub":"",
+    format:realExt,file_name:name,stored_name:name,cover_name:cover?"cover":"",cover_source:cover?"epub":"",
     file_size:raw.length,pages,progress:0,position:{},status:"want",favorite:0,rating:0,
     content_text:content,demo:0,added_at:nowIso(),last_opened:"",file_hash:hash,shelf_ids:[]};
   const _sug=suggestShelfName(book.genre,book.title,book.author,name);
@@ -289,7 +324,7 @@ async function importBookResult(item,fast){
     book.shelf_ids=[_sh.id];
   }
   const id=await put("books",book);
-  await put("files",{id,bytes:raw,mime:mimeFor(ext)});
+  await put("files",{id,bytes:raw,mime:(sniffAudio(raw.slice(0,128))||{}).mime||mimeFor(realExt)});
   if(cover)await put("covers",{id,bytes:cover.bytes,mime:cover.mime});
   await logActivity(`Imported “${title}”`);
   return {id,duplicate:false}}
@@ -304,7 +339,8 @@ async function readContent(book){
   if(book.format==="txt")return {kind:"chapters",
     chapters:chaptersFromText(new TextDecoder().decode(raw))};
   if(book.format==="pdf")return {kind:"pdf",pages:book.pages,text:(book.content_text||"").slice(0,200000)};
-  if(AUDIO_EXTS.includes(book.format))return {kind:"audio",format:book.format};
+  if(AUDIO_EXTS.includes(book.format)){const sn=sniffAudio(raw.slice(0,128));
+    return {kind:"audio",format:sn?sn.ext:book.format,mime:sn?sn.mime:"",detected:sn?sn.label:""}}
   return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
 const FREE_QUOTE_TITLES=new Set(["Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland","A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"]);
 function cleanQuoteSentence(sent){
@@ -596,6 +632,7 @@ async function restoreBackup(name){
 async function transferExport(){
   const books=[],files=await all("files"),covers=await all("covers"),shelves=await all("shelves");
   const shelfName=id=>(shelves.find(x=>x.id===id)||{}).name;
+  const _allShelves=await all("shelves");
   for(const b of await all("books")){
     const f=files.find(x=>x.id===b.id),cv=covers.find(x=>x.id===b.id);
     const bytes=v=>v?(v instanceof Uint8Array?v:new Uint8Array(v)):new Uint8Array();
@@ -720,7 +757,10 @@ function metaScore(qt,qa,cand){
     score+=40*q.filter(w=>c.includes(w)).length/Math.max(1,new Set(q).size)}
   const a=normTitle(qa),ca=normTitle(cand.author);
   if(a.length&&ca.length)score+=30*a.filter(w=>ca.includes(w)).length/Math.max(1,new Set(a).size);
-  if(cand.cover_url)score+=3;if(cand.description)score+=3;return score}
+  if(cand.cover_url)score+=3;if(cand.description)score+=3;
+  score+=Math.min(30,6*Math.log10(1+(cand.popularity||0)));
+  if(/summary|workbook|study guide|analysis of/i.test(cand.title||""))score-=40;
+  return score}
 function pickIsbn(list){
   const clean=(list||[]).map(i=>String(i).replace(/[^0-9Xx]/g,""));
   return clean.find(i=>i.length===13&&i.startsWith("978"))||clean.find(i=>[10,13].includes(i.length))||clean[0]||""}
@@ -746,18 +786,19 @@ async function offlineCandidates(title,author,isbn){
       cand.score=metaScore(title,author,cand);
       if(cand.score>=25)out.push(cand)}
   }catch(e){}
+  const _allShelves=await all("shelves");
   for(const b of await all("books")){
     const cand={title:b.title||"",author:b.author||"",genre:b.genre||"",language:b.language||"",
       publisher:b.publisher||"",year:b.year||"",isbn:b.isbn||"",description:b.description||"",
-      cover_url:"",source:"Your library (offline)"};
+      cover_url:"",source:"Your library (offline)",cover_book_id:b.cover_name?b.id:null,
+      shelves:(b.shelf_ids||[]).map(id=>(_allShelves.find(x=>x.id===id)||{}).name).filter(Boolean)};
     cand.score=(isbn&&cand.isbn&&cand.isbn.replace(/[^0-9Xx]/g,"")===isbn)?120:metaScore(title,author,cand);
     if(cand.score>=25)out.push(cand)}
   return out}
 async function openLibraryCandidates(title,author,isbn){
   let url=isbn?`https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&limit=5`
-    :`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&limit=8`+
-     (author?`&author=${encodeURIComponent(author)}`:"");
-  url+="&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key";
+    :`https://openlibrary.org/search.json?q=${encodeURIComponent((title+" "+author).trim())}&limit=10`;
+  url+="&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key,edition_count,ratings_count";
   const data=await fetchJsonTimeout(url,8000),out=[];
   for(const d of (data.docs||[]).slice(0,8)){
     const langs=d.language||[];
@@ -767,7 +808,7 @@ async function openLibraryCandidates(title,author,isbn){
       year:String(d.first_publish_year||(d.publish_year||[""])[0]||""),
       isbn:pickIsbn(d.isbn),description:(d.first_sentence||[])[0]||"",
       cover_url:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:"",
-      source:"Open Library",_key:d.key||""};
+      popularity:(d.edition_count||0)+(d.ratings_count||0),source:"Open Library",_key:d.key||""};
     if(cand.title)out.push(cand)}
   for(const cand of out.slice(0,3)){
     if(cand.description||!cand._key)continue;
@@ -779,7 +820,7 @@ async function openLibraryCandidates(title,author,isbn){
     }catch(e){}}
   out.forEach(c=>delete c._key);return out}
 async function googleBooksCandidates(title,author,isbn){
-  const q=isbn?`isbn:${isbn}`:`intitle:${title}`+(author?` inauthor:${author}`:"");
+  const q=isbn?`isbn:${isbn}`:`"${title}"`+(author?` ${author}`:"");
   const data=await fetchJsonTimeout(
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8&printType=books`,8000);
   const out=[];
@@ -791,11 +832,11 @@ async function googleBooksCandidates(title,author,isbn){
       isbn:pickIsbn((v.industryIdentifiers||[]).map(x=>x.identifier)),
       description:String(v.description||"").replace(/<[^>]+>/g,"").trim().slice(0,1500),
       cover_url:String((v.imageLinks||{}).thumbnail||"").replace("http://","https://"),
-      source:"Google Books"};
+      popularity:v.ratingsCount||0,source:"Google Books"};
     if(cand.title)out.push(cand)}
   return out}
 async function metadataSearch(title,author,isbn){
-  title=String(title||"").trim().slice(0,200);author=String(author||"").trim().slice(0,120);
+  title=(normalizeSearchTitle(title)||cleanMetaText(title)).slice(0,200);author=cleanMetaText(author).slice(0,120);
   isbn=String(isbn||"").replace(/[^0-9Xx]/g,"").slice(0,13);
   if(!title&&!isbn)throw new ApiError(400,"Write the book name first, then press Fill automatically.");
   let candidates=await offlineCandidates(title,author,isbn),online=false;
@@ -804,12 +845,21 @@ async function metadataSearch(title,author,isbn){
   for(const r of results)if(r.status==="fulfilled"){online=true;candidates=candidates.concat(r.value)}
   const merged={};
   for(const cand of candidates){
+    for(const f of ["title","author","genre","language","publisher","description"])
+      if(cand[f])cand[f]=cleanMetaText(cand[f]);
+    const _qt=new Set(normTitle(title)),_ct=new Set(normTitle(cand.title));
+    if(_qt.size&&_ct.size&&[..._qt].filter(w=>_ct.has(w)).length/Math.max(1,_qt.size)<0.3&&(cand.popularity||0)>50)
+      cand.title=title;
     if(cand.score===undefined)cand.score=metaScore(title,author,cand);
-    const key=cand.isbn||(normTitle(cand.title).join(" ")+"|"+normTitle(cand.author).slice(0,2).join(" "));
+    const tkey=normTitle(cand.title).join(" ");let key=null;
+    for(const k of Object.keys(merged)){const keep=merged[k],kt=normTitle(keep.title).join(" ");
+      if((cand.isbn&&keep.isbn&&cand.isbn===keep.isbn)||(tkey&&kt&&(tkey===kt||tkey.includes(kt)||kt.includes(tkey)))){key=k;break}}
+    if(key===null)key=cand.isbn||(tkey+"|"+normTitle(cand.author).slice(0,2).join(" "));
     if(merged[key]){
       const keep=merged[key];
-      for(const f of ["author","genre","subjects","language","publisher","year","isbn","description","cover_url"])
+      for(const f of ["author","genre","subjects","language","publisher","year","isbn","description","cover_url","cover_book_id","shelves"])
         if(!keep[f]&&cand[f])keep[f]=cand[f];
+      if((cand.description||"").length>(keep.description||"").length)keep.description=cand.description;
       keep.score=Math.max(keep.score,cand.score);
       if(!keep.source.includes(cand.source))keep.source+=" + "+cand.source;
     }else merged[key]=cand}
@@ -904,7 +954,9 @@ async function handleApi(path,method,body,headers,query){
     if(!action&&method==="GET")return {book:await bookDict(book)};
     if(action==="file"||action==="download"){
       const f=await getOne("files",bid);if(!f)throw new ApiError(404,"Book file is missing.");
-      return new Response(f.bytes,{headers:{"Content-Type":mimeFor(book.format,f.mime),
+      const _sn=sniffAudio((f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes)).slice(0,128));
+      if(_sn&&AUDIO_EXTS.includes(book.format)&&_sn.ext!==book.format){book.format=_sn.ext;await put("books",book)}
+      return new Response(f.bytes,{headers:{"Content-Type":(_sn&&_sn.mime)||mimeFor(book.format,f.mime),
         "Accept-Ranges":"bytes"}})}
     if(action==="cover"){
       const c=await getOne("covers",bid);if(!c)throw new ApiError(404,"No cover image.");
@@ -919,7 +971,11 @@ async function handleApi(path,method,body,headers,query){
       if("position" in body)book.position=body.position;
       if("shelves" in body){const shelves=await all("shelves");
         book.shelf_ids=body.shelves.map(n=>(shelves.find(s=>s.name===n)||{}).id).filter(Boolean)}
-      if(body.cover_data||body.cover_url){
+      if(body.cover_from_book_id){
+        const cv=await getOne("covers",+body.cover_from_book_id);
+        if(cv){await put("covers",{id:bid,bytes:cv.bytes,mime:cv.mime});
+          book.cover_name="cover";book.cover_source="library"}}
+      else if(body.cover_data||body.cover_url){
         let raw,mime;
         if(body.cover_data){
           raw=b64ToBytes(String(body.cover_data).split(",").pop());

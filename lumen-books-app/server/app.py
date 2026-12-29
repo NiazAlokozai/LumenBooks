@@ -20,13 +20,13 @@ DB_PATH = os.path.join(DATA_DIR, "lumen.db")
 os.makedirs(FILES_DIR, exist_ok=True); os.makedirs(BACKUP_DIR, exist_ok=True)
 DB_LOCK = threading.RLock()
 MAX_UPLOAD = 200 * 1024 * 1024
-FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "ogg", "wav")
+FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm")
 # App version. RELEASING A NEW VERSION: bump VERSION here AND the version in
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.3"
-AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav")
+VERSION = "1.6.4"
+AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
 # GitHub repo that publishes releases (rename here if the repo is renamed).
@@ -127,19 +127,84 @@ def log_activity(c, text): c.execute("INSERT INTO activity(text,created_at) VALU
 def safe_name(name, fallback="book"):
     name = re.sub(r"[^\w\-. ]+", "_", os.path.basename(name or ""), flags=re.UNICODE).strip(" .")
     return name or fallback
+def clean_meta_text(s):
+    """Repair garbled metadata: UTF-16 decoded as UTF-8 leaves \ufffd or
+    NUL between every letter (screenshot: �T�h�e�...). Strip those, control
+    chars and collapse spaces. Keeps Pashto/Urdu script intact."""
+    s = str(s or "")
+    s = s.replace("\x00", "")
+    if s.count("\ufffd") >= 2:
+        s = s.replace("\ufffd", "")
+    s = re.sub(r"[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+def decode_pdf_string(raw):
+    """PDF literal/hex string bytes -> text. Many PDFs store Title/Author
+    as UTF-16BE with BOM; decoding that as UTF-8 garbles every letter."""
+    raw = raw.strip()
+    if raw.startswith(b"\xfe\xff"):
+        return clean_meta_text(raw[2:].decode("utf-16-be", "ignore"))
+    if raw.startswith(b"\xff\xfe"):
+        return clean_meta_text(raw[2:].decode("utf-16-le", "ignore"))
+    if len(raw) >= 4 and raw[0:1] == b"\x00" and raw[2:3] == b"\x00":
+        return clean_meta_text(raw.decode("utf-16-be", "ignore"))
+    if len(raw) >= 4 and raw[1:2] == b"\x00" and raw[3:4] == b"\x00":
+        return clean_meta_text(raw.decode("utf-16-le", "ignore"))
+    # unescape PDF literal escapes incl. octal
+    out = bytearray(); i = 0
+    while i < len(raw):
+        b = raw[i]
+        if b == 0x5c and i + 1 < len(raw):
+            n = raw[i+1:i+2]
+            if n in b"nrtbf":
+                out.append({110:10,114:13,116:9,98:8,102:12}[raw[i+1]]); i += 2; continue
+            if n.isdigit():
+                j = i + 1; oct_digits = b""
+                while j < len(raw) and len(oct_digits) < 3 and raw[j:j+1].isdigit():
+                    oct_digits += raw[j:j+1]; j += 1
+                out.append(int(oct_digits, 8) & 0xff); i = j; continue
+            out += n; i += 2; continue
+        out.append(b); i += 1
+    raw = bytes(out)
+    if raw.startswith(b"\xfe\xff"):
+        return clean_meta_text(raw[2:].decode("utf-16-be", "ignore"))
+    try:
+        return clean_meta_text(raw.decode("utf-8"))
+    except Exception:
+        return clean_meta_text(raw.decode("latin-1", "ignore"))
+def sniff_audio(raw):
+    """(ext, mime, label) from actual bytes, whatever the filename says.
+    Urdu audiobooks are often AAC/MP4 or AMR renamed .mp3 — serving those
+    as audio/mpeg gives 'element has no supported sources'."""
+    if not raw: return None
+    if raw[:3] == b"ID3": return ("mp3", "audio/mpeg", "MP3")
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE": return ("wav", "audio/wav", "WAV")
+    if raw[4:8] == b"ftyp":
+        brand = raw[8:12].decode("latin-1", "ignore")
+        return ("m4b" if brand.startswith("M4B") else "m4a", "audio/mp4", "M4A/M4B (AAC in MP4)")
+    if raw[:4] == b"OggS":
+        return ("ogg", "audio/ogg", "OGG Opus" if b"OpusHead" in raw[:64] else "OGG Vorbis")
+    if raw[:4] == b"fLaC": return ("flac", "audio/flac", "FLAC")
+    if raw[:5] == b"#!AMR": return ("amr", "audio/amr", "AMR voice audio")
+    if raw[:4] == b"\x1a\x45\xdf\xa3": return ("webm", "audio/webm", "WebM audio")
+    if raw[:16] == bytes.fromhex("3026b2758e66cf11a6d900aa0062ce6c"):
+        return ("wma", "audio/x-ms-wma", "WMA")
+    if len(raw) > 2 and raw[0] == 0xff and (raw[1] & 0xe0) == 0xe0:
+        layer = (raw[1] >> 1) & 0x3
+        if layer == 0: return ("aac", "audio/aac", "AAC")
+        return ("mp3", "audio/mpeg", "MP3")
+    return None
+
 def detect_mime(raw, file_name="", stored=""):
     if raw[:4] == b"%PDF": return "application/pdf"
     if raw[:8] == b"\x89PNG\r\n\x1a\n": return "image/png"
     if raw[:3] == b"\xff\xd8\xff": return "image/jpeg"
     if raw[:6] in (b"GIF87a", b"GIF89a"): return "image/gif"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP": return "image/webp"
-    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE": return "audio/wav"
-    if raw[:3] == b"ID3" or (len(raw) > 1 and raw[0] == 0xFF and (raw[1] & 0xE0) == 0xE0): return "audio/mpeg"
-    if raw[4:8] == b"ftyp": return "audio/mp4"
-    if raw[:4] == b"OggS": return "audio/ogg"
+    _a = sniff_audio(raw)
+    if _a: return _a[1]
     ext = os.path.splitext(file_name or "")[1].lower()
     return {".pdf":"application/pdf",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
-      ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".mp3":"audio/mpeg",".m4a":"audio/mp4",".m4b":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",
+      ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".mp3":"audio/mpeg",".aac":"audio/aac",".flac":"audio/flac",".amr":"audio/amr",".webm":"audio/webm",".wma":"audio/x-ms-wma",".m4a":"audio/mp4",".m4b":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",
       ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ".mobi":"application/x-mobipocket-ebook",".azw3":"application/vnd.amazon.ebook"}.get(ext, stored or "application/octet-stream")
 
@@ -288,10 +353,17 @@ def docx_parse(raw):
 def pdf_info_text(raw):
     meta = {}
     for key, field in [(b"Title","title"),(b"Author","author")]:
-        m = re.search(rb"/" + key + rb"\s*\((?:\\.|[^()\\])*\)", raw[:200000])
+        m = re.search(rb"/" + key + rb"\s*\((?:\\.|[^()\\])*\)", raw[:400000])
         if m:
             s = m.group(0); s = s[s.index(b"(")+1:-1]
-            try: meta[field] = s.decode("utf-8", "ignore").replace("\\(", "(").replace("\\)", ")").strip()
+            v = decode_pdf_string(s)
+            if v: meta[field] = v
+            continue
+        m = re.search(rb"/" + key + rb"\s*<([0-9A-Fa-f\s]+)>", raw[:400000])
+        if m:
+            try:
+                v = decode_pdf_string(bytes.fromhex(re.sub(rb"\s", b"", m.group(1)).decode()))
+                if v: meta[field] = v
             except Exception: pass
     texts = []
     if len(raw) > 40 * 1024 * 1024:
@@ -1162,6 +1234,8 @@ def pdf_embedded_cover(raw):
     return (best[1], ".jpg") if best else None
 def book_dict(c, r):
     d = dict(r); d.pop("content_text", None)
+    for _f in ("title","author","publisher","genre","language","description"):
+        if d.get(_f): d[_f] = clean_meta_text(d[_f])
     d["shelves"] = [x["name"] for x in c.execute(
         "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?", (r["id"],))]
     d["notes_count"] = c.execute("SELECT COUNT(*) n FROM notes WHERE book_id=?", (r["id"],)).fetchone()["n"]
@@ -1216,7 +1290,7 @@ def import_book_result(c, user, item, fast=False):
     if len(raw) > MAX_UPLOAD: raise ApiError(400, f"{name} is too large (max 200 MB).")
     file_hash = hashlib.sha256(raw).hexdigest()
     try:
-        dup = c.execute("SELECT id FROM books WHERE file_hash=? AND format=?", (file_hash, ext)).fetchone()
+        dup = c.execute("SELECT id FROM books WHERE file_hash=?", (file_hash,)).fetchone()
     except Exception:
         dup = None
     if dup: return dup[0], True  # already in library: open the existing copy
@@ -1245,7 +1319,14 @@ def import_book_result(c, user, item, fast=False):
                 meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
                 cover = pdf_embedded_cover(raw)
         elif ext in AUDIO_EXTS:
-            meta = id3_meta(raw) if ext == "mp3" else {}
+            sniff = sniff_audio(raw[:128])
+            if sniff:
+                ext = sniff[0]  # real container wins over the filename
+                meta = id3_meta(raw) if sniff[0] == "mp3" else {}
+            elif raw[:4] == b"%PDF" or raw[:15].lower().find(b"<html") >= 0 or raw[:9].lower() == b"<!doctype":
+                raise ApiError(400, f"{name} is not really an audio file (it looks like a web page or PDF saved as audio). Download the audio file itself and import that.")
+            else:
+                meta = id3_meta(raw) if ext == "mp3" else {}
             if not item.get("genre"): item = {**item, "genre": "Audiobook"}
         elif ext in ("mobi", "azw3"):
             t = mobi_title(raw)
@@ -1253,6 +1334,7 @@ def import_book_result(c, user, item, fast=False):
     except ApiError: raise
     except Exception:
         meta = meta or {}
+    meta = {k: clean_meta_text(v) for k, v in (meta or {}).items()}
     title = (meta.get("title") or "").strip() or clean_title_from_filename(name)
     stored = f"{secrets.token_hex(8)}_{name}"
     with open(os.path.join(FILES_DIR, stored), "wb") as f: f.write(raw)
@@ -1284,7 +1366,9 @@ def read_book_content(c, r):
     if r["format"] == "pdf":
         return {"kind": "pdf", "pages": r["pages"], "text": (r["content_text"] or "")[:200000]}
     if r["format"] in AUDIO_EXTS:
-        return {"kind": "audio", "format": r["format"]}
+        sniff = sniff_audio(raw[:128])
+        return {"kind": "audio", "format": sniff[0] if sniff else r["format"],
+                "mime": sniff[1] if sniff else "", "detected": sniff[2] if sniff else ""}
     return {"kind": "unsupported", "message": "MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}
 def id3_meta(raw):
     """Best-effort MP3 ID3v2 title/artist/album. Filename is the fallback."""
@@ -1420,7 +1504,17 @@ _LANG_NAMES = {"eng":"English","en":"English","spa":"Spanish","fre":"French","ge
   "urd":"Urdu","pus":"Pashto","per":"Persian","hin":"Hindi","rus":"Russian","tur":"Turkish","ita":"Italian",
   "por":"Portuguese","jpn":"Japanese","chi":"Chinese","kor":"Korean","dut":"Dutch","lat":"Latin"}
 def _norm_title(s):
-    return re.sub(r"[^a-z0-9 ]", " ", (s or "").lower()).split()
+    return re.sub(r"[^a-z0-9 ]", " ", clean_meta_text(s).lower()).split()
+def normalize_search_title(s):
+    """Strip filename noise so real books are found: 'Believe It to Achieve
+    It Pashto Meaning', '... (PDF)', '... by Author', edition markers."""
+    t = clean_meta_text(s)
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", t)
+    t = re.sub(r"(?i)\b(pashto|urdu|dari|english)?\s*(meaning|translation|summary|audiobook|ebook|pdf|epub|free download|download)\b", " ", t)
+    t = re.sub(r"(?i)\b\d+(st|nd|rd|th)\s+edition\b|\bedition\b", " ", t)
+    t = re.sub(r"(?i)\s+by\s+[A-Z][\w. ]+$", "", t)
+    t = re.sub(r"[_\-]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip(" .,-")
 def _meta_score(query_title, query_author, cand):
     qt, ct = _norm_title(query_title), _norm_title(cand.get("title"))
     if not qt and not query_author: return 1
@@ -1433,6 +1527,9 @@ def _meta_score(query_title, query_author, cand):
     if qa and ca: score += 30 * len(qa & ca) / max(1, len(qa))
     if cand.get("cover_url"): score += 3
     if cand.get("description"): score += 3
+    import math as _math
+    score += min(30, 6 * _math.log10(1 + (cand.get("popularity") or 0)))
+    if re.search(r"(?i)summary|workbook|study guide|analysis of", cand.get("title") or ""): score -= 40
     return score
 def _pick_isbn(isbns):
     clean = [re.sub(r"[^0-9Xx]", "", str(i)) for i in (isbns or [])]
@@ -1463,9 +1560,12 @@ def _offline_candidates(c, title, author, isbn):
         cand["score"] = _meta_score(title, author, cand)
         if cand["score"] >= 25: out.append(cand)
     try:
-        for r in c.execute("SELECT title,author,genre,language,publisher,year,isbn,description FROM books").fetchall():
-            cand = {k: (r[k] or "") for k in ("title","author","genre","language","publisher","year","isbn","description")}
-            cand.update({"cover_url":"", "source":"Your library (offline)"})
+        for r in c.execute("SELECT id,title,author,genre,language,publisher,year,isbn,description,cover_name FROM books").fetchall():
+            cand = {k: clean_meta_text(r[k] or "") for k in ("title","author","genre","language","publisher","year","isbn","description")}
+            cand.update({"cover_url":"", "source":"Your library (offline)",
+                         "cover_book_id": r["id"] if r["cover_name"] else None,
+                         "shelves": [x["name"] for x in c.execute(
+                             "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?", (r["id"],))]})
             if isbn and cand["isbn"] and re.sub(r"[^0-9Xx]","",cand["isbn"]) == re.sub(r"[^0-9Xx]","",isbn):
                 cand["score"] = 120
             else:
@@ -1479,8 +1579,7 @@ def _openlibrary_candidates(title, author, isbn):
     if isbn:
         url = f"{base}/search.json?isbn={urlquote(isbn)}&limit=5"
     else:
-        url = f"{base}/search.json?title={urlquote(title)}&limit=8"
-        if author: url += f"&author={urlquote(author)}"
+        url = f"{base}/search.json?q={urlquote((title + ' ' + author).strip())}&limit=10"
     url += "&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key"
     data = _fetch_json(url, timeout=8)
     out = []
@@ -1495,6 +1594,7 @@ def _openlibrary_candidates(title, author, isbn):
           "year": str(d.get("first_publish_year") or (d.get("publish_year") or [""])[0] or ""),
           "isbn": _pick_isbn(d.get("isbn")), "description": (fs[0] if fs else ""),
           "cover_url": f"https://covers.openlibrary.org/b/id/{d['cover_i']}-M.jpg" if d.get("cover_i") else "",
+          "popularity": (d.get("edition_count") or 0) + (d.get("ratings_count") or 0),
           "source": "Open Library", "_key": d.get("key","")}
         if cand["title"]: out.append(cand)
     # Description lives on the work record; fetch it for the top matches only.
@@ -1516,7 +1616,7 @@ def _googlebooks_candidates(title, author, isbn):
     if isbn:
         q = f"isbn:{isbn}"
     else:
-        q = f"intitle:{title}" + (f" inauthor:{author}" if author else "")
+        q = f'"{title}"' + (f" {author}" if author else "")
     data = _fetch_json(f"{base}/volumes?q={urlquote(q)}&maxResults=8&printType=books", timeout=8)
     out = []
     for item in (data.get("items") or [])[:8]:
@@ -1530,11 +1630,13 @@ def _googlebooks_candidates(title, author, isbn):
           "year": (v.get("publishedDate") or "")[:4],
           "isbn": _pick_isbn(ids),
           "description": re.sub(r"<[^>]+>", "", v.get("description") or "").strip()[:1500],
+          "popularity": v.get("ratingsCount") or 0,
           "cover_url": img, "source": "Google Books"}
         if cand["title"]: out.append(cand)
     return out
 def metadata_search(c, title, author, isbn):
-    title = (title or "").strip()[:200]; author = (author or "").strip()[:120]
+    title = normalize_search_title(title)[:200] or clean_meta_text(title)[:200]
+    author = clean_meta_text(author)[:120]
     isbn = re.sub(r"[^0-9Xx]", "", isbn or "")[:13]
     if not title and not isbn:
         raise ApiError(400, "Write the book name first, then press Fill automatically.")
@@ -1558,13 +1660,33 @@ def metadata_search(c, title, author, isbn):
     # Books description into the Open Library match with the better cover).
     merged = {}
     for cand in candidates:
+        for f in ("title","author","genre","language","publisher","description"):
+            if cand.get(f): cand[f] = clean_meta_text(cand[f])
+        # Open Library sometimes returns a broken work title ("No, original
+        # English-language work" for Housel) for a popular matched book:
+        # trust the searched title instead of filling nonsense.
+        _qt, _ct = set(_norm_title(title)), set(_norm_title(cand.get("title")))
+        if _qt and _ct and len(_qt & _ct) / max(1, len(_qt)) < 0.3 and (cand.get("popularity") or 0) > 50:
+            cand["title"] = title
         cand["score"] = _meta_score(title, author, cand) if "score" not in cand else cand["score"]
-        key = cand.get("isbn") or (" ".join(_norm_title(cand.get("title"))) + "|" +
-                                   " ".join(_norm_title(cand.get("author"))[:2]))
+        # Same book from library (author may be blank/garbled) and online
+        # must merge into ONE candidate that fills everything, not two
+        # half-empty cards where the offline one fills nothing.
+        tkey = " ".join(_norm_title(cand.get("title")))
+        key = None
+        for k, keep in merged.items():
+            kt = " ".join(_norm_title(keep.get("title")))
+            if (cand.get("isbn") and keep.get("isbn") and cand["isbn"] == keep["isbn"]) or \
+               (tkey and kt and (tkey == kt or tkey in kt or kt in tkey)):
+                key = k; break
+        if key is None:
+            key = cand.get("isbn") or (tkey + "|" + " ".join(_norm_title(cand.get("author"))[:2]))
         if key in merged:
             keep = merged[key]
-            for f in ("author","genre","subjects","language","publisher","year","isbn","description","cover_url"):
+            for f in ("author","genre","subjects","language","publisher","year","isbn","description","cover_url","cover_book_id","shelves"):
                 if not keep.get(f) and cand.get(f): keep[f] = cand[f]
+            if len(cand.get("description") or "") > len(keep.get("description") or ""):
+                keep["description"] = cand["description"]
             keep["score"] = max(keep["score"], cand["score"])
             if cand["source"] not in keep["source"]: keep["source"] += " + " + cand["source"]
         else:
@@ -1941,18 +2063,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
         self.end_headers()
         if getattr(self, "command", "") == "HEAD" or not length: return
-        # Do not hold the DB lock while streaming: a paused/slow player must
-        # never freeze the rest of the app.
-        DB_LOCK.release()
-        try:
-            with open(fp, "rb") as fh:
-                fh.seek(start); left = length
-                while left > 0:
-                    chunk = fh.read(min(262144, left))
-                    if not chunk: break
-                    self.wfile.write(chunk); left -= len(chunk)
-        finally:
-            DB_LOCK.acquire()
+        with open(fp, "rb") as fh:
+            fh.seek(start); left = length
+            while left > 0:
+                chunk = fh.read(min(262144, left))
+                if not chunk: break
+                self.wfile.write(chunk); left -= len(chunk)
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 260 * 1024 * 1024: raise ApiError(413, "File too large.")
@@ -1998,6 +2114,14 @@ class Handler(BaseHTTPRequestHandler):
                     try: c.commit()
                     except Exception: pass
                     c.close()
+            # Stream files OUTSIDE the DB lock: Chromium opens parallel
+            # Range requests for audio; holding the lock while streaming
+            # blocked them and every format failed with
+            # "element has no supported sources" on the packaged app.
+            stream = getattr(self, "_pending_stream", None)
+            if stream:
+                self._pending_stream = None
+                self.send_file(*stream)
         except ApiError as e: self.send_json({"error": e.msg}, e.code)
         except BrokenPipeError: pass
         except Exception as e: self.send_json({"error": f"Something went wrong: {e}"}, 500)
@@ -2110,14 +2234,18 @@ class Handler(BaseHTTPRequestHandler):
             if action in ("file", "download"):
                 fp = book_file_path(r)
                 if not os.path.exists(fp): raise ApiError(404, "Book file is missing from the library folder.")
-                with open(fp, "rb") as fh: head = fh.read(16)
-                return self.send_file(fp, detect_mime(head, r["file_name"]), r["file_name"],
-                                      inline=(action == "file"))
+                with open(fp, "rb") as fh: head = fh.read(128)
+                sniff = sniff_audio(head)
+                if sniff and r["format"] in AUDIO_EXTS and sniff[0] != r["format"]:
+                    c.execute("UPDATE books SET format=? WHERE id=?", (sniff[0], bid)); c.commit()
+                self._pending_stream = (fp, detect_mime(head, r["file_name"]), r["file_name"], action == "file")
+                return
             if action == "cover":
                 if not r["cover_name"]: raise ApiError(404, "No cover image.")
                 fp = os.path.join(FILES_DIR, r["cover_name"])
                 with open(fp, "rb") as fh: head = fh.read(16)
-                return self.send_file(fp, detect_mime(head, r["cover_name"]))
+                self._pending_stream = (fp, detect_mime(head, r["cover_name"]), None, True)
+                return
             if action == "content":
                 c.execute("UPDATE books SET last_opened=?, status=CASE WHEN status='want' THEN 'reading' ELSE status END WHERE id=?", (now_iso(), bid))
                 return self.send_json(read_book_content(c, r))
@@ -2135,7 +2263,16 @@ class Handler(BaseHTTPRequestHandler):
                     for name in data["shelves"]:
                         s = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
                         if s: c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (bid, s["id"]))
-                if data.get("cover_data") or data.get("cover_url"):
+                if data.get("cover_from_book_id"):
+                    src_book = c.execute("SELECT cover_name FROM books WHERE id=?",
+                                         (int(data["cover_from_book_id"]),)).fetchone()
+                    if src_book and src_book["cover_name"]:
+                        sp = os.path.join(FILES_DIR, src_book["cover_name"])
+                        if os.path.exists(sp):
+                            cn = f"cover_{secrets.token_hex(6)}{os.path.splitext(sp)[1]}"
+                            open(os.path.join(FILES_DIR, cn), "wb").write(open(sp, "rb").read())
+                            c.execute("UPDATE books SET cover_name=?, cover_source='library' WHERE id=?", (cn, bid))
+                elif data.get("cover_data") or data.get("cover_url"):
                     raw = (base64.b64decode(data["cover_data"].split(",")[-1])
                            if data.get("cover_data") else download_cover_url(data["cover_url"]))
                     if len(raw) > 6 * 1024 * 1024 or detect_mime(raw) not in ("image/png", "image/jpeg", "image/webp"):

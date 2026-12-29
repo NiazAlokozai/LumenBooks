@@ -426,7 +426,7 @@ function audioPlayerHtml(b){
       </div>`:""}
   </div>`;
 }
-const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav"};
+const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
 async function setupAudio(){
   const r=readerState,b=r.book,el=document.getElementById("audioEl");
   if(!el)return;
@@ -435,7 +435,7 @@ async function setupAudio(){
       /* Phone: file lives in IndexedDB. Give the blob the real audio type —
          application/octet-stream makes Android WebView refuse to play. */
       const blob=await apiBlob(`/api/books/${b.id}/file`);
-      const mime=AUDIO_MIME[b.format]||blob.type||"audio/mpeg";
+      const mime=(r.content&&r.content.mime)||AUDIO_MIME[(r.content&&r.content.format)||b.format]||blob.type||"audio/mpeg";
       el.src=URL.createObjectURL(blob.type===mime?blob:new Blob([blob],{type:mime}));
     }else{
       /* Computer: stream straight from the local server with Range support,
@@ -446,7 +446,8 @@ async function setupAudio(){
   }catch(e){toast("Audio file could not be loaded: "+e.message);return}
   el.addEventListener("error",()=>{
     const st=document.getElementById("audioStatus");
-    const msg="This audio file could not be played. It may be damaged or in a codec this device cannot decode — try MP3 or M4A.";
+    const det=(r.content&&r.content.detected)||(b.format||"").toUpperCase();
+    const msg=`This audio could not be played (detected format: ${det||"unknown"}). It may be damaged or in a codec this device cannot decode — MP3 and M4A work best.`;
     if(st)st.textContent=msg;toast(msg)});
   const savedSpeed=parseFloat(localStorage.getItem("afghan_audio_speed")||"1");
   el.playbackRate=savedSpeed;
@@ -1605,10 +1606,10 @@ async function downloadBook(id){const b=books.find(x=>x.id===id);downloadBlob(aw
 async function exportNotes(id,fmt){const b=books.find(x=>x.id===id);downloadBlob(await apiBlob(`/api/books/${id}/export_notes?format=${fmt}`),b.title+"-notes."+fmt)}
 function deleteBook(id){removeBook(id)}
 /* ---------- Edit book + ✨ auto-fill (write the name, form fills itself) ---------- */
-let editCandidates=[],editCoverUrl="",editSuggestTimer=null,editSearchSeq=0;
+let editCandidates=[],editCoverUrl="",editCoverBookId=null,editSuggestTimer=null,editSearchSeq=0;
 function editBook(id){
   const b=books.find(x=>x.id===id);
-  editCandidates=[];editCoverUrl="";
+  editCandidates=[];editCoverUrl="";editCoverBookId=null;
   modal(`<h2 style="margin-top:0">Edit book</h2>
   <div class="autofill-bar">
     <button class="btn" id="e_autofill" onclick="autofillBook(true)">✨ Fill automatically</button>
@@ -1679,7 +1680,8 @@ function applyCandidate(i){
   set("#e_title",cand.title);set("#e_author",cand.author);set("#e_genre",cand.genre);
   set("#e_language",cand.language);set("#e_publisher",cand.publisher);set("#e_year",cand.year);
   set("#e_isbn",cand.isbn);set("#e_description",cand.description);
-  editCoverUrl=cand.cover_url||"";
+  editCoverUrl=cand.cover_url||"";editCoverBookId=cand.cover_book_id||null;
+  (cand.shelves||[]).forEach(n=>{const cb=$$(".e_shelf").find(x=>x.value===n);if(cb)cb.checked=true});
   const note=$("#e_cover_note");
   if(note)note.innerHTML=editCoverUrl
     ?`<img src="${esc(editCoverUrl)}" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px;vertical-align:middle;margin:6px 8px 0 0" onerror="this.remove()">Cover found — it will be saved with the book.`
@@ -1696,6 +1698,7 @@ async function saveBook(id){
     shelves:$$(".e_shelf:checked").map(x=>x.value)};
   const f=$("#e_cover").files[0];
   if(f){body.cover_data=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)})}
+  else if(editCoverBookId){body.cover_from_book_id=editCoverBookId}
   else if(editCoverUrl){body.cover_url=editCoverUrl;body.cover_source="online"}
   try{
     await api(`/api/books/${id}/update`,{method:"POST",body});
