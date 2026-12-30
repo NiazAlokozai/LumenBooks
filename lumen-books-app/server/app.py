@@ -3,13 +3,14 @@
 Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
-import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, sqlite3
+import argparse, base64, hashlib, html, io, json, math, os, re, secrets, shutil, sqlite3
 import gzip, struct, subprocess, sys, threading, unicodedata, webbrowser, zipfile, zlib
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote, quote as urlquote
 import urllib.request
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.environ.get("LUMEN_DATA_DIR") or os.path.join(ROOT, "data")
@@ -1768,6 +1769,228 @@ def quote_of_day(c):
     text, author = FALLBACK_QUOTES[seed % len(FALLBACK_QUOTES)]
     return {"text": text, "title": "Free Books", "author": author}
 
+# ---------- book summary (offline, extractive: the book's own sentences) ----------
+# No AI and no internet: sentences are scored by word frequency, position
+# and length, then the best diverse ones are shown in the book's own words.
+# A scanned book (pictures of pages, no text) gets an honest note and empty
+# sections -- a summary is never invented.
+_SUMMARY_STOP = set("""a an the and or but if then else when while of at by for with about into
+through after over between out against during without before under around among to from in on
+is am are was were be been being have has had do does did will would shall should can could may
+might must i you he she it we they me him her us them my your his its our their this that these
+those there here what which who whom whose why how all any both each few more most other some
+such no nor not only own same so than too very as every also often always never really just
+even still already well much many one two first""".split())
+def _summary_words(s):
+    return [w.lower().strip("'-’") for w in
+            re.findall(r"[A-Za-z][A-Za-z'’-]*|[\u0600-\u06ff]+", s or "")]
+def _summary_content_words(s):
+    return [w for w in _summary_words(s) if len(w) >= 3 and w not in _SUMMARY_STOP]
+def _summary_clean_sentence(sent):
+    """Clean sentence or None (relaxed cousin of clean_quote_sentence:
+    summary sentences may be shorter/longer and may contain parentheses,
+    but extraction garble like 'oft)(en ser)(v)e' is still rejected)."""
+    sent = re.sub(r"\s+", " ", (sent or "").replace("\u00ad", "")).strip(" \"“”")
+    sent = re.sub(r"^\d{1,4}[.)]?\s+", "", sent)                       # page number
+    sent = re.sub(r"(?i)^(chapter|part|book)\s+[\divxlc]+\b[:.\-]?\s+", "", sent)
+    sent = re.sub(r"\s+([,.;:!?])", r"\1", sent)
+    if not (25 <= len(sent) <= 340) or sent[-1:] not in ".!?": return None
+    words = sent.split()
+    if not (5 <= len(words) <= 50): return None
+    if re.search(r"\)\(|[\[\]{}<>|\\/@#$%^*+=_~`]", sent): return None
+    if re.search(r"[A-Za-z]\([A-Za-z]|[A-Za-z]\)[A-Za-z]", sent): return None
+    if sum(ch.isdigit() for ch in sent) > 4: return None
+    if re.search(r"(?i)gutenberg|copyright|transcriber|contents|illustration|"
+                 r"figure \d|table \d|https?|www\.", sent): return None
+    arabic = sum(1 for ch in sent if "\u0600" <= ch <= "\u06ff")
+    if arabic < len(sent) * 0.3:  # Latin text: most words must look like words
+        good = [w for w in words if re.fullmatch(
+            r"\(?[A-Za-z][A-Za-z'’-]*\)?[.,;:!?]?|\d[\d,.]*[.,;:!?]?", w)]
+        if len(good) < len(words) * 0.9: return None
+        if sum(1 for w in words if len(w.strip(".,;:!?()")) == 1) > 2: return None
+    if sum(ch.isalpha() or ch.isspace() for ch in sent) < len(sent) * 0.82: return None
+    if len(_summary_content_words(sent)) < 3: return None
+    return sent
+def _summary_sentences(text):
+    lines = []
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if not s or re.fullmatch(r"\d{1,4}", s): continue
+        if len(s) < 90 and re.match(r"(?i)(chapter|part|book)\s+[\divxlc]+\b", s) \
+                and not re.search(r"[.!?]\s+\w", s):
+            continue  # standalone chapter heading, not a sentence
+        lines.append(s)
+    flat = " ".join(lines)
+    flat = re.sub(r"\b(Mr|Mrs|Ms|Dr|St|Prof|Sr|Jr|vs|etc)\.", r"\1" + chr(1), flat, flags=re.I)
+    flat = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(0).replace(".", chr(1)), flat, flags=re.I)
+    flat = re.sub(r"(\d)\.(\d)", r"\1" + chr(1) + r"\2", flat)
+    out, seen, pos, total = [], set(), 0, max(1, len(flat))
+    for raw in re.split(r"(?<=[.!?])\s+", flat):
+        start, pos = pos, pos + len(raw) + 1
+        sent = _summary_clean_sentence(raw.replace(chr(1), "."))
+        if sent and sent.lower() not in seen:
+            seen.add(sent.lower())
+            out.append({"text": sent, "index": len(out), "frac": min(1.0, start / total)})
+    return out
+def _summary_pdf_text(raw):
+    """pdf_info_text first; if that finds nothing, also read uncompressed
+    content streams directly (pdf_info_text only decompresses Flate streams,
+    so a plain uncompressed PDF would otherwise look like a scanned book)."""
+    _, text = pdf_info_text(raw)
+    if text.strip() or len(raw) > 40 * 1024 * 1024: return text
+    texts, scanned = [], 0
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+        scanned += 1
+        if scanned > 60: break
+        data = m.group(1).rstrip(b"\r\n")
+        if len(data) > 8 * 1024 * 1024: continue
+        try: data = zlib.decompress(data, bufsize=4 * 1024 * 1024)
+        except Exception: pass  # uncompressed stream: read its Tj/TJ as-is
+        if len(data) > 8 * 1024 * 1024: continue
+        for t in re.findall(rb"\((?:\\.|[^()\\])*\)\s*Tj", data):
+            texts.append(t[1:t.rindex(b")")].decode("utf-8", "ignore")
+                         .replace("\\(", "(").replace("\\)", ")").replace("\\\\", "\\"))
+        for arr in re.findall(rb"\[(.*?)\]\s*TJ", data, re.S):
+            texts.append("".join(x.decode("utf-8", "ignore")
+                                 for x in re.findall(rb"\((?:\\.|[^()\\])*\)", arr)))
+        if sum(len(x) for x in texts) > 400000: break
+    return " ".join(texts)[:400000]
+def _summary_book_text(r):
+    """content_text if the book has it; otherwise extract from the file."""
+    content = (r["content_text"] or "").strip()
+    if content: return content
+    fmt = (r["format"] or "").lower()
+    if fmt not in ("epub", "txt", "docx", "pdf"): return ""
+    try:
+        path = book_file_path(r)
+        if not os.path.exists(path): return ""
+        with open(path, "rb") as fh: raw = fh.read()
+        if fmt == "epub":
+            _, chapters, _ = epub_parse(raw)
+            return "\n".join(strip_tags(ch["html"]) for ch in chapters)[:400000]
+        if fmt == "docx":
+            _, paras = docx_parse(raw); return "\n".join(paras)[:400000]
+        if fmt == "txt": return raw.decode("utf-8", "ignore")[:400000]
+        return _summary_pdf_text(raw)
+    except Exception:
+        return ""
+def _summary_location(fmt, pages, frac):
+    if fmt == "pdf" and pages:
+        page = min(pages, max(1, int(frac * pages) + 1))
+        return f"about page {page} of {pages} (estimated)"
+    where = "near start" if frac < 1 / 3 else "near middle" if frac < 2 / 3 else "near end"
+    return where + " (approximate)"
+def _summary_shorten(sent, max_words=18):
+    words = sent.split()
+    if len(words) <= max_words: return sent
+    for i in range(min(len(words), max_words + 6) - 1, 8, -1):
+        if words[i].endswith((",", ";", ":")):  # cut at a clause boundary
+            return " ".join(words[:i + 1]).rstrip(",;:") + "."
+    return " ".join(words[:max_words]).rstrip(",;:") + "…"
+def _summary_difficult_words(text, title, author):
+    freq = Counter(w for w in _summary_words(text) if w.isascii() and w.isalpha())
+    lower = Counter(re.findall(r"\b[a-z]+\b", text))  # capitalised-only = likely a name
+    skip = set(_summary_words(title + " " + author)) | _SUMMARY_STOP
+    cands = []
+    for w, n in freq.items():
+        if w in skip or len(w) < 6 or not lower.get(w): continue
+        if len(w) < 7 and n > 2: continue  # keep long words, and rare shorter ones
+        cands.append((-(len(w) * 2 + min(n, 6)), w))
+    out = []
+    for _, w in sorted(cands)[:120]:  # bounded glossary lookups, best first
+        if len(out) >= 12: break
+        e = _offline_entry(w)
+        if e and e.get("ps") and e.get("ur"):
+            out.append({"word": w, "en": (e.get("en") or "")[:160],
+                        "ps": e["ps"], "ur": e["ur"]})
+    return out
+def _summary_questions(title, ideas, freq):
+    def keywords(sent):
+        ws = {w for w in _summary_content_words(sent) if len(w) >= 4 and w.isascii()}
+        return sorted(ws, key=lambda w: (-freq.get(w, 0), -len(w)))[:2]
+    name = title[:80] if title else "this book"
+    qs = [f"What is the main idea of {name}?"]
+    for i, idea in enumerate(ideas):
+        kw = keywords(idea)
+        if not kw: continue
+        phrase = " and ".join(kw)
+        qs.append([f"What does the book say about {phrase}?",
+                   f"Why is {kw[0]} important in this book?",
+                   f"What can you learn about {phrase} from this book?",
+                   f"What example does the book give about {phrase}?"][i % 4])
+    for q in (f"What is the most important lesson you learned from {name}?",
+              "Which idea in this book do you want to remember, and why?",
+              "What would you tell a friend about this book?"):
+        if len(qs) >= 5: break
+        if q not in qs: qs.append(q)
+    return qs[:5]
+def book_summary(r):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    fmt, pages = (r["format"] or "").lower(), r["pages"] or 0
+    out = {"title": title, "author": author, "short_summary": "",
+           "important_lines": [], "key_ideas": [], "difficult_words": [],
+           "questions": [], "honest_note": "", "word_count": 0}
+    if fmt in AUDIO_EXTS:
+        out["honest_note"] = ("This is an audiobook, so there is no book text to summarize "
+            "offline. Import the same book as EPUB, PDF, TXT or DOCX to make a summary.")
+        return out
+    text = _summary_book_text(r).lstrip()
+    if title and text.lower().startswith(title.lower()):
+        text = text[len(title):].lstrip(" \n:-")  # title drawn on the first page
+    out["word_count"] = len(text.split())
+    if not out["word_count"]:
+        out["honest_note"] = ("No readable text was found in this book. It may be a scanned "
+            "book (pictures of pages) or its text could not be extracted, so no summary "
+            "was made — nothing here is guessed.")
+        return out
+    sentences = _summary_sentences(text)
+    if not sentences:
+        out["honest_note"] = (f"Text was found ({out['word_count']} words), but no clean "
+            "complete sentences could be read from it, so no summary was made — "
+            "nothing here is guessed.")
+        return out
+    freq = Counter(w for s in sentences for w in _summary_content_words(s["text"]))
+    title_words = set(_summary_content_words(title))
+    for s in sentences:
+        words, uniq = s["text"].split(), set(_summary_content_words(s["text"]))
+        s["words"] = uniq
+        position = 0.7 if s["frac"] < 0.08 or s["frac"] > 0.92 else \
+            0.35 if s["frac"] < 0.2 or s["frac"] > 0.8 else 0.0
+        length = 0.5 if 10 <= len(words) <= 30 else 0.2 if 7 <= len(words) <= 40 else -0.3
+        s["score"] = (sum(math.log1p(freq[w]) for w in uniq) / math.sqrt(max(1, len(words)))
+                      + position + length + min(0.6, 0.2 * len(uniq & title_words)))
+    # Diverse top sentences (MMR): a near-copy of an already chosen sentence
+    # is penalised, so the summary covers the book instead of repeating itself.
+    pool, rest = [], list(sentences)
+    while rest and len(pool) < min(20, len(sentences)):
+        def mmr(s):
+            overlap = max((len(s["words"] & p["words"]) / max(1, len(s["words"] | p["words"]))
+                           for p in pool), default=0.0)
+            return s["score"] - 1.2 * overlap
+        best = max(rest, key=mmr); pool.append(best); rest.remove(best)
+    n = min(len(pool), 8 if out["word_count"] > 3000 else 6 if out["word_count"] > 800 else 5)
+    chosen = sorted(pool[:n], key=lambda s: s["index"])  # original order
+    out["short_summary"] = " ".join(s["text"] for s in chosen)
+    out["important_lines"] = [{"text": s["text"],
+                               "location": _summary_location(fmt, pages, s["frac"])}
+                              for s in pool[:6]]
+    idea_src = pool[n:n + 5] if len(sentences) >= 15 and len(pool) >= n + 5 else pool[:5]
+    ideas = []
+    for s in idea_src + pool:  # fill up to 5 from the pool if needed
+        short = _summary_shorten(s["text"])
+        if short not in ideas: ideas.append(short)
+        if len(ideas) >= 5: break
+    out["key_ideas"] = ideas[:5]
+    out["difficult_words"] = _summary_difficult_words(text, title, author)
+    out["questions"] = _summary_questions(title, out["key_ideas"], freq)
+    out["honest_note"] = ("Made offline from the book's own sentences, so it uses the "
+        "author's words and may miss some ideas. Locations are approximate.")
+    if out["word_count"] < 300:
+        out["honest_note"] += (f" Only {out['word_count']} words of text were found, "
+                               "so this summary is based on that small part.")
+    return out
+
 def dashboard(c):
     books = c.execute("SELECT * FROM books").fetchall()
     today = kabul_today()
@@ -3320,6 +3543,8 @@ class Handler(BaseHTTPRequestHandler):
             if action == "content":
                 c.execute("UPDATE books SET last_opened=?, status=CASE WHEN status='want' THEN 'reading' ELSE status END WHERE id=?", (now_iso(), bid))
                 return self.send_json(read_book_content(c, r))
+            if action == "summary" and method == "POST":
+                return self.send_json({"summary": book_summary(r)})
             if action == "update" and method == "POST":
                 fields = ["title","author","publisher","year","isbn","language","genre","description","status","favorite","rating","progress"]
                 sets, vals = [], []

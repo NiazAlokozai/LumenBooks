@@ -346,6 +346,266 @@ async function readContent(book){
   if(AUDIO_EXTS.includes(book.format)){const sn=sniffAudio(raw.slice(0,262144));
     return {kind:"audio",format:sn?sn.ext:book.format,mime:sn?sn.mime:"",detected:sn?sn.label:""}}
   return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
+/* ---------- Book Summary / Great Reader Notes (offline, extractive) ----------
+   No AI and no internet: sentences are scored from the book's own text
+   (term frequency + position + cue words), then picked with a diversity
+   penalty so the notes cover different parts/ideas instead of repeating
+   near-identical lines. Difficult words come from the offline glossary. */
+const SUMMARY_STOP=new Set(("the a an and or but if then else when while of to in on at for with by from as into over under after before between through during about against within without upon per via is am are was were be been being have has had do does did done will would shall should can could may might must ought i you he she it we they me him her us them my your his its our their mine yours hers ours theirs this that these those there here what which who whom whose where why how all any some no not only own same so than too very just also more most other such because until again further once out up down off above below both each few many much one two first second said say says asked ask replied reply cried exclaimed whispered shouted answered added remarked observed").split(" "));
+const SUMMARY_GENERIC=new Set(("chapter chapters page pages book books author reader readers reading read text story stories part section volume edition contents preface introduction appendix illustration illustrations figure table isbn copyright published publisher printing printed rights reserved").split(" "));
+const SUMMARY_CUES=/\b(important|key|main|remember|learn|lesson|because|therefore|however|result|reason|must|should|never|always|first|finally|in fact|for example|means|shows|teaches|truth|idea|purpose|goal|success|failure|change|choice|power|love|life|death|fear|hope|courage|wisdom|knowledge|freedom)\b/gi;
+function summaryWordCount(text){
+  return (String(text||"").match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}]+)*/gu)||[]).length}
+function summaryTokens(text){
+  return (String(text||"").toLowerCase().match(/[a-z][a-z'\u2019-]*/g)||[])
+    .map(w=>w.replace(/\u2019/g,"'").replace(/'s$/,"").replace(/^-+|-+$/g,""))
+    .filter(w=>w.length>1)}
+function summaryDecode(s){
+  return String(s||"")
+    .replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d))
+    .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<")
+    .replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&apos;/gi,"'")}
+function summaryHtmlText(html){
+  return summaryDecode(String(html||"")
+    .replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ")
+    .replace(/<\/(p|div|h[1-6]|li|blockquote|tr)>/gi,"\n\n").replace(/<br\s*\/?>/gi,"\n")
+    .replace(/<[^>]+>/g," "))
+    .replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim()}
+function summarySegmentsFromText(text){
+  const segments=[];let cur={title:"",lines:[]};
+  const push=()=>{const t=cur.lines.join("\n").trim();
+    if(t)segments.push({title:cur.title,text:t})};
+  for(const rawLine of String(text||"").split(/\r?\n/)){
+    const line=rawLine.trim();
+    const heading=line.length<=80&&
+      /^(chapter|part|book|section|lesson)\s+([\divx]+|[a-z]+)\b.*$/i.test(line);
+    if(heading&&(cur.lines.join(" ").trim().length>200||!segments.length&&cur.lines.join(" ").trim())){
+      push();cur={title:line.replace(/\s+/g," "),lines:[]};continue}
+    if(heading&&!cur.lines.join(" ").trim()){cur.title=line.replace(/\s+/g," ");continue}
+    if(line)cur.lines.push(line);
+    else if(cur.lines.length&&cur.lines[cur.lines.length-1]!=="")cur.lines.push("")}
+  push();
+  return segments.length?segments:[{title:"",text:String(text||"").trim()}]}
+function summaryCleanSentence(s){
+  return summaryDecode(s).replace(/\u00ad/g,"").replace(/\s+/g," ").trim()
+    .replace(/^[\s>*#\-–—•·]+/,"").replace(/^\d{1,4}[.)]\s+/,"")
+    .replace(/\s+([,.;:!?])/g,"$1").trim()}
+function summarySplitSentences(segments,relaxed,lineMode){
+  const out=[],seen=new Set();
+  const boiler=/project gutenberg|gutenberg|copyright|all rights reserved|table of contents|transcriber|produced by|isbn|https?:\/\/|www\.|illustration|list of illustrations|end of (the )?project/i;
+  let charBase=0;
+  segments.forEach((seg,segIdx)=>{
+    let inSeg=0;
+    /* Wrapped TXT lines are one paragraph: unwrap single newlines, keep
+       blank-line paragraph breaks. lineMode is only a poetry/list fallback. */
+    const paras=lineMode?String(seg.text||"").split(/\n+/)
+      :String(seg.text||"").split(/\n\s*\n+/).map(p=>p.replace(/\n/g," "));
+    for(const para of paras){
+      /* Protect abbreviations / initials / decimals before splitting. */
+      const guarded=para
+        .replace(/\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|U\.S|U\.K)\./gi,m=>m.replace(/\./g,"\u0001"))
+        .replace(/\b([A-Z])\./g,"$1\u0001")
+        .replace(/(\d)\.(\d)/g,"$1\u0001$2");
+      const parts=guarded.match(/[^.!?]+[.!?]+["'\u201d\u2019)\]]*|[^.!?]+$/g)||[];
+      for(const part of parts){
+        const text=summaryCleanSentence(part.replace(/\u0001/g,"."));
+        const words=text.split(/\s+/).filter(Boolean);
+        const minWords=relaxed?4:6,maxWords=relaxed?60:48;
+        if(words.length<minWords||words.length>maxWords)continue;
+        if(text.length<(relaxed?25:35)||text.length>380)continue;
+        if(boiler.test(text))continue;
+        const alphaWords=words.filter(w=>/[A-Za-z]/.test(w)).length;
+        if(alphaWords<words.length*0.75)continue;
+        if((text.match(/\d/g)||[]).length>Math.max(6,text.length*0.12))continue;
+        if(words.filter(w=>w.length>1&&w===w.toUpperCase()&&/[A-Z]/.test(w)).length>words.length*0.4)continue;
+        if(!relaxed&&!/^[A-Z0-9"'\u201c\u2018(]/.test(text))continue;
+        const key=text.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+        if(!key||seen.has(key))continue;seen.add(key);
+        out.push({text,index:out.length,segIdx,segTitle:seg.title||"",
+          inSeg:inSeg++,charPos:charBase+Math.max(0,seg.text.indexOf(text.slice(0,40))),
+          tokens:new Set(summaryTokens(text).filter(w=>w.length>=3&&!SUMMARY_STOP.has(w)))})}}
+    charBase+=String(seg.text||"").length+1});
+  return out}
+function summaryJaccard(a,b){
+  if(!a.size||!b.size)return 0;let both=0;
+  for(const w of a)if(b.has(w))both++;
+  return both/(a.size+b.size-both)}
+function summarySelect(pool,count,segmentCount){
+  const ranked=[...pool].sort((a,b)=>b.score-a.score).slice(0,300);
+  const picked=[];
+  while(picked.length<Math.min(count,ranked.length)){
+    let best=null,bestScore=-Infinity;
+    for(const cand of ranked){
+      if(picked.includes(cand))continue;
+      let overlap=0;
+      for(const p of picked)overlap=Math.max(overlap,summaryJaccard(cand.tokens,p.tokens));
+      let adj=cand.norm-0.38*overlap;
+      if(segmentCount>1&&picked.length&&!picked.some(p=>p.segIdx===cand.segIdx))adj+=0.05;
+      const third=Math.min(2,Math.floor(cand.rel*3));
+      if(picked.length&&!picked.some(p=>Math.min(2,Math.floor(p.rel*3))===third))adj+=0.04;
+      if(adj>bestScore){bestScore=adj;best=cand}}
+    if(!best)break;picked.push(best)}
+  return picked}
+async function summaryDifficultWords(text,freq,selectedTokens,skipWords,totalWords){
+  const capCount={},totalCount={};
+  for(const m of String(text||"").matchAll(/[A-Za-z][A-Za-z'\u2019-]+/g)){
+    const w=m[0].toLowerCase().replace(/\u2019/g,"'").replace(/'s$/,"");
+    totalCount[w]=(totalCount[w]||0)+1;
+    if(/^[A-Z]/.test(m[0]))capCount[w]=(capCount[w]||0)+1}
+  const maxFreq=Math.max(10,Math.floor(totalWords/2500));
+  const candidates=[];
+  for(const [word,count] of freq){
+    if(word.length<7||count>maxFreq)continue;
+    if(SUMMARY_STOP.has(word)||SUMMARY_GENERIC.has(word)||skipWords.has(word))continue;
+    if(!/^[a-z]+$/.test(word))continue;
+    if(count>1&&(capCount[word]||0)/Math.max(1,totalCount[word]||count)>0.7)continue;
+    let score=word.length*1.2+(count===1?4:count<=3?3:count<=8?1.5:0.5);
+    if(selectedTokens.has(word))score+=3;
+    if(/(tion|sion|ness|ity|ous|ive|ology|phobia|ism|ist|ance|ence|ment|able|ible|ful|less)$/.test(word))score+=2;
+    if(/(ing|ed|ly|er|est)$/.test(word))score-=1;
+    candidates.push({word,count,score})}
+  candidates.sort((a,b)=>b.score-a.score||a.word.localeCompare(b.word));
+  try{await glossary()}catch(e){return []}
+  const out=[],seenBase=new Set();
+  for(const cand of candidates.slice(0,70)){
+    let entry=null;
+    try{entry=await offlineEntry(cand.word)}catch(e){entry=null}
+    if(!entry)continue;
+    const en=String(entry.en||"").trim(),ps=String(entry.ps||"").trim(),ur=String(entry.ur||"").trim();
+    if(!en||(!ps&&!ur)||/^a name\b/i.test(en))continue;
+    const base=String(entry.base||cand.word).toLowerCase();
+    if(seenBase.has(base))continue;seenBase.add(base);
+    out.push({word:cand.word,en:en.slice(0,220),ps,ur,
+      _score:cand.score+(ps&&ur?2:0)});
+    if(out.length>=24)break}
+  return out.sort((a,b)=>b._score-a._score).slice(0,12)
+    .map(({word,en,ps,ur})=>({word,en,ps,ur}))}
+async function bookSummary(book){
+  const title=cleanMetaText(book.title||"Untitled")||"Untitled";
+  const author=cleanMetaText(book.author||"");
+  const format=String(book.format||"").toLowerCase();
+  const empty=(note,wordCount)=>({title,author,short_summary:"",important_lines:[],
+    key_ideas:[],difficult_words:[],questions:[],honest_note:note,word_count:wordCount||0});
+  if(AUDIO_EXTS.includes(format))
+    return empty("This is an audiobook and no written transcript is stored in Afghan Reader, so an honest summary cannot be made offline from the sound alone. Import a text copy (EPUB, TXT or a text PDF) of the same book to make Great Reader Notes.",0);
+  const stored=String(book.content_text||"");
+  let segments=[],source="stored",unsupportedNote="";
+  if(summaryWordCount(stored)>=80){
+    segments=summarySegmentsFromText(stored);
+  }else{
+    let fallback=[];
+    try{
+      const content=await readContent(book);
+      if(content.kind==="chapters")
+        fallback=(content.chapters||[]).map(c=>({title:cleanMetaText(c.title||""),
+          text:summaryHtmlText(c.html||"")})).filter(s=>s.text);
+      else if(content.kind==="pdf"&&content.text)
+        fallback=summarySegmentsFromText(content.text);
+      else if(content.kind==="audio")
+        return empty("This is an audiobook and no written transcript is stored in Afghan Reader, so an honest summary cannot be made offline from the sound alone. Import a text copy (EPUB, TXT or a text PDF) of the same book to make Great Reader Notes.",0);
+      else if(content.kind==="unsupported")
+        unsupportedNote="This book format cannot be read as text inside Afghan Reader yet, so no honest summary can be made from it offline. Convert it to EPUB or TXT and import that copy to make Great Reader Notes.";
+    }catch(e){/* fall through to whatever stored text exists */}
+    const fallbackWords=fallback.reduce((a,s)=>a+summaryWordCount(s.text),0);
+    if(fallbackWords>summaryWordCount(stored)){segments=fallback;source="chapters"}
+    else if(stored.trim())segments=summarySegmentsFromText(stored);
+    else segments=fallback}
+  const fullText=segments.map(s=>s.text).join("\n");
+  const wordCount=summaryWordCount(fullText);
+  if(wordCount<25){
+    if(unsupportedNote)return empty(unsupportedNote,wordCount);
+    if(format==="pdf")
+      return empty("No readable text was found in this PDF. It may be a scanned / picture-only PDF, and Afghan Reader cannot read pictures of pages offline (no OCR), so no honest summary can be made. Import a text PDF, EPUB or TXT copy to make Great Reader Notes.",wordCount);
+    return empty(wordCount
+      ?`Only ${wordCount} readable word${wordCount===1?"":"s"} were found in this book, which is not enough for an honest summary.`
+      :"No readable text was found in this book, so no honest summary can be made offline. Import an EPUB, TXT or text-PDF copy to make Great Reader Notes.",wordCount)}
+  let sentences=summarySplitSentences(segments,false);
+  if(sentences.length<3)sentences=summarySplitSentences(segments,true);
+  if(sentences.length<3)sentences=summarySplitSentences(segments,true,true);
+  if(sentences.length<2)
+    return empty(`Readable text was found (${wordCount.toLocaleString()} words), but it does not contain enough complete sentences for an honest extractive summary.`,wordCount);
+  /* Term frequency over the whole text. */
+  const freq=new Map();
+  for(const w of summaryTokens(fullText))
+    if(w.length>=3&&!SUMMARY_STOP.has(w))freq.set(w,(freq.get(w)||0)+1);
+  const titleWords=new Set(summaryTokens(title+" "+author));
+  const totalChars=Math.max(1,fullText.length);
+  let maxScore=0.0001;
+  for(const s of sentences){
+    s.rel=Math.min(1,s.index/Math.max(1,sentences.length-1));
+    let tf=0;for(const w of s.tokens)tf+=Math.log1p(freq.get(w)||0);
+    tf=s.tokens.size?tf/Math.sqrt(s.tokens.size):0;
+    let score=tf;
+    if(s.rel<0.08)score+=0.55*(1-s.rel/0.08);
+    else if(s.rel<0.2)score+=0.15;
+    if(s.rel>0.92)score+=0.18;
+    if(s.inSeg<3)score+=0.30/(s.inSeg+1);
+    const cues=(s.text.match(SUMMARY_CUES)||[]).length;
+    score+=Math.min(0.45,cues*0.15);
+    let titleHits=0;for(const w of s.tokens)if(titleWords.has(w))titleHits++;
+    score+=Math.min(0.36,titleHits*0.12);
+    const wc=s.text.split(/\s+/).length;
+    if(wc>=12&&wc<=30)score+=0.25;else if(wc>40||wc<8)score-=0.2;
+    if((s.text.match(/["\u201c\u201d]/g)||[]).length>2)score-=0.25;
+    if(/^["\u201c\u2018]/.test(s.text))score-=0.35;
+    if((s.text.match(/\u201c/g)||[]).length!==(s.text.match(/\u201d/g)||[]).length)score-=0.35;
+    if(/[,;:]$/.test(s.text))score-=0.45;
+    if(/[?!]$/.test(s.text))score-=0.1;
+    s.score=score;if(score>maxScore)maxScore=score}
+  for(const s of sentences)s.norm=s.score/maxScore;
+  const importantCount=Math.max(6,Math.min(10,Math.round(wordCount/1200)||6));
+  const summaryCount=Math.max(4,Math.min(6,Math.round(wordCount/1800)||4));
+  const important=summarySelect(sentences,importantCount,segments.length);
+  const summaryPicks=summarySelect(important,Math.min(summaryCount,important.length),segments.length)
+    .sort((a,b)=>a.index-b.index);
+  const locationOf=s=>{
+    if(s.segTitle&&segments.length>1)return s.segTitle;
+    if(s.segTitle&&!/^chapter 1$/i.test(s.segTitle))return s.segTitle;
+    return `About ${Math.max(1,Math.min(99,Math.round((s.charPos/totalChars)*100)||Math.round(s.rel*100)))}% through the book`};
+  const importantLines=[...important].sort((a,b)=>a.index-b.index)
+    .map(s=>({text:s.text,location:locationOf(s)}));
+  /* Key ideas: strongest repeated terms, each with its best supporting
+     sentence that is not already in the short summary. */
+  const topTerms=[...freq.entries()]
+    .filter(([w,c])=>w.length>=4&&!SUMMARY_GENERIC.has(w)&&!titleWords.has(w)&&(c>=2||wordCount<800))
+    .sort((a,b)=>(Math.log1p(b[1])*(1+b[0].length/14))-(Math.log1p(a[1])*(1+a[0].length/14)))
+    .map(([w])=>w);
+  const inSummary=new Set(summaryPicks),keyIdeas=[],ideaSentences=[];
+  for(const term of topTerms){
+    if(keyIdeas.length>=5)break;
+    const best=sentences.filter(s=>s.tokens.has(term)&&!inSummary.has(s)&&
+      ideaSentences.every(u=>summaryJaccard(s.tokens,u.tokens)<0.45))
+      .sort((a,b)=>b.score-a.score)[0];
+    if(!best)continue;
+    ideaSentences.push(best);
+    keyIdeas.push(`${term[0].toUpperCase()+term.slice(1)}: ${best.text}`)}
+  if(keyIdeas.length<3)
+    for(const s of [...important].sort((a,b)=>b.score-a.score)){
+      if(keyIdeas.length>=Math.min(5,important.length))break;
+      if(inSummary.has(s)||ideaSentences.includes(s))continue;
+      ideaSentences.push(s);keyIdeas.push(s.text)}
+  const term1=topTerms[0],term2=topTerms[1];
+  const questions=[
+    `What is the main idea ${author?author:"the author"} wants you to remember from “${title}”?`,
+    term1?`How does the book explain “${term1}”, and which important line supports it?`
+         :"Which important line best supports the main idea, and why?",
+    term2?`Where in the book do you see “${term2}” in action — in an example, an event, or a person's choice?`
+         :"Which example or event in the book shows the main idea in action?",
+    "Which important line do you agree or disagree with most? Give your reason in your own words.",
+    "What is one idea from this book that you can use in your daily life this week?"];
+  const selectedTokens=new Set();
+  for(const s of [...important,...ideaSentences])for(const w of s.tokens)selectedTokens.add(w);
+  const difficultWords=await summaryDifficultWords(fullText,freq,selectedTokens,titleWords,wordCount);
+  let note="Made offline on your phone from the book's own sentences (an extractive summary, not AI and not a rewrite). It chooses important-looking lines, so it can miss ideas — read the book itself for the full meaning.";
+  if(source==="chapters")note+=" The text was read from the book's chapters because no stored text was available.";
+  if(source==="stored"&&stored.length>=399000)
+    note+=" Only the stored text was used, which may be the first part of a very long book.";
+  if(wordCount<800)note+=" This book's text is short, so these notes cover most of it.";
+  return {title,author,
+    short_summary:summaryPicks.map(s=>s.text).join(" "),
+    important_lines:importantLines,key_ideas:keyIdeas,
+    difficult_words:difficultWords,questions,honest_note:note,word_count:wordCount}}
 const FREE_QUOTE_TITLES=new Set(["Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland","A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"]);
 function cleanQuoteSentence(sent){
   sent=String(sent||"").replace(/\u00ad/g,"").replace(/\s+/g," ").trim().replace(/^["\u201c\u201d]|["\u201c\u201d]$/g,"");
@@ -1522,6 +1782,7 @@ async function handleApi(path,method,body,headers,query){
     if(action==="content"){
       book.last_opened=nowIso();if(book.status==="want")book.status="reading";
       await put("books",book);return readContent(book)}
+    if(action==="summary"&&method==="POST")return {summary:await bookSummary(book)};
     if(action==="update"&&method==="POST"){
       for(const f of ["title","author","publisher","year","isbn","language","genre","description",
                       "status","favorite","rating","progress"])

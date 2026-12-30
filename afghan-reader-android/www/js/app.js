@@ -552,6 +552,7 @@ function openBookMenu(ev,id){
     +item("📖 Open / Read",`openReader(${id})`)
     +item("ℹ️ Details",`openDetail(${id})`)
     +item("✏️ Edit details",`editBook(${id})`)
+    +item("📝 Summary / Great Reader Notes",`openBookSummary(${id})`)
     +item(b.favorite?"♥ Remove from Favorites":"♡ Add to Favorites",`toggleFav(${id})`)
     +`<div class="bm-sep"></div><div class="bm-label">Reading status</div>`
     +["want","reading","completed"].map(s=>item((b.status===s?"✓ ":"")+statusLabel(s),`setStatusMenu(${id},'${s}')`)).join("")
@@ -1589,6 +1590,7 @@ async function openDetail(id){
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn ghost small" onclick="toggleFav(${b.id});closeDetail()">${b.favorite?"♥ Favorite":"♡ Favorite"}</button>
           <button class="btn ghost small" onclick="editBook(${b.id})">Edit</button>
+          <button class="btn ghost small" onclick="openBookSummary(${b.id})">📝 Summary</button>
           <button class="btn ghost small" onclick="downloadBook(${b.id})">Download</button>
           <button class="btn ghost small" onclick="shareBook(${b.id})">Share</button>
           <button class="btn ghost small" onclick="exportNotes(${b.id},'md')">Export notes</button>
@@ -2347,6 +2349,92 @@ async function applyAutoOrganize(){
     if(pr)pr.textContent="Could not start: "+e.message+" — nothing was changed.";
     if(ca)ca.style.display="none"; if(cl)cl.style.display="";
   }
+}
+
+
+/* ---------- Book Summary / Great Reader Notes (offline extractive) ---------- */
+let summaryState=null;
+function summaryText(s){
+  const L=[`📝 Great Reader Notes — ${s.title}`,s.author?`by ${s.author}`:"","",
+    "Short summary",s.short_summary||"","",
+    "Key ideas",...(s.key_ideas||[]).map(x=>"• "+x),"",
+    "Important lines",...(s.important_lines||[]).map(x=>`“${x.text}” ${x.location?"("+x.location+")":""}`),"",
+    "Difficult words",...(s.difficult_words||[]).map(x=>`${x.word} — ${x.en||""} · پښتو: ${x.ps||""} · اردو: ${x.ur||""}`),"",
+    "Questions to think",...(s.questions||[]).map((x,i)=>(i+1)+". "+x),"",s.honest_note||""];
+  return L.join("\n");
+}
+async function openBookSummary(id){
+  closeBookMenu&&closeBookMenu();
+  modal(`<h3 style="margin-top:0">📝 Great Reader Notes</h3><p class="muted">Reading the book text and making your notebook page…</p>`,true);
+  try{
+    const d=await api(`/api/books/${id}/summary`,{method:"POST",body:{}});
+    const s=d.summary;summaryState={id,s};
+    const paper=`background:linear-gradient(#fffdf4,#fff8e6);color:#2b2118;border-radius:10px;
+      padding:26px 26px 26px 52px;position:relative;line-height:32px;font-size:17px;
+      font-family:'Segoe Script','Bradley Hand','Comic Sans MS',cursive;
+      background-image:repeating-linear-gradient(transparent,transparent 31px,rgba(90,140,220,.35) 32px),linear-gradient(#fffdf4,#fff8e6);
+      box-shadow:0 8px 30px rgba(0,0,0,.35)`;
+    modal(`<h3 style="margin-top:0;font-size:24px">📝 Great Reader Notes</h3>
+    <div id="summaryPaper" style="${paper}">
+      <div style="position:absolute;left:38px;top:0;bottom:0;width:2px;background:rgba(230,90,90,.5)"></div>
+      <div style="font-size:26px;font-weight:bold">${esc(s.title)}</div>
+      ${s.author?`<div>by ${esc(s.author)}</div>`:""}
+      ${s.short_summary?`<div style="margin-top:16px"><b>Short summary</b><br>${esc(s.short_summary)}</div>`:""}
+      ${(s.key_ideas||[]).length?`<div style="margin-top:16px"><b>Key ideas</b>${s.key_ideas.map(x=>`<div>• ${esc(x)}</div>`).join("")}</div>`:""}
+      ${(s.important_lines||[]).length?`<div style="margin-top:16px"><b>Important lines</b>${s.important_lines.map(x=>`<div>“${esc(x.text)}” <span style="font-size:13px;opacity:.7">${esc(x.location||"")}</span></div>`).join("")}</div>`:""}
+      ${(s.difficult_words||[]).length?`<div style="margin-top:16px"><b>Difficult words</b>${s.difficult_words.map(x=>`<div>${esc(x.word)} — ${esc(x.en||"")} · <span dir="rtl">پښتو: ${esc(x.ps||"")} · اردو: ${esc(x.ur||"")}</span></div>`).join("")}</div>`:""}
+      ${(s.questions||[]).length?`<div style="margin-top:16px"><b>Questions to think</b>${s.questions.map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join("")}</div>`:""}
+      ${s.honest_note?`<div style="margin-top:16px;font-size:13px;opacity:.75">${esc(s.honest_note)}</div>`:""}
+    </div>
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn" onclick="saveSummaryToNotebook()">Save to Notebook</button>
+      <button class="btn ghost" onclick="downloadSummaryPng()">⬇ PNG</button>
+      <button class="btn ghost" onclick="printSummary()">🖨 Print / PDF</button>
+      <button class="btn ghost" onclick="shareSummary()">↗ Share</button>
+      <button class="btn ghost" onclick="closeModal()">Close</button>
+    </div>`,true);
+  }catch(e){toast("Summary failed: "+e.message)}
+}
+async function saveSummaryToNotebook(){
+  if(!summaryState)return;
+  await api(`/api/books/${summaryState.id}/notes`,{method:"POST",
+    body:{kind:"summary",quote:"Great Reader Notes — "+summaryState.s.title,text:summaryText(summaryState.s)}});
+  toast("Saved to Notebook ✓");await loadAll();
+}
+function printSummary(){
+  if(!summaryState)return;
+  const w=window.open("","_blank");if(!w){toast("Allow popups to print.");return}
+  w.document.write(`<html><head><title>${esc(summaryState.s.title)} — Great Reader Notes</title></head>
+   <body style="font-family:'Segoe Script','Comic Sans MS',cursive;line-height:32px;padding:40px 40px 40px 70px;
+   background-image:repeating-linear-gradient(transparent,transparent 31px,rgba(90,140,220,.35) 32px)">
+   <pre style="font:inherit;white-space:pre-wrap">${esc(summaryText(summaryState.s))}</pre>
+   <script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+async function shareSummary(){
+  if(!summaryState)return;
+  const text=summaryText(summaryState.s);
+  if(navigator.share){try{await navigator.share({title:summaryState.s.title,text});return}catch(e){}}
+  try{await navigator.clipboard.writeText(text);toast("Summary copied — paste it anywhere to share ✓")}
+  catch(e){toast("Sharing is not available here. Use PNG or Print.")}
+}
+function downloadSummaryPng(){
+  if(!summaryState)return;
+  const lines=[];
+  for(const raw of summaryText(summaryState.s).split("\n")){
+    let line=raw;
+    while(line.length>72){let cut=line.lastIndexOf(" ",72);if(cut<20)cut=72;lines.push(line.slice(0,cut));line="  "+line.slice(cut).trim()}
+    lines.push(line);
+  }
+  const c=document.createElement("canvas");c.width=1100;c.height=Math.max(700,lines.length*36+90);
+  const x=c.getContext("2d");x.fillStyle="#fffdf4";x.fillRect(0,0,c.width,c.height);
+  x.strokeStyle="rgba(90,140,220,.4)";x.lineWidth=1;
+  for(let y=72;y<c.height;y+=36){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}
+  x.strokeStyle="rgba(230,90,90,.55)";x.lineWidth=2;
+  x.beginPath();x.moveTo(76,0);x.lineTo(76,c.height);x.stroke();
+  x.fillStyle="#2b2118";x.font="24px 'Segoe Script','Comic Sans MS',cursive";
+  lines.forEach((l,i)=>x.fillText(l,96,72+i*36));
+  c.toBlob(b=>{if(b)downloadBlob(b,summaryState.s.title+"-Great-Reader-Notes.png")},"image/png");
 }
 
 function vSettings(){

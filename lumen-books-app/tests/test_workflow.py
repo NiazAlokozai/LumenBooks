@@ -150,6 +150,112 @@ def main():
         code, raw, headers = req(f"/api/books/{by_fmt['pdf']['id']}/file", raw=True)
         check("pdf inline mime", headers.get_content_type() == "application/pdf" and raw[:4] == b"%PDF")
         check("pdf inline disposition", "inline" in (headers.get("Content-Disposition") or ""))
+        # --- book summary: offline extractive, honest when no text ---
+        _rich_sents = [
+            "Knowledge gives courage to every learner who reads with patience and hope each day.",
+            "Education helps a community grow stronger because knowledge is shared with every family.",
+            "Dr. Ahmad said that courage and knowledge together can change a whole village school.",
+            "Children learn imagination and determination when teachers encourage questions and careful reading.",
+            "Perseverance means continuing with education even when difficult lessons make learning feel slow.",
+            "A community that values knowledge will protect its library and support every young reader.",
+            "Courage helps students speak, ask questions, and share new knowledge with their friends.",
+            "Development begins when education gives people opportunity, confidence, and useful skills for work.",
+            "Understanding grows slowly when readers compare ideas and discuss difficult words together.",
+            "Imagination opens doors that fear cannot close for a child who loves stories.",
+            "Teachers build determination by praising effort, patience, and honest work in every lesson.",
+            "Opportunity comes to learners who prepare themselves with knowledge before the chance arrives.",
+            "Reading every day strengthens memory, language, courage, and understanding in a quiet way.",
+            "A strong community shares books, knowledge, and encouragement with neighbours who need help.",
+            "Education is not only information, because real learning changes habits, choices, and character.",
+            "Difficult words become easier when students meet them again inside meaningful stories.",
+            "Knowledge without courage stays silent, but courage without knowledge can make mistakes.",
+            "The village celebrated its library because education had given every family new opportunity."]
+        _rich = "Chapter 1\n" + " ".join(_rich_sents) + "\n"
+        _imp = req("/api/books/import", {"files": [
+            {"name": "summary-rich.txt", "data": base64.b64encode(_rich.encode()).decode()}]})
+        _sum = req(f"/api/books/{_imp['imported'][0]}/summary", {})["summary"]
+        check("summary shape", set(_sum) == {"title", "author", "short_summary", "important_lines",
+              "key_ideas", "difficult_words", "questions", "honest_note", "word_count"}, str(_sum)[:300])
+        _n_sent = len([s for s in _sum["short_summary"].split(". ") if s.strip()])
+        check("summary txt 5-8 own sentences", 5 <= _n_sent <= 8
+              and all(s.strip().rstrip(".") in _rich for s in _sum["short_summary"].split(". ")),
+              _sum["short_summary"][:300])
+        check("summary txt important lines near start/middle/end",
+              1 <= len(_sum["important_lines"]) <= 6 and all(
+                  l["location"].startswith(("near start", "near middle", "near end"))
+                  and l["text"] in _rich for l in _sum["important_lines"]), str(_sum["important_lines"]))
+        check("summary txt 5 key ideas + 5 questions", len(_sum["key_ideas"]) == 5
+              and len(_sum["questions"]) == 5 and all(q.endswith("?") for q in _sum["questions"]),
+              str((_sum["key_ideas"], _sum["questions"])))
+        check("summary txt difficult words ps/ur", 1 <= len(_sum["difficult_words"]) <= 12 and all(
+              w["en"] and w["ps"] and w["ur"] and w["word"] in _rich.lower()
+              for w in _sum["difficult_words"]), str(_sum["difficult_words"]))
+        check("summary txt word count + honest note", _sum["word_count"] >= 200
+              and "own sentences" in _sum["honest_note"], str(_sum)[:200])
+        # existing fixtures: epub (remarkable ship), plain txt, sample pdf
+        _esum = req(f"/api/books/{imp['imported'][0]}/summary", {})["summary"]
+        check("summary epub fixture", _esum["title"] == "Test Voyage"
+              and "remarkable ship" in _esum["short_summary"]
+              and any(w["word"] == "remarkable" and w["ps"] and w["ur"]
+                      for w in _esum["difficult_words"]), str(_esum)[:300])
+        _tsum = req(f"/api/books/{imp['imported'][3]}/summary", {})["summary"]
+        check("summary txt fixture", "Plain text book about focus" in _tsum["short_summary"],
+              str(_tsum)[:200])
+        _psum = req(f"/api/books/{imp['imported'][2]}/summary", {})["summary"]
+        check("summary pdf fixture text from file", "Hello PDF world" in _psum["short_summary"]
+              and _psum["important_lines"]
+              and _psum["important_lines"][0]["location"].startswith("about page 1 of 1"),
+              str(_psum)[:300])
+        # fast-imported rich PDF has empty content_text: extract from the file
+        _rich_pdf, _ = make_pdf((_rich + "\n") * 6)
+        _imp = req("/api/books/import", {"fast": True, "files": [
+            {"name": "summary-rich.pdf", "data": base64.b64encode(_rich_pdf).decode()}]})
+        _psum = req(f"/api/books/{_imp['imported'][0]}/summary", {})["summary"]
+        check("summary pdf extracted, estimated page", "knowledge" in _psum["short_summary"].lower()
+              and _psum["word_count"] > 1000 and _psum["important_lines"] and all(
+                  l["location"].startswith("about page ") and "(estimated)" in l["location"]
+                  for l in _psum["important_lines"]), str(_psum)[:300])
+        # rich docx
+        _buf = io.BytesIO()
+        with zipfile.ZipFile(_buf, "w") as _z:
+            _z.writestr("word/document.xml", '<w:document xmlns:w="x"><w:body>' + "".join(
+                f"<w:p><w:r><w:t>{s}</w:t></w:r></w:p>" for s in _rich_sents)
+                + "</w:body></w:document>")
+        _rich_docx = _buf.getvalue()
+        _imp = req("/api/books/import", {"files": [
+            {"name": "summary-rich.docx", "data": base64.b64encode(_rich_docx).decode()}]})
+        _dsum = req(f"/api/books/{_imp['imported'][0]}/summary", {})["summary"]
+        check("summary docx", "knowledge" in _dsum["short_summary"].lower()
+              and len(_dsum["key_ideas"]) == 5, str(_dsum)[:300])
+        # scanned PDF (blank page, no text): honest note, empty sections, no fake
+        _scanned = mod.build_pdf([(595, 842, b"", [])])
+        _imp = req("/api/books/import", {"files": [
+            {"name": "scanned.pdf", "data": base64.b64encode(_scanned).decode()}]})
+        _ssum = req(f"/api/books/{_imp['imported'][0]}/summary", {})["summary"]
+        check("summary scanned honest empty", _ssum["short_summary"] == ""
+              and _ssum["important_lines"] == [] and _ssum["key_ideas"] == []
+              and _ssum["difficult_words"] == [] and _ssum["questions"] == []
+              and _ssum["word_count"] == 0 and "scanned" in _ssum["honest_note"]
+              and "No readable text" in _ssum["honest_note"], str(_ssum)[:300])
+        # audiobook: honest no-text note
+        _imp = req("/api/books/import", {"files": [
+            {"name": "summary-audio.ogg", "data": base64.b64encode(b"OggS" + b"\x00" * 2000).decode()}]})
+        _asum = req(f"/api/books/{_imp['imported'][0]}/summary", {})["summary"]
+        check("summary audiobook honest empty", _asum["short_summary"] == ""
+              and _asum["questions"] == [] and "audiobook" in _asum["honest_note"], str(_asum)[:200])
+        # unit: empty content_text extracts from epub/txt/docx/pdf files
+        _orig_files, _stmp = mod.FILES_DIR, tempfile.mkdtemp(prefix="lumen-summary-unit-")
+        try:
+            mod.FILES_DIR = _stmp
+            for _fmt, _name, _raw in (("epub", "voyage.epub", epub), ("txt", "rich.txt", _rich.encode()),
+                                      ("docx", "rich.docx", _rich_docx), ("pdf", "rich.pdf", _rich_pdf)):
+                with open(os.path.join(_stmp, _name), "wb") as _fh: _fh.write(_raw)
+                _usum = mod.book_summary({"title": "Unit Book", "author": "", "format": _fmt,
+                    "pages": 3, "content_text": "", "stored_name": _name})
+                check(f"summary unit extract {_fmt} empty content",
+                      bool(_usum["short_summary"]) and _usum["word_count"] > 0, str(_usum)[:200])
+        finally:
+            mod.FILES_DIR = _orig_files; shutil.rmtree(_stmp, ignore_errors=True)
         # search content + notes
         res = req("/api/search?q=focus")["books"]
         check("content search finds books", len(res) >= 2, str([b['title'] for b in res]))
