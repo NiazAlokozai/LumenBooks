@@ -444,13 +444,17 @@ async function setupAudio(){
       el.src=`/api/books/${b.id}/file?token=${encodeURIComponent(token)}`;
     }
   }catch(e){toast("Audio file could not be loaded: "+e.message);return}
-  let audioRetried=false;
+  let audioRetried=0;
   el.addEventListener("error",async()=>{
-    if(!audioRetried){audioRetried=true;
+    if(audioRetried===0){audioRetried=1;
       try{const blob=await apiBlob(`/api/books/${b.id}/file`);
         const mime=(r.content&&r.content.mime)||AUDIO_MIME[(r.content&&r.content.format)||b.format]||"audio/mpeg";
         el.src=URL.createObjectURL(new Blob([blob],{type:mime}));el.load();
         const p=el.play();if(p&&p.catch)p.catch(()=>{});return}catch(e){}}
+    if(audioRetried===1&&!window.__afghanAndroid){audioRetried=2;
+      /* Weird MP3 variant the codec rejects: server re-encodes to plain MP3 */
+      el.src=`/api/books/${b.id}/file?transcode=1&token=${encodeURIComponent(token)}`;el.load();
+      const p=el.play();if(p&&p.catch)p.catch(()=>{});return}
     const st=document.getElementById("audioStatus");
     const det=(r.content&&r.content.detected)||(b.format||"").toUpperCase();
     const msg=`This audio could not be played (detected format: ${det||"unknown"}). It may be damaged or in a codec this device cannot decode — MP3 and M4A work best.`;
@@ -458,6 +462,7 @@ async function setupAudio(){
   const savedSpeed=parseFloat(localStorage.getItem("afghan_audio_speed")||"1");
   el.playbackRate=savedSpeed;
   const sel=document.getElementById("audioSpeed");if(sel)sel.value=String(savedSpeed);
+  setTimeout(()=>{if(el.isConnected&&!el.duration&&el.readyState<1)el.dispatchEvent(new Event("error"))},8000);
   el.addEventListener("loadedmetadata",()=>{
     const pos=b.position&&b.position.audioTime;
     if(pos&&pos<el.duration-5)el.currentTime=pos;

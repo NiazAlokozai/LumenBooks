@@ -238,12 +238,12 @@ def _ffmpeg_path():
         cand = os.path.normpath(cand)
         if os.path.isfile(cand): return cand
     return shutil.which("ffmpeg")
-def playable_audio_path(fp, sniff):
+def playable_audio_path(fp, sniff, force=False):
     """(path, mime) the player can actually decode. Original file unless it
     is AAC-family and ffmpeg can make a cached MP3 copy."""
-    if not sniff or sniff[0] not in _TRANSCODE_EXTS:
+    if not force and (not sniff or sniff[0] not in _TRANSCODE_EXTS):
         return fp, (sniff[1] if sniff else "")
-    cache = fp + ".play.mp3"
+    cache = fp + (".norm.mp3" if force else ".play.mp3")
     if os.path.isfile(cache) and os.path.getsize(cache) > 1024:
         return cache, "audio/mpeg"
     ff = _ffmpeg_path()
@@ -251,7 +251,7 @@ def playable_audio_path(fp, sniff):
     tmp = cache + ".tmp.mp3"
     try:
         r = subprocess.run([ff, "-y", "-v", "error", "-i", fp, "-vn",
-                            "-codec:a", "libmp3lame", "-q:a", "4", tmp],
+                            "-codec:a", "libmp3lame", "-q:a", "4", "-ar", "44100", tmp],
                            timeout=600, capture_output=True)
         if r.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 1024:
             os.replace(tmp, cache); return cache, "audio/mpeg"
@@ -2186,7 +2186,8 @@ class Handler(BaseHTTPRequestHandler):
                 fp, mime, fname, inline = stream[:4]
                 sniff = stream[4] if len(stream) > 4 else None
                 if sniff:
-                    fp, pmime = playable_audio_path(fp, sniff)
+                    _sn, _force = sniff if isinstance(sniff, tuple) and len(sniff) == 2 and isinstance(sniff[1], bool) else (sniff, False)
+                    fp, pmime = playable_audio_path(fp, _sn, force=_force)
                     if pmime: mime = pmime
                 self.send_file(fp, mime, fname, inline)
         except ApiError as e: self.send_json({"error": e.msg}, e.code)
@@ -2307,7 +2308,7 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute("UPDATE books SET format=? WHERE id=?", (sniff[0], bid)); c.commit()
                 # Transcode (if needed) happens after the DB lock is released.
                 self._pending_stream = (fp, detect_mime(head, r["file_name"]), r["file_name"], action == "file",
-                                        sniff if action == "file" else None)
+                                        (sniff, (q.get('transcode') or [''])[0] == '1') if action == "file" else None)
                 return
             if action == "cover":
                 if not r["cover_name"]: raise ApiError(404, "No cover image.")
