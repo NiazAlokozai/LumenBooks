@@ -24,16 +24,6 @@
           "ffmpeg.exe",
           "LICENSE*"
         ]
-      },
-      {
-        "from": "llama",
-        "to": "llama",
-        "filter": [
-          "llama-server.exe",
-          "llama-cli.exe",
-          "*.dll",
-          "README.md"
-        ]
       }
     ],
     "files": [
@@ -127,14 +117,13 @@
   "name": "lumen-books-desktop",
   "productName": "Afghan Reader",
   "scripts": {
-    "check": "node --check src/main.js && node --check src/open-file.js && node --check scripts/fetch-python.js && node --check scripts/fetch-llama.js && node --check scripts/sync-app.js",
+    "check": "node --check src/main.js && node --check src/open-file.js && node --check scripts/fetch-python.js && node --check scripts/sync-app.js",
     "dist:linux": "node scripts/sync-app.js && electron-builder --linux AppImage --publish never",
-    "dist:win": "node scripts/sync-app.js && node scripts/fetch-python.js && node scripts/fetch-llama.js && electron-builder --win nsis --publish never",
+    "dist:win": "node scripts/sync-app.js && node scripts/fetch-python.js && electron-builder --win nsis --publish never",
     "fetch-python": "node scripts/fetch-python.js",
     "pack": "node scripts/sync-app.js && electron-builder --dir --publish never",
     "start": "electron .",
-    "sync-app": "node scripts/sync-app.js",
-    "fetch-llama": "node scripts/fetch-llama.js"
+    "sync-app": "node scripts/sync-app.js"
   },
-  "version": "1.6.9"
+  "version": "1.7.0"
 }

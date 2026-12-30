@@ -62,16 +62,15 @@ function payloadDir() {
 
 function runtimeDir() { return path.join(app.getPath('userData'), 'app-runtime'); }
 
-function llamaServerExe() {
-  // Offline AI engine (llama.cpp), bundled as extraResources llama/.
-  // The Qwen3 model weights are not bundled; the backend downloads them
-  // only when the user taps Download in Settings.
-  if (process.env.LUMEN_LLAMA_SERVER) return process.env.LUMEN_LLAMA_SERVER;
-  const names = isWin ? ['llama-server.exe'] : ['llama-server', 'llama-server.exe'];
+function ffmpegExe() {
+  // Bundled ffmpeg (extraResources ffmpeg/) transcodes AAC-family
+  // audiobooks to MP3 for the reader; the backend finds it via env.
+  if (process.env.AFGHAN_READER_FFMPEG) return process.env.AFGHAN_READER_FFMPEG;
+  const names = isWin ? ['ffmpeg.exe'] : ['ffmpeg', 'ffmpeg.exe'];
   const dirs = [
-    app.isPackaged ? path.join(process.resourcesPath, 'llama') : null,
-    path.join(__dirname, '..', 'llama'),            // dev: scripts/fetch-llama.js
-    path.join(__dirname, '..', '..', 'llama')
+    app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg') : null,
+    path.join(__dirname, '..', 'ffmpeg'),
+    path.join(__dirname, '..', '..', 'ffmpeg')
   ].filter(Boolean);
   for (const dir of dirs) {
     for (const name of names) {
@@ -191,7 +190,7 @@ async function startBackend() {
       LUMEN_DATA_DIR: path.join(staged, 'data'),
       LUMEN_BACKUP_DIR: path.join(staged, 'backups'),
       LUMEN_STATIC_DIR: path.join(staged, 'static'),
-      ...(llamaServerExe() ? { LUMEN_LLAMA_SERVER: llamaServerExe() } : {})
+      ...(ffmpegExe() ? { AFGHAN_READER_FFMPEG: ffmpegExe() } : {})
     }
   });
   backend.stdout.pipe(log, { end: false });

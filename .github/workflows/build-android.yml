@@ -17,13 +17,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install NDK and CMake (Offline AI native llama.cpp)
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" || true
-          ls "$ANDROID_HOME/ndk" || true
-      - name: Fetch llama.cpp source (pinned b13815, model NOT included)
-        working-directory: afghan-reader-android
-        run: bash scripts/fetch-llama.sh
       - name: Install dependencies
         working-directory: afghan-reader-android
         run: npm ci || npm install
@@ -42,7 +35,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease -PrequireOfflineAI=true --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
       - name: Rename APK
         run: |
           VER=$(grep -o 'versionName "[^"]*"' afghan-reader-android/android/app/build.gradle | cut -d'"' -f2)

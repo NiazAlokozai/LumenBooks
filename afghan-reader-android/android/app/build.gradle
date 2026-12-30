@@ -7,12 +7,11 @@ android {
         applicationId "app.afghanreader.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
-        versionName "1.2.9"
+        versionCode 20
+        versionName "1.3.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        // Offline AI (llama.cpp) is arm64-only: keeps the APK lean and covers
-        // the vivo Y27 and virtually every current phone. See OFFLINE-AI.md.
-        ndk { abiFilters 'arm64-v8a' }
+        // No native code (AI removed in 1.3.0): no abiFilters, so the APK
+        // installs on arm64, 32-bit ARM and x86 phones alike.
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -33,34 +32,6 @@ android {
                 enableV4Signing false
             }
         }
-    }
-    // Native offline AI: built only when llama.cpp source is present
-    // (scripts/fetch-llama.sh -> android/llama.cpp, pinned b13815).
-    // CI release builds MUST fetch it first and pass -PrequireOfflineAI=true
-    // so a missing fetch fails loudly instead of shipping without the engine.
-    ndkVersion "27.2.12479018"
-    def llamaDir = file("$rootDir/llama.cpp")
-    if (llamaDir.exists() && new File(llamaDir, "include/llama.h").exists()) {
-        externalNativeBuild {
-            cmake {
-                path file("src/main/cpp/CMakeLists.txt")
-                version "3.22.1"
-            }
-        }
-        defaultConfig {
-            externalNativeBuild {
-                cmake {
-                    cppFlags "-O3"
-                    arguments "-DANDROID_STL=c++_static"
-                }
-            }
-        }
-    } else if (project.hasProperty("requireOfflineAI")) {
-        throw new GradleException("llama.cpp source missing at android/llama.cpp. " +
-            "Run: bash scripts/fetch-llama.sh  (pinned tag b13815) before building.")
-    } else {
-        logger.warn("WARNING: android/llama.cpp not found - building WITHOUT offline AI engine. " +
-            "Run bash scripts/fetch-llama.sh for release builds.")
     }
     buildTypes {
         release {

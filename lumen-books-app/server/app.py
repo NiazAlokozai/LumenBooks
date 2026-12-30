@@ -3,7 +3,7 @@
 Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
-import argparse, atexit, base64, hashlib, html, io, json, math, os, re, secrets, shutil, socket, sqlite3, time
+import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, socket, sqlite3, time
 import gzip, struct, subprocess, sys, threading, unicodedata, webbrowser, zipfile, zlib
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -26,7 +26,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.9"
+VERSION = "1.7.0"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -77,16 +77,15 @@ def init_db():
         CREATE TABLE IF NOT EXISTS organize_job(id INTEGER PRIMARY KEY CHECK(id=1),
           status TEXT DEFAULT 'idle', total INTEGER DEFAULT 0, done INTEGER DEFAULT 0,
           failed INTEGER DEFAULT 0, started TEXT DEFAULT '', updated TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS summary_jobs(book_id INTEGER PRIMARY KEY,
-          mode TEXT DEFAULT 'extractive', status TEXT DEFAULT 'idle',
-          total_chunks INTEGER DEFAULT 0, done_chunks INTEGER DEFAULT 0,
-          chunk_summaries TEXT DEFAULT '[]', final_text TEXT DEFAULT '',
-          error TEXT DEFAULT '', updated TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS saved_summaries(id INTEGER PRIMARY KEY,
-          book_id INTEGER, mode TEXT DEFAULT 'extractive', text TEXT DEFAULT '',
-          created_at TEXT DEFAULT '', updated_at TEXT DEFAULT '',
-          UNIQUE(book_id, mode));
+        CREATE TABLE IF NOT EXISTS metadata_cache(cache_key TEXT PRIMARY KEY,
+          candidates TEXT DEFAULT '[]', fetched_at REAL DEFAULT 0);
         """)
+        # 1.7.0 removed the summary feature: drop its tables from older
+        # libraries (books, notes, words and quotes are untouched) and
+        # forget any legacy credential settings keys.
+        c.execute("DROP TABLE IF EXISTS summary_jobs")
+        c.execute("DROP TABLE IF EXISTS saved_summaries")
+        c.execute("DELETE FROM settings WHERE key LIKE 'ai\\_%' ESCAPE '\\'")
         scols = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
         if "expires_at" not in scols:
             c.execute("ALTER TABLE sessions ADD COLUMN expires_at TEXT DEFAULT ''")
@@ -905,9 +904,95 @@ def glossary():
             _GLOSSARY = {}
     return _GLOSSARY
 def _fetch_json(url, timeout=6):
-    req = urllib.request.Request(url, headers={"User-Agent": "AfghanReader/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"AfghanReader/{VERSION}"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "ignore"))
+_METADATA_LOCK = threading.Lock()
+_METADATA_LAST = [0.0]
+def _metadata_rate_limit():
+    """Space online book searches out (Open Library / Google Books are
+    free services): one request at a time, a short gap between them."""
+    try: gap = float(os.environ.get("LUMEN_METADATA_MIN_INTERVAL") or 0.3)
+    except Exception: gap = 0.3
+    if gap <= 0: return
+    with _METADATA_LOCK:
+        wait = _METADATA_LAST[0] + gap - time.time()
+        if wait > 0: time.sleep(wait)
+        _METADATA_LAST[0] = time.time()
+def _fetch_json_retry(url, timeout=8, attempts=3):
+    """Rate-limited fetch with backoff on 429/5xx and network errors.
+    Other errors (bad URL, bad JSON) raise at once."""
+    try: base = float(os.environ.get("LUMEN_METADATA_BACKOFF") or 0.6)
+    except Exception: base = 0.6
+    last = None
+    for attempt in range(max(1, attempts)):
+        _metadata_rate_limit()
+        try:
+            return _fetch_json(url, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code != 429 and e.code < 500: raise
+            delay = base * (2 ** attempt)
+            try:
+                retry_after = float((e.headers or {}).get("Retry-After") or 0)
+                delay = max(delay, min(retry_after, 5.0))
+            except Exception:
+                pass
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            last = e
+            delay = base * (2 ** attempt)
+        if attempt < attempts - 1 and delay > 0:
+            time.sleep(min(delay, 5.0))
+    raise last
+def _ensure_metadata_cache(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS metadata_cache(cache_key TEXT PRIMARY KEY,
+                   candidates TEXT DEFAULT '[]', fetched_at REAL DEFAULT 0)""")
+def _metadata_cache_key(title, author, isbn):
+    if isbn: return "isbn:" + re.sub(r"[^0-9Xx]", "", isbn)
+    return ("title:" + " ".join(_norm_title(title)) + "|author:"
+            + " ".join(_norm_title(author)[:3]))
+def _metadata_cache_get(c, key):
+    """Cached online candidates, or None. Good results keep 90 days,
+    empty (not-found) results 3 days, so Auto-Organize never hammers
+    the free services and works offline from what it already found."""
+    if os.environ.get("LUMEN_METADATA_CACHE") == "0": return None
+    try:
+        _ensure_metadata_cache(c)
+        row = c.execute("SELECT candidates, fetched_at FROM metadata_cache "
+                        "WHERE cache_key=?", (key,)).fetchone()
+        if not row: return None
+        cands = json.loads(row[0] or "[]")
+        ttl = 90 * 86400 if cands else 3 * 86400
+        if time.time() - float(row[1] or 0) > ttl:
+            c.execute("DELETE FROM metadata_cache WHERE cache_key=?", (key,))
+            c.commit(); return None
+        return json.loads(json.dumps(cands))  # deep copy: merge mutates
+    except Exception:
+        return None
+def _metadata_cache_put(c, key, cands):
+    if os.environ.get("LUMEN_METADATA_CACHE") == "0": return
+    try:
+        _ensure_metadata_cache(c)
+        c.execute("INSERT OR REPLACE INTO metadata_cache(cache_key,candidates,fetched_at) "
+                  "VALUES(?,?,?)", (key, json.dumps(cands), time.time()))
+        c.commit()
+    except Exception:
+        pass
+def _strong_metadata_match(title, author, isbn, cand):
+    """Only a strong match may rename/refill a book in Auto-Organize:
+    exact ISBN, or most title words matching with a high score. A merely
+    popular different book never passes."""
+    if not cand: return False
+    if isbn and cand.get("isbn") and \
+            re.sub(r"[^0-9Xx]", "", cand["isbn"]) == re.sub(r"[^0-9Xx]", "", isbn):
+        return True
+    qt, ct = set(_norm_title(title)), set(_norm_title(cand.get("title")))
+    if not qt or not ct: return False
+    if len(qt & ct) / max(1, len(qt)) < 0.6: return False
+    if re.search(r"(?i)summary|workbook|study guide|analysis of", cand.get("title") or "") \
+            and not re.search(r"(?i)summary|workbook", title or ""):
+        return False
+    return _meta_score(normalize_search_title(title), author, cand) >= 60
 def _translate_online(text, target):
     # Free no-key endpoints; whichever answers first wins.
     try:
@@ -1420,7 +1505,7 @@ def dictionary_lookup(c, word):
             word = alt
     offline = _offline_entry(word)
     if offline:
-        return offline  # glossary first: never let old cache/AI hide grammar words
+        return offline  # glossary first: never let an old cache hide grammar words
     if _proper:
         return {"word": _raw, "en": "a name (person or place) — names are not translated, read it as it is",
                 "ps": "نوم دی (سړی یا ځای) — نومونه نه ژباړل کېږي",
@@ -1783,231 +1868,6 @@ def quote_of_day(c):
     text, author = FALLBACK_QUOTES[seed % len(FALLBACK_QUOTES)]
     return {"text": text, "title": "Free Books", "author": author}
 
-# ---------- book summary (offline, extractive: the book's own sentences) ----------
-# No AI and no internet: sentences are scored by word frequency, position
-# and length, then the best diverse ones are shown in the book's own words.
-# A scanned book (pictures of pages, no text) gets an honest note and empty
-# sections -- a summary is never invented.
-_SUMMARY_STOP = set("""a an the and or but if then else when while of at by for with about into
-through after over between out against during without before under around among to from in on
-is am are was were be been being have has had do does did will would shall should can could may
-might must i you he she it we they me him her us them my your his its our their this that these
-those there here what which who whom whose why how all any both each few more most other some
-such no nor not only own same so than too very as every also often always never really just
-even still already well much many one two first""".split())
-def _summary_words(s):
-    return [w.lower().strip("'-’") for w in
-            re.findall(r"[A-Za-z][A-Za-z'’-]*|[\u0600-\u06ff]+", s or "")]
-def _summary_content_words(s):
-    return [w for w in _summary_words(s) if len(w) >= 3 and w not in _SUMMARY_STOP]
-def _summary_clean_sentence(sent):
-    """Clean sentence or None (relaxed cousin of clean_quote_sentence:
-    summary sentences may be shorter/longer and may contain parentheses,
-    but extraction garble like 'oft)(en ser)(v)e' is still rejected)."""
-    sent = re.sub(r"\s+", " ", (sent or "").replace("\u00ad", "")).strip(" \"“”")
-    sent = re.sub(r"^\d{1,4}[.)]?\s+", "", sent)                       # page number
-    sent = re.sub(r"(?i)^(chapter|part|book)\s+[\divxlc]+\b[:.\-]?\s+", "", sent)
-    sent = re.sub(r"\s+([,.;:!?])", r"\1", sent)
-    if not (25 <= len(sent) <= 340) or sent[-1:] not in ".!?": return None
-    words = sent.split()
-    if not (5 <= len(words) <= 50): return None
-    if re.search(r"\)\(|[\[\]{}<>|\\/@#$%^*+=_~`]", sent): return None
-    if re.search(r"[A-Za-z]\([A-Za-z]|[A-Za-z]\)[A-Za-z]", sent): return None
-    if sum(ch.isdigit() for ch in sent) > 4: return None
-    if re.search(r"(?i)gutenberg|copyright|transcriber|contents|illustration|"
-                 r"figure \d|table \d|https?|www\.", sent): return None
-    arabic = sum(1 for ch in sent if "\u0600" <= ch <= "\u06ff")
-    if arabic < len(sent) * 0.3:  # Latin text: most words must look like words
-        good = [w for w in words if re.fullmatch(
-            r"\(?[A-Za-z][A-Za-z'’-]*\)?[.,;:!?]?|\d[\d,.]*[.,;:!?]?", w)]
-        if len(good) < len(words) * 0.9: return None
-        if sum(1 for w in words if len(w.strip(".,;:!?()")) == 1) > 2: return None
-    if sum(ch.isalpha() or ch.isspace() for ch in sent) < len(sent) * 0.82: return None
-    if len(_summary_content_words(sent)) < 3: return None
-    return sent
-def _summary_sentences(text):
-    lines = []
-    for line in (text or "").splitlines():
-        s = line.strip()
-        if not s or re.fullmatch(r"\d{1,4}", s): continue
-        if len(s) < 90 and re.match(r"(?i)(chapter|part|book)\s+[\divxlc]+\b", s) \
-                and not re.search(r"[.!?]\s+\w", s):
-            continue  # standalone chapter heading, not a sentence
-        lines.append(s)
-    flat = " ".join(lines)
-    flat = re.sub(r"\b(Mr|Mrs|Ms|Dr|St|Prof|Sr|Jr|vs|etc)\.", r"\1" + chr(1), flat, flags=re.I)
-    flat = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(0).replace(".", chr(1)), flat, flags=re.I)
-    flat = re.sub(r"(\d)\.(\d)", r"\1" + chr(1) + r"\2", flat)
-    out, seen, pos, total = [], set(), 0, max(1, len(flat))
-    for raw in re.split(r"(?<=[.!?])\s+", flat):
-        start, pos = pos, pos + len(raw) + 1
-        sent = _summary_clean_sentence(raw.replace(chr(1), "."))
-        if sent and sent.lower() not in seen:
-            seen.add(sent.lower())
-            out.append({"text": sent, "index": len(out), "frac": min(1.0, start / total)})
-    return out
-def _summary_pdf_text(raw, limit=400000):
-    """pdf_info_text first; if that finds nothing, also read uncompressed
-    content streams directly (pdf_info_text only decompresses Flate streams,
-    so a plain uncompressed PDF would otherwise look like a scanned book)."""
-    _, text = pdf_info_text(raw)
-    if text.strip() or len(raw) > 40 * 1024 * 1024: return text
-    texts, scanned = [], 0
-    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
-        scanned += 1
-        if scanned > 60: break
-        data = m.group(1).rstrip(b"\r\n")
-        if len(data) > 8 * 1024 * 1024: continue
-        try: data = zlib.decompress(data, bufsize=4 * 1024 * 1024)
-        except Exception: pass  # uncompressed stream: read its Tj/TJ as-is
-        if len(data) > 8 * 1024 * 1024: continue
-        for t in re.findall(rb"\((?:\\.|[^()\\])*\)\s*Tj", data):
-            texts.append(t[1:t.rindex(b")")].decode("utf-8", "ignore")
-                         .replace("\\(", "(").replace("\\)", ")").replace("\\\\", "\\"))
-        for arr in re.findall(rb"\[(.*?)\]\s*TJ", data, re.S):
-            texts.append("".join(x.decode("utf-8", "ignore")
-                                 for x in re.findall(rb"\((?:\\.|[^()\\])*\)", arr)))
-        if sum(len(x) for x in texts) > limit: break
-    return " ".join(texts)[:limit]
-def _summary_book_text(r, limit=400000):
-    """content_text if the book has it; otherwise extract from the file.
-    limit=None reads the whole book (summary jobs); the quick summary keeps
-    its 400k cap. PDF text extraction itself is capped by pdf_info_text."""
-    content = (r["content_text"] or "").strip()
-    if content: return content if limit is None else content[:limit]
-    fmt = (r["format"] or "").lower()
-    if fmt not in ("epub", "txt", "docx", "pdf"): return ""
-    cap = 8000000 if limit is None else limit
-    try:
-        path = book_file_path(r)
-        if not os.path.exists(path): return ""
-        with open(path, "rb") as fh: raw = fh.read()
-        if fmt == "epub":
-            _, chapters, _ = epub_parse(raw)
-            return "\n".join(strip_tags(ch["html"]) for ch in chapters)[:cap]
-        if fmt == "docx":
-            _, paras = docx_parse(raw); return "\n".join(paras)[:cap]
-        if fmt == "txt": return raw.decode("utf-8", "ignore")[:cap]
-        return _summary_pdf_text(raw, cap)
-    except Exception:
-        return ""
-def _summary_location(fmt, pages, frac):
-    if fmt == "pdf" and pages:
-        page = min(pages, max(1, int(frac * pages) + 1))
-        return f"about page {page} of {pages} (estimated)"
-    where = "near start" if frac < 1 / 3 else "near middle" if frac < 2 / 3 else "near end"
-    return where + " (approximate)"
-def _summary_shorten(sent, max_words=18):
-    words = sent.split()
-    if len(words) <= max_words: return sent
-    for i in range(min(len(words), max_words + 6) - 1, 8, -1):
-        if words[i].endswith((",", ";", ":")):  # cut at a clause boundary
-            return " ".join(words[:i + 1]).rstrip(",;:") + "."
-    return " ".join(words[:max_words]).rstrip(",;:") + "…"
-def _summary_difficult_words(text, title, author):
-    freq = Counter(w for w in _summary_words(text) if w.isascii() and w.isalpha())
-    lower = Counter(re.findall(r"\b[a-z]+\b", text))  # capitalised-only = likely a name
-    skip = set(_summary_words(title + " " + author)) | _SUMMARY_STOP
-    cands = []
-    for w, n in freq.items():
-        if w in skip or len(w) < 6 or not lower.get(w): continue
-        if len(w) < 7 and n > 2: continue  # keep long words, and rare shorter ones
-        cands.append((-(len(w) * 2 + min(n, 6)), w))
-    out = []
-    for _, w in sorted(cands)[:120]:  # bounded glossary lookups, best first
-        if len(out) >= 12: break
-        e = _offline_entry(w)
-        if e and e.get("ps") and e.get("ur"):
-            out.append({"word": w, "en": (e.get("en") or "")[:160],
-                        "ps": e["ps"], "ur": e["ur"]})
-    return out
-def _summary_questions(title, ideas, freq):
-    def keywords(sent):
-        ws = {w for w in _summary_content_words(sent) if len(w) >= 4 and w.isascii()}
-        return sorted(ws, key=lambda w: (-freq.get(w, 0), -len(w)))[:2]
-    name = title[:80] if title else "this book"
-    qs = [f"What is the main idea of {name}?"]
-    for i, idea in enumerate(ideas):
-        kw = keywords(idea)
-        if not kw: continue
-        phrase = " and ".join(kw)
-        qs.append([f"What does the book say about {phrase}?",
-                   f"Why is {kw[0]} important in this book?",
-                   f"What can you learn about {phrase} from this book?",
-                   f"What example does the book give about {phrase}?"][i % 4])
-    for q in (f"What is the most important lesson you learned from {name}?",
-              "Which idea in this book do you want to remember, and why?",
-              "What would you tell a friend about this book?"):
-        if len(qs) >= 5: break
-        if q not in qs: qs.append(q)
-    return qs[:5]
-def book_summary(r):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    fmt, pages = (r["format"] or "").lower(), r["pages"] or 0
-    out = {"title": title, "author": author, "short_summary": "",
-           "important_lines": [], "key_ideas": [], "difficult_words": [],
-           "questions": [], "honest_note": "", "word_count": 0}
-    if fmt in AUDIO_EXTS:
-        out["honest_note"] = ("This is an audiobook, so there is no book text to summarize "
-            "offline. Import the same book as EPUB, PDF, TXT or DOCX to make a summary.")
-        return out
-    text = _summary_book_text(r).lstrip()
-    if title and text.lower().startswith(title.lower()):
-        text = text[len(title):].lstrip(" \n:-")  # title drawn on the first page
-    out["word_count"] = len(text.split())
-    if not out["word_count"]:
-        out["honest_note"] = ("No readable text was found in this book. It may be a scanned "
-            "book (pictures of pages) or its text could not be extracted, so no summary "
-            "was made — nothing here is guessed.")
-        return out
-    sentences = _summary_sentences(text)
-    if not sentences:
-        out["honest_note"] = (f"Text was found ({out['word_count']} words), but no clean "
-            "complete sentences could be read from it, so no summary was made — "
-            "nothing here is guessed.")
-        return out
-    freq = Counter(w for s in sentences for w in _summary_content_words(s["text"]))
-    title_words = set(_summary_content_words(title))
-    for s in sentences:
-        words, uniq = s["text"].split(), set(_summary_content_words(s["text"]))
-        s["words"] = uniq
-        position = 0.7 if s["frac"] < 0.08 or s["frac"] > 0.92 else \
-            0.35 if s["frac"] < 0.2 or s["frac"] > 0.8 else 0.0
-        length = 0.5 if 10 <= len(words) <= 30 else 0.2 if 7 <= len(words) <= 40 else -0.3
-        s["score"] = (sum(math.log1p(freq[w]) for w in uniq) / math.sqrt(max(1, len(words)))
-                      + position + length + min(0.6, 0.2 * len(uniq & title_words)))
-    # Diverse top sentences (MMR): a near-copy of an already chosen sentence
-    # is penalised, so the summary covers the book instead of repeating itself.
-    pool, rest = [], list(sentences)
-    while rest and len(pool) < min(20, len(sentences)):
-        def mmr(s):
-            overlap = max((len(s["words"] & p["words"]) / max(1, len(s["words"] | p["words"]))
-                           for p in pool), default=0.0)
-            return s["score"] - 1.2 * overlap
-        best = max(rest, key=mmr); pool.append(best); rest.remove(best)
-    n = min(len(pool), 8 if out["word_count"] > 3000 else 6 if out["word_count"] > 800 else 5)
-    chosen = sorted(pool[:n], key=lambda s: s["index"])  # original order
-    out["short_summary"] = " ".join(s["text"] for s in chosen)
-    out["important_lines"] = [{"text": s["text"],
-                               "location": _summary_location(fmt, pages, s["frac"])}
-                              for s in pool[:6]]
-    idea_src = pool[n:n + 5] if len(sentences) >= 15 and len(pool) >= n + 5 else pool[:5]
-    ideas = []
-    for s in idea_src + pool:  # fill up to 5 from the pool if needed
-        short = _summary_shorten(s["text"])
-        if short not in ideas: ideas.append(short)
-        if len(ideas) >= 5: break
-    out["key_ideas"] = ideas[:5]
-    out["difficult_words"] = _summary_difficult_words(text, title, author)
-    out["questions"] = _summary_questions(title, out["key_ideas"], freq)
-    out["honest_note"] = ("Made offline from the book's own sentences, so it uses the "
-        "author's words and may miss some ideas. Locations are approximate.")
-    if out["word_count"] < 300:
-        out["honest_note"] += (f" Only {out['word_count']} words of text were found, "
-                               "so this summary is based on that small part.")
-    return out
-
 def dashboard(c):
     books = c.execute("SELECT * FROM books").fetchall()
     today = kabul_today()
@@ -2095,6 +1955,13 @@ def _meta_score(query_title, query_author, cand):
     import math as _math
     score += min(30, 6 * _math.log10(1 + (cand.get("popularity") or 0)))
     if re.search(r"(?i)summary|workbook|study guide|analysis of", cand.get("title") or ""): score -= 40
+    # Prefer the English edition (the library is for English readers);
+    # a Pashto/Urdu/Hindi-script search keeps its own language instead.
+    if not re.search(r"[\u0600-\u06ff\u0900-\u097f]", query_title or ""):
+        lang = _LANG_NAMES.get(str(cand.get("language") or "").strip().lower(),
+                               str(cand.get("language") or "").strip().title())
+        if lang == "English": score += 14
+        elif lang: score -= 14
     return score
 def _pick_isbn(isbns):
     clean = [re.sub(r"[^0-9Xx]", "", str(i)) for i in (isbns or [])]
@@ -2138,6 +2005,7 @@ def _offline_candidates(c, title, author, isbn):
                 cand["score"] = _meta_score(title, author, cand)
             if cand["score"] >= 25:
                 cand.update({"cover_url":"", "source":"Your library (offline)",
+                             "book_id": r["id"],
                              "cover_book_id": r["id"] if r["cover_name"] else None,
                              "shelves": shelf_map.get(r["id"], [])})
                 out.append(cand)
@@ -2151,7 +2019,7 @@ def _openlibrary_candidates(title, author, isbn):
     else:
         url = f"{base}/search.json?q={urlquote((title + ' ' + author).strip())}&limit=10"
     url += "&fields=title,subtitle,author_name,first_publish_year,publish_year,isbn,publisher,language,subject,cover_i,first_sentence,key"
-    data = _fetch_json(url, timeout=8)
+    data = _fetch_json_retry(url, timeout=8)
     out = []
     for d in (data.get("docs") or [])[:8]:
         langs = d.get("language") or []
@@ -2171,7 +2039,7 @@ def _openlibrary_candidates(title, author, isbn):
     for cand in out[:3]:
         if cand["description"] or not cand.get("_key"): continue
         try:
-            w = _fetch_json(base + cand["_key"] + ".json", timeout=5)
+            w = _fetch_json_retry(base + cand["_key"] + ".json", timeout=5)
             desc = w.get("description") or ""
             if isinstance(desc, dict): desc = desc.get("value","")
             if desc: cand["description"] = re.sub(r"\s+", " ", str(desc)).strip()[:1500]
@@ -2187,7 +2055,7 @@ def _googlebooks_candidates(title, author, isbn):
         q = f"isbn:{isbn}"
     else:
         q = f'"{title}"' + (f" {author}" if author else "")
-    data = _fetch_json(f"{base}/volumes?q={urlquote(q)}&maxResults=8&printType=books", timeout=8)
+    data = _fetch_json_retry(f"{base}/volumes?q={urlquote(q)}&maxResults=8&printType=books", timeout=8)
     out = []
     for item in (data.get("items") or [])[:8]:
         v = item.get("volumeInfo") or {}
@@ -2211,21 +2079,32 @@ def metadata_search(c, title, author, isbn):
     if not title and not isbn:
         raise ApiError(400, "Write the book name first, then press Fill automatically.")
     candidates = _offline_candidates(c, title, author, isbn)
-    online = False; online_error = ""
-    if os.environ.get("LUMEN_METADATA_OFFLINE") == "1":
-        online_error = "offline"
+    online = False; cached = False; queued = False; online_error = ""
+    cache_key = _metadata_cache_key(title, author, isbn)
+    cached_cands = _metadata_cache_get(c, cache_key)
+    if cached_cands is not None:
+        cached = True
+        candidates += cached_cands
+    elif os.environ.get("LUMEN_METADATA_OFFLINE") == "1":
+        online_error = "offline"; queued = True
     else:
         from concurrent.futures import ThreadPoolExecutor
+        online_cands = []
         with ThreadPoolExecutor(max_workers=2) as ex:
             futs = [ex.submit(_openlibrary_candidates, title, author, isbn),
                     ex.submit(_googlebooks_candidates, title, author, isbn)]
             for f in futs:
                 try:
-                    got = f.result(timeout=12)
+                    got = f.result(timeout=20)
                     if got is not None: online = True
-                    candidates += got or []
+                    online_cands += got or []
                 except Exception as e:
                     online_error = str(e)[:120]
+        if online:
+            _metadata_cache_put(c, cache_key, online_cands)
+            candidates += online_cands
+        else:
+            queued = True  # no internet: caller queues the book for later
     # Dedupe by ISBN or title+author, merging missing fields (e.g. a Google
     # Books description into the Open Library match with the better cover).
     # Cap before the O(n^2) merge: a 300-book library of similar titles
@@ -2266,16 +2145,19 @@ def metadata_search(c, title, author, isbn):
             merged[key] = cand
     out = sorted(merged.values(), key=lambda x: -x["score"])[:8]
     for cand in out: cand.pop("score", None)
-    if out and not online:
+    if cached and out:
+        msg = "Found from saved online results on this computer. Tap the correct book and the form fills automatically."
+    elif out and not online:
         msg = "Offline matches from free books and your library. Connect to internet for more books."
-    elif not out and not online:
+    elif not out and queued:
         msg = ("No offline match for this book. Connect to internet once and press "
                "Fill automatically — author, year, description and cover will be found for you.")
     elif not out:
         msg = "No match found online. Check the book name spelling, or write the ISBN and try again."
     else:
         msg = "Tap the correct book and the form fills automatically. Check it, then press Save."
-    return {"candidates": out, "online": online, "message": msg}
+    return {"candidates": out, "online": online, "cached": cached,
+            "queued": queued, "message": msg}
 def download_cover_url(url):
     """Download a candidate cover (Open Library / Google Books only)."""
     from urllib.parse import urlparse as _up
@@ -2493,6 +2375,10 @@ _UNKNOWN_VALUES = {"unknown", "unknown author", "unknown title", "untitled", "un
 def _is_weak_value(field, value):
     v = clean_meta_text(value)
     if not v: return True
+    if field == "year":  # digits only: check before the garble test
+        return not (re.fullmatch(r"\d{4}", v) and 1000 <= int(v) <= 2100)
+    if field == "isbn":
+        return len(re.sub(r"[^0-9Xx]", "", v)) not in (10, 13)
     low = v.lower().strip(" ._-")
     if low in _UNKNOWN_VALUES or _is_garbled(v): return True
     if "voxelyraa" in low: return True
@@ -2502,11 +2388,6 @@ def _is_weak_value(field, value):
         if re.match(r"^\s*(0\d{2}\s+|\d{1,3}\s*[-._)]\s+)", v): return True
         if re.search(r"(?i)\b(hindi|urdu|pashto|dari)\s+(summary|meaning|translation)\b", v): return True
     if field == "author" and low in ("narrator", "various", "various authors"): return True
-    if field == "year":
-        return not (re.fullmatch(r"\d{4}", v) and 1000 <= int(v) <= 2100)
-    if field == "isbn":
-        d = re.sub(r"[^0-9Xx]", "", v)
-        return len(d) not in (10, 13)
     return False
 def _normalize_genre(s):
     t = clean_meta_text(s)
@@ -2641,14 +2522,25 @@ def organize_preview(c, book_id):
                      ctx["meta_author"] or ctx["filename_author"])
     search_isbn = cur["isbn"] if not _is_weak_value("isbn", cur["isbn"]) else meta.get("isbn", "")
     candidate = None
+    online_status = "not-needed"
+    _search_queued = False
     # Already-complete books need no online search (bulk organize stays fast
-    # offline): every field decent, cover present, no known-title rename, no
-    # wrong-language fix and no Thinking-with-Type section change pending.
+    # offline): name/author/genre/language decent, real cover present, on a
+    # shelf, no known-title rename and no wrong-language fix pending.
+    _shelves_now = [x["name"] for x in c.execute(
+        "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?",
+        (book_id,))]
+    _has_cover = bool(r["cover_name"]) and os.path.isfile(os.path.join(FILES_DIR, r["cover_name"]))
+    _needs_important = (any(_is_weak_value(f, cur[f])
+                            for f in ("title", "author", "genre", "language"))
+                        or not _has_cover or not _shelves_now
+                        or bool(known and cur["title"] != known["title"])
+                        or (_normalize_language(cur["language"]) == "Dutch"
+                            and ctx["detected_language"] == "English"))
     _complete = ((not known or cur["title"] == known["title"])
                  and (not ctx["thinking_with_type"] or cur["genre"] == "Design")
                  and all(not _is_weak_value(f, cur[f]) for f in cur)
-                 and bool(r["cover_name"])
-                 and os.path.isfile(os.path.join(FILES_DIR, r["cover_name"]))
+                 and _has_cover and bool(_shelves_now)
                  and not (_normalize_language(cur["language"]) == "Dutch"
                           and ctx["detected_language"] == "English")
                  and ctx["detected_language"] in ("", _normalize_language(cur["language"])))
@@ -2658,22 +2550,35 @@ def organize_preview(c, book_id):
         try:
             result = metadata_search(c, search_title, search_author, search_isbn)
             top = (result.get("candidates") or [None])[0]
-            if top:
-                score = _meta_score(normalize_search_title(search_title), search_author, top)
-                if search_isbn and top.get("isbn") and \
-                        re.sub(r"[^0-9Xx]", "", top["isbn"]) == re.sub(r"[^0-9Xx]", "", search_isbn):
-                    score = max(score, 120)
-                if re.search(r"(?i)summary|workbook|study guide|analysis of", top.get("title") or "") \
-                        and not re.search(r"(?i)summary|workbook", search_title):
-                    score = 0  # a summary edition is not the book itself
-                if score >= 60:
-                    candidate = top
-                    notes.append(f"Metadata match: {clean_meta_text(top.get('title'))}"
-                                 f" ({top.get('source') or 'metadata'}).")
-            if not candidate:
+            # The book matching only itself in the library fills nothing:
+            # it is not a real match (a merged online+library candidate is).
+            if top and int(top.get("book_id") or top.get("cover_book_id") or 0) == int(book_id) and \
+                    (top.get("source") or "") == "Your library (offline)":
+                top = None
+            if top and _strong_metadata_match(search_title, search_author,
+                                              search_isbn, top):
+                candidate = top
+                notes.append(f"Metadata match: {clean_meta_text(top.get('title'))}"
+                             f" ({top.get('source') or 'metadata'}).")
+            if candidate:
+                online_status = ("cached" if result.get("cached") else
+                                 "online" if result.get("online") else "offline")
+            elif result.get("queued"):
+                _search_queued = True
+                online_status = "offline"
+                notes.append("No internet now; only file information was used.")
+            else:
+                online_status = "no-match"
                 notes.append("No strong metadata match found; only file information was used.")
         except Exception:
+            _search_queued = True
+            online_status = "offline"
             notes.append("Metadata search was not available; only file information was used.")
+    elif _needs_important:
+        _search_queued = True
+        online_status = "offline"
+        notes.append("The book name is missing or garbled, so this book is "
+                     "queued: fix the name in Edit, then run Auto-Organize again.")
     cand = candidate or {}
     proposed = {}
     # title / author: known canonical, then strong candidate, then file
@@ -2768,12 +2673,26 @@ def organize_preview(c, book_id):
         notes.append("Cover will be made from the first PDF page by the app.")
     else:
         notes.append("No cover found for this book.")
+    # Queue only when something important is still missing after this
+    # plan (name/author/genre/language, cover, shelf) and the online
+    # search could not run. A book fixed from its own file is done.
+    _final = {**cur, **changes}
+    _still_missing = (any(_is_weak_value(f, _final[f])
+                          for f in ("title", "author", "genre", "language"))
+                      or (not _has_cover and cover["kind"] == "none")
+                      or (not book_shelves and not shelves_add))
+    queued = bool(_search_queued and _still_missing)
+    if queued:
+        online_status = "offline-queued"
+        notes.append("This book is queued: connect to internet and press "
+                     "Resume or Retry to finish it.")
     skip_reason = ""
-    if not changes and not shelves_add and cover["kind"] == "none":
+    if not changes and not shelves_add and cover["kind"] == "none" and not queued:
         skip_reason = "Already organized — nothing to change."
     return {"id": int(book_id), "current_title": cur["title"], "changes": changes,
             "cover": cover, "shelves_add": shelves_add, "notes": notes,
-            "skip_reason": skip_reason}
+            "skip_reason": skip_reason, "queued": queued,
+            "needs_online": queued, "online_status": online_status}
 
 def organize_apply(c, book_id, plan):
     """Apply an approved preview plan, revalidating every item against the
@@ -2898,11 +2817,14 @@ def organize_apply(c, book_id, plan):
         skipped.append("cover: first PDF page will be rendered by the app")
     elif kind != "none":
         skipped.append(f"cover: unknown cover kind {kind}")
+    queued = any(x.startswith("cover: online cover could not be downloaded")
+                 for x in skipped)
     if changed:
         log_activity(c, f"Auto-organized “{cur['title']}”")
     c.commit()
     r2 = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
-    return {"book": book_dict(c, r2), "changed": changed, "skipped": skipped}
+    return {"book": book_dict(c, r2), "changed": changed, "skipped": skipped,
+            "queued": queued}
 
 # ---------- resumable Auto-Organize job (1,000+ books) ----------
 # State lives in SQLite, so closing the app / restarting the computer does
@@ -2919,23 +2841,18 @@ def _ensure_job_tables(c):
         CREATE TABLE IF NOT EXISTS organize_job(id INTEGER PRIMARY KEY CHECK(id=1),
           status TEXT DEFAULT 'idle', total INTEGER DEFAULT 0, done INTEGER DEFAULT 0,
           failed INTEGER DEFAULT 0, started TEXT DEFAULT '', updated TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS summary_jobs(book_id INTEGER PRIMARY KEY,
-          mode TEXT DEFAULT 'extractive', status TEXT DEFAULT 'idle',
-          total_chunks INTEGER DEFAULT 0, done_chunks INTEGER DEFAULT 0,
-          chunk_summaries TEXT DEFAULT '[]', final_text TEXT DEFAULT '',
-          error TEXT DEFAULT '', updated TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS saved_summaries(id INTEGER PRIMARY KEY,
-          book_id INTEGER, mode TEXT DEFAULT 'extractive', text TEXT DEFAULT '',
-          created_at TEXT DEFAULT '', updated_at TEXT DEFAULT '',
-          UNIQUE(book_id, mode));
+        CREATE TABLE IF NOT EXISTS metadata_cache(cache_key TEXT PRIMARY KEY,
+          candidates TEXT DEFAULT '[]', fetched_at REAL DEFAULT 0);
         """)
 def _organize_counts(c):
     total = c.execute("SELECT COUNT(*) n FROM books").fetchone()["n"]
     row = c.execute("""SELECT
         SUM(CASE WHEN s.status='done' THEN 1 ELSE 0 END) done,
-        SUM(CASE WHEN s.status='failed' THEN 1 ELSE 0 END) failed
+        SUM(CASE WHEN s.status='failed' THEN 1 ELSE 0 END) failed,
+        SUM(CASE WHEN s.status='queued' THEN 1 ELSE 0 END) queued
         FROM books b LEFT JOIN organize_state s ON s.book_id=b.id""").fetchone()
-    return int(total or 0), int(row["done"] or 0), int(row["failed"] or 0)
+    return (int(total or 0), int(row["done"] or 0),
+            int(row["failed"] or 0), int(row["queued"] or 0))
 def _organize_job_row(c):
     _ensure_job_tables(c)
     r = c.execute("SELECT * FROM organize_job WHERE id=1").fetchone()
@@ -2946,18 +2863,19 @@ def _organize_job_row(c):
     return r
 def organize_job_dict(c):
     r = _organize_job_row(c)
-    total, done, failed = _organize_counts(c)
+    total, done, failed, queued = _organize_counts(c)
     remaining = max(0, total - done)
+    pending = max(0, remaining - failed - queued)
     status = r["status"] or "idle"
-    if status in ("running", "paused") and total and remaining == 0:
+    if status in ("running", "paused", "waiting") and remaining == 0:
         status = "done"
     return {"status": status, "total": total, "done": done, "failed": failed,
-            "remaining": remaining,
+            "queued": queued, "pending": pending, "remaining": remaining,
             "percent": round(done * 100.0 / total, 1) if total else 100.0,
             "started": r["started"] or "", "updated": r["updated"] or ""}
 def _organize_job_save(c, status=None, started=None):
     r = _organize_job_row(c)
-    total, done, failed = _organize_counts(c)
+    total, done, failed, _queued = _organize_counts(c)
     c.execute("""UPDATE organize_job SET status=?, total=?, done=?, failed=?,
                  started=?, updated=? WHERE id=1""",
               (status or r["status"] or "idle", total, done, failed,
@@ -2968,22 +2886,44 @@ def organize_job_start(c, restart=False):
     _organize_job_row(c)
     if restart:
         c.execute("DELETE FROM organize_state"); c.commit()
+    else:
+        # Starting again retries books that were queued while offline;
+        # done books stay skipped and failed books wait for Retry.
+        c.execute("UPDATE organize_state SET status='pending' WHERE status='queued'")
+        c.commit()
     job = organize_job_dict(c)
     started = now_iso() if restart or job["status"] in ("idle", "done", "cancelled") \
         else (job["started"] or now_iso())
-    status = "done" if job["total"] and job["remaining"] == 0 else "running"
-    if not job["total"]:
+    if job["remaining"] == 0:
         status = "done"
+    elif job["pending"] == 0:
+        status = "waiting"  # only failed books left: press Retry failed
+    else:
+        status = "running"
     job = _organize_job_save(c, status=status, started=started)
     return {"job": job, "remaining": job["remaining"], "percent": job["percent"]}
 def organize_job_control(c, action):
     job = organize_job_dict(c)
     if action == "pause":
-        status = "paused" if job["status"] == "running" else job["status"]
+        status = "paused" if job["status"] in ("running", "waiting") else job["status"]
     elif action == "cancel":
         status = job["status"] if job["status"] == "done" else "cancelled"
-    elif action == "resume":
-        status = "done" if job["remaining"] == 0 and job["total"] else "running"
+    elif action in ("resume", "retry"):
+        # Resume retries the offline queue; Retry also retries failures.
+        if action == "retry":
+            c.execute("UPDATE organize_state SET status='pending' "
+                      "WHERE status IN ('failed','queued')")
+        else:
+            c.execute("UPDATE organize_state SET status='pending' "
+                      "WHERE status='queued'")
+        c.commit()
+        job = organize_job_dict(c)
+        if job["remaining"] == 0:
+            status = "done"
+        elif job["pending"] == 0:
+            status = "waiting"
+        else:
+            status = "running"
     else:
         raise ApiError(400, "Unknown organize job action.")
     job = _organize_job_save(c, status=status,
@@ -2998,16 +2938,19 @@ def organize_job_step(c, limit=5):
     if job["status"] == "running":
         rows = c.execute("""SELECT b.id FROM books b
             LEFT JOIN organize_state s ON s.book_id=b.id
-            WHERE s.book_id IS NULL OR s.status IN ('pending','failed')
-            ORDER BY CASE WHEN s.status='failed' THEN 1 ELSE 0 END, b.id
-            LIMIT ?""", (limit,)).fetchall()
+            WHERE s.book_id IS NULL OR s.status='pending'
+            ORDER BY b.id LIMIT ?""", (limit,)).fetchall()
         for row in rows:
             bid = int(row["id"])
             try:
                 plan = organize_preview(c, bid)
                 applied = organize_apply(c, bid, plan)
                 changes = list(applied.get("changed") or [])
-                status = "done"  # done even when nothing needed changing
+                if plan.get("queued") or applied.get("queued"):
+                    status = "queued"  # offline: finish this book later
+                    changes.append("queued: waiting for internet")
+                else:
+                    status = "done"  # done even when nothing needed changing
             except Exception as e:
                 changes = [f"error: {getattr(e, 'msg', e)}"]
                 status = "failed"
@@ -3019,1438 +2962,15 @@ def organize_job_step(c, limit=5):
             c.commit()  # every book is saved before the next: crash-safe
             results.append({"id": bid, "status": status, "changes": changes})
         job = organize_job_dict(c)
-        status = "done" if job["remaining"] == 0 else "running"
+        if job["remaining"] == 0:
+            status = "done"
+        elif job["pending"] == 0:
+            status = "waiting"  # only queued/failed books remain
+        else:
+            status = "running"
         job = _organize_job_save(c, status=status)
     return {"job": job, "remaining": job["remaining"], "percent": job["percent"],
             "processed": [r["id"] for r in results], "results": results}
-
-# ---------- AI summary settings (key stays on this computer only) ----------
-# The API key lives in data/ai_settings.json (chmod 600), never in the
-# database, settings table, backup zip, transfer file or any API response
-# (only a masked form is returned). Backups zip only lumen.db + data/files,
-# and make_backup also explicitly skips a stray ai_settings.json.
-AI_PROVIDERS = ("gemini", "openai", "local")
-_AI_DEFAULTS = {
-    "gemini": {"model": "gemini-2.0-flash",
-               "base_url": "https://generativelanguage.googleapis.com"},
-    "openai": {"model": "gpt-4o-mini", "base_url": "https://api.openai.com/v1"},
-    "local": {"model": "", "base_url": "http://127.0.0.1:11434/v1"},
-}
-def _ai_settings_path():
-    return os.environ.get("LUMEN_AI_SETTINGS_PATH") or \
-        os.path.join(DATA_DIR, "ai_settings.json")
-def ai_settings_load():
-    s = {"provider": "local", "model": "", "base_url": "", "api_key": ""}
-    try:
-        with open(_ai_settings_path(), encoding="utf-8") as fh:
-            raw = json.load(fh)
-        if isinstance(raw, dict):
-            for k in s:
-                if isinstance(raw.get(k), str): s[k] = raw[k].strip()
-        if s.get("api_key"):
-            try: os.chmod(_ai_settings_path(), 0o600)
-            except OSError: pass
-    except Exception:
-        pass
-    if s["provider"] not in AI_PROVIDERS: s["provider"] = "local"
-    if s["provider"] == "local": s["api_key"] = ""
-    return s
-def ai_settings_public(s=None):
-    s = s or ai_settings_load()
-    key = s.get("api_key") or ""
-    return {"provider": s["provider"], "model": s.get("model") or "",
-            "base_url": s.get("base_url") or "",
-            "api_key": "", "has_api_key": bool(key),
-            "api_key_masked": ("••••" + key[-4:]) if len(key) >= 4 else
-                              ("••••" if key else "")}
-def ai_settings_save(data):
-    data = data if isinstance(data, dict) else {}
-    s = ai_settings_load()
-    provider = str(data.get("provider") or s["provider"]).strip().lower()
-    if provider not in AI_PROVIDERS:
-        raise ApiError(400, "Choose Gemini, OpenAI, or a local AI (Ollama / LM Studio).")
-    s["provider"] = provider
-    if "model" in data:
-        s["model"] = str(data.get("model") or "").strip()[:200]
-    if "base_url" in data:
-        base = str(data.get("base_url") or "").strip().rstrip("/")[:500]
-        if base:
-            p = urlparse(base)
-            if p.scheme not in ("http", "https") or not p.netloc:
-                raise ApiError(400, "The AI address must start with http:// or https://.")
-        s["base_url"] = base
-    if data.get("clear_api_key"):
-        s["api_key"] = ""
-    elif "api_key" in data:
-        key = str(data.get("api_key") or "").strip()
-        # Blank or the masked placeholder means "keep the saved key".
-        if key and "•" not in key and set(key) != {"*"}:
-            s["api_key"] = key[:500]
-    if provider == "local":
-        s["api_key"] = ""  # local AI on this computer needs no key
-    path = _ai_settings_path()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(s, fh)
-    except Exception:
-        try: os.remove(tmp)
-        except OSError: pass
-        raise
-    os.replace(tmp, path)
-    try: os.chmod(path, 0o600)
-    except OSError: pass
-    return ai_settings_public(s)
-def _ai_effective(data=None, force_local=False):
-    """Saved settings merged with an optional unsaved override (test-before-
-    save), with provider defaults filled in. Env base-URL overrides exist
-    for tests / self-hosted gateways: LUMEN_AI_BASE_URL (OpenAI/local),
-    LUMEN_GEMINI_BASE_URL (Gemini)."""
-    s = ai_settings_load()
-    if isinstance(data, dict):
-        for k in ("provider", "model", "base_url"):
-            if data.get(k):
-                s[k] = str(data[k]).strip()
-        key = str(data.get("api_key") or "").strip()
-        if key and "•" not in key and set(key) != {"*"}:
-            s["api_key"] = key
-    if force_local:
-        keep_base = s["base_url"] if s["provider"] == "local" else ""
-        keep_model = s["model"] if s["provider"] == "local" else ""
-        s = {"provider": "local", "model": keep_model,
-             "base_url": keep_base, "api_key": ""}
-    if s["provider"] not in AI_PROVIDERS: s["provider"] = "local"
-    d = _AI_DEFAULTS[s["provider"]]
-    s["model"] = s.get("model") or d["model"]
-    s["base_url"] = (s.get("base_url") or d["base_url"]).rstrip("/")
-    env_base = os.environ.get("LUMEN_GEMINI_BASE_URL") if s["provider"] == "gemini" \
-        else os.environ.get("LUMEN_AI_BASE_URL")
-    if env_base: s["base_url"] = env_base.rstrip("/")
-    if s["provider"] == "local": s["api_key"] = ""
-    return s
-def _ai_http_json(url, payload, headers, timeout, key=""):
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", **headers}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:400]
-        if key: detail = detail.replace(key, "***")
-        raise ApiError(400, f"The AI service refused the request (HTTP {e.code}). "
-                            f"Check the model name and API key. {detail}".strip())
-    except Exception as e:
-        raise ApiError(400, "Could not reach the AI service. Check your internet, "
-                            "or that Ollama / LM Studio is running on this computer, "
-                            f"then try again. ({e})")
-def ai_call(prompt, settings=None, timeout=90):
-    """One prompt -> text. Gemini generateContent, or OpenAI-compatible
-    /chat/completions (OpenAI, Ollama, LM Studio and friends)."""
-    s = settings or _ai_effective()
-    provider, model, base, key = s["provider"], s["model"], s["base_url"], s.get("api_key") or ""
-    if not model:
-        raise ApiError(400, "Write the AI model name first (for example the model "
-                            "you downloaded in Ollama or LM Studio).")
-    host = (urlparse(base).hostname or "").lower()
-    if provider in ("gemini", "openai") and not key and host not in ("127.0.0.1", "localhost"):
-        raise ApiError(400, "Online AI needs your API key (Settings → "
-                            "Online AI). The key is optional: Offline AI "
-                            "and Offline extractive work without any key.")
-    if provider == "gemini":
-        url = f"{base}/v1beta/models/{urlquote(model, safe='-._')}:generateContent"
-        payload = {"contents": [{"parts": [{"text": prompt}]}],
-                   "generationConfig": {"temperature": 0.3, "maxOutputTokens": 8192}}
-        headers = {"x-goog-api-key": key} if key else {}
-        data = _ai_http_json(url, payload, headers, timeout, key)
-        parts = (((data.get("candidates") or [{}])[0].get("content") or {})
-                 .get("parts") or [])
-        text = "".join(p.get("text") or "" for p in parts if isinstance(p, dict)).strip()
-    else:
-        url = base if base.endswith("/chat/completions") else base + "/chat/completions"
-        payload = {"model": model, "temperature": 0.3,
-                   "messages": [{"role": "user", "content": prompt}]}
-        headers = {"Authorization": f"Bearer {key}"} if key else {}
-        data = _ai_http_json(url, payload, headers, timeout, key)
-        msg = ((data.get("choices") or [{}])[0].get("message") or {})
-        content = msg.get("content")
-        if isinstance(content, list):
-            text = "".join(p.get("text") or "" for p in content
-                           if isinstance(p, dict)).strip()
-        else:
-            text = str(content or "").strip()
-    if not text:
-        raise ApiError(400, "The AI service answered with an empty summary. "
-                            "Try again, or check the model name.")
-    return text
-def ai_test(data=None):
-    s = _ai_effective(data if isinstance(data, dict) else None)
-    reply = ai_call("Reply with exactly this one word: OK", settings=s, timeout=60)
-    return {"ok": True, "provider": s["provider"], "model": s["model"],
-            "reply": reply[:200]}
-
-
-# ---------- offline AI (Qwen3-0.6B via llama.cpp, downloaded on demand) ----------
-# The model weights are NOT in the installer/zip. They are downloaded only
-# when the user taps Download in Settings, into DATA_DIR/models/, with
-# resume (HTTP Range), pause, and SHA-256 verification before use. The
-# llama.cpp runtime (llama-server) is bundled by the desktop package in
-# extraResources llama/ (scripts/fetch-llama.js); it is found via
-# LUMEN_LLAMA_SERVER / LUMEN_LLAMA_DIR, beside the app payload (../llama),
-# or PATH. Inference is a llama-server subprocess on 127.0.0.1 only, with
-# a 4096-token context, stopped after an idle period and at exit.
-# Qwen/Qwen3-0.6B is Apache-2.0; this GGUF quant is by bartowski.
-OFFLINE_AI_MODEL = {
-    "name": "Qwen3-0.6B (Q4_K_M)",
-    "file": "Qwen_Qwen3-0.6B-Q4_K_M.gguf",
-    "size": 484220320,
-    "sha256": "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14",
-    "ram_mb": 1536,
-    "license": "Apache-2.0",
-    "source": "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF",
-    "url": ("https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/"
-            "60b85c0e3d8fe0f6474f406922a26d12aca4550d/"
-            "Qwen_Qwen3-0.6B-Q4_K_M.gguf"),
-}
-def _offline_ai_spec():
-    """Model spec; env overrides exist for tests / mirrors only."""
-    s = dict(OFFLINE_AI_MODEL)
-    if os.environ.get("LUMEN_OFFLINE_AI_URL"):
-        s["url"] = os.environ["LUMEN_OFFLINE_AI_URL"]
-    if os.environ.get("LUMEN_OFFLINE_AI_FILE"):
-        s["file"] = os.path.basename(os.environ["LUMEN_OFFLINE_AI_FILE"])
-    for env, key in (("LUMEN_OFFLINE_AI_SIZE", "size"),):
-        try:
-            if os.environ.get(env): s[key] = int(os.environ[env])
-        except ValueError: pass
-    if os.environ.get("LUMEN_OFFLINE_AI_SHA256"):
-        s["sha256"] = os.environ["LUMEN_OFFLINE_AI_SHA256"].strip().lower()
-    return s
-def _offline_ai_dir():
-    return os.environ.get("LUMEN_MODELS_DIR") or os.path.join(DATA_DIR, "models")
-def _offline_ai_paths():
-    spec = _offline_ai_spec()
-    d = _offline_ai_dir()
-    return os.path.join(d, spec["file"]), os.path.join(d, spec["file"] + ".part")
-_OFFLINE_AI_LOCK = threading.RLock()
-_OFFLINE_AI = {"state": "", "error": "", "thread": None,
-               "pause": False, "cancel": False}
-def _file_size(path):
-    try: return os.path.getsize(path)
-    except OSError: return 0
-def offline_ai_status():
-    spec = _offline_ai_spec()
-    final, part = _offline_ai_paths()
-    total = int(spec["size"])
-    with _OFFLINE_AI_LOCK:
-        state, error = _OFFLINE_AI["state"], _OFFLINE_AI["error"]
-        thread = _OFFLINE_AI["thread"]
-    alive = bool(thread and thread.is_alive())
-    final_size, part_size = _file_size(final), _file_size(part)
-    if alive and state in ("downloading", "paused", "verifying"):
-        downloaded = total if state == "verifying" else min(part_size, total)
-    elif final_size == total and total:
-        state, downloaded, error = "ready", total, ""
-    elif final_size:
-        state, downloaded = "error", final_size
-        error = error or ("The downloaded model file is incomplete or "
-                          "damaged. Delete it and download again.")
-    elif part_size:
-        # A leftover .part (e.g. app was closed) can always be resumed.
-        state, downloaded = ("paused" if state != "error" else "error"), \
-            min(part_size, total)
-    elif state == "error" and error:
-        state, downloaded = "error", 0
-    else:
-        state, downloaded, error = "not_downloaded", 0, ""
-    return {"state": state, "downloaded": int(downloaded), "total": total,
-            "percent": round(100.0 * downloaded / total, 1) if total else 0.0,
-            "error": error or "",
-            "model": {"name": spec["name"], "file": spec["file"],
-                      "size": total, "ram_mb": spec["ram_mb"],
-                      "license": spec["license"], "source": spec["source"]}}
-def _offline_ai_set(state=None, error=None):
-    with _OFFLINE_AI_LOCK:
-        if state is not None: _OFFLINE_AI["state"] = state
-        if error is not None: _OFFLINE_AI["error"] = error
-def _sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for block in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
-def _offline_ai_verify_and_finish(part, final, spec):
-    _offline_ai_set("verifying", "")
-    if _file_size(part) != int(spec["size"]):
-        raise ApiError(400, "The download is incomplete. Press Resume to "
-                            "continue it.")
-    digest = _sha256_file(part)
-    if spec.get("sha256") and digest.lower() != spec["sha256"].lower():
-        try: os.remove(part)  # corrupt: a resume could never fix it
-        except OSError: pass
-        raise ApiError(400, "The downloaded file did not pass its safety "
-                            "check (SHA-256), so it was removed. "
-                            "Please download it again.")
-    os.replace(part, final)  # atomic: ready only ever means verified
-    _offline_ai_set("ready", "")
-def _offline_ai_download_worker():
-    spec = _offline_ai_spec()
-    final, part = _offline_ai_paths()
-    total = int(spec["size"])
-    try:
-        os.makedirs(os.path.dirname(part), exist_ok=True)
-        while True:
-            with _OFFLINE_AI_LOCK:
-                if _OFFLINE_AI["cancel"]: return
-                paused = _OFFLINE_AI["pause"]
-            if paused:
-                _offline_ai_set("paused", "")
-                time.sleep(0.25)
-                continue
-            have = _file_size(part)
-            if have > total:
-                os.remove(part); have = 0
-            if have == total and total:
-                _offline_ai_verify_and_finish(part, final, spec)
-                return
-            _offline_ai_set("downloading", "")
-            headers = {"User-Agent": f"AfghanReader/{VERSION}"}
-            if have:
-                headers["Range"] = f"bytes={have}-"
-            req = urllib.request.Request(spec["url"], headers=headers)
-            try:
-                resp = urllib.request.urlopen(req, timeout=60)
-            except urllib.error.HTTPError as e:
-                if e.code == 416 and have == total:
-                    _offline_ai_verify_and_finish(part, final, spec)
-                    return
-                raise
-            with resp:
-                # 200 to a Range request = server ignored it: start over
-                # instead of appending a second copy of the beginning.
-                append = have > 0 and getattr(resp, "status", 200) == 206
-                if have and not append:
-                    have = 0
-                with open(part, "ab" if append else "wb") as fh:
-                    while True:
-                        with _OFFLINE_AI_LOCK:
-                            if _OFFLINE_AI["cancel"]: return
-                            if _OFFLINE_AI["pause"]: break
-                        block = resp.read(131072)
-                        if not block: break
-                        fh.write(block); fh.flush()
-                        have += len(block)
-                        if have > total:
-                            raise ApiError(400, "The download was larger "
-                                                "than expected and was stopped.")
-            with _OFFLINE_AI_LOCK:
-                if _OFFLINE_AI["cancel"]: return
-                if _OFFLINE_AI["pause"]:
-                    _offline_ai_set("paused", "")
-                    continue
-            if _file_size(part) >= total:
-                _offline_ai_verify_and_finish(part, final, spec)
-                return
-            # Short read / connection dropped: keep the .part and let the
-            # user resume exactly where it stopped.
-            raise ApiError(400, "The connection stopped before the download "
-                                "finished. Press Resume to continue from "
-                                "where it stopped.")
-    except ApiError as e:
-        _offline_ai_set("error", e.msg)
-    except Exception as e:
-        _offline_ai_set("error", "Download failed. Check your internet "
-                                 f"and press Resume to continue. ({e})")
-def offline_ai_download_start():
-    status = offline_ai_status()
-    if status["state"] == "ready":
-        return status
-    with _OFFLINE_AI_LOCK:
-        thread = _OFFLINE_AI["thread"]
-        if thread and thread.is_alive():
-            _OFFLINE_AI["pause"] = False
-            _OFFLINE_AI["cancel"] = False
-            if _OFFLINE_AI["state"] == "paused":
-                _OFFLINE_AI["state"] = "downloading"
-            return offline_ai_status()
-        _OFFLINE_AI.update({"state": "downloading", "error": "",
-                            "pause": False, "cancel": False})
-        thread = threading.Thread(target=_offline_ai_download_worker,
-                                  name="offline-ai-download", daemon=True)
-        _OFFLINE_AI["thread"] = thread
-        thread.start()
-    return offline_ai_status()
-def offline_ai_pause():
-    with _OFFLINE_AI_LOCK:
-        thread = _OFFLINE_AI["thread"]
-        if thread and thread.is_alive() and \
-                _OFFLINE_AI["state"] in ("downloading", "paused"):
-            _OFFLINE_AI["pause"] = True
-            _OFFLINE_AI["state"] = "paused"
-    return offline_ai_status()
-def offline_ai_delete():
-    with _OFFLINE_AI_LOCK:
-        thread = _OFFLINE_AI["thread"]
-        _OFFLINE_AI["cancel"] = True
-        _OFFLINE_AI["pause"] = False
-    if thread and thread.is_alive():
-        thread.join(timeout=10)
-    _llama_stop()
-    final, part = _offline_ai_paths()
-    for path in (final, part):
-        try: os.remove(path)
-        except OSError: pass
-    with _OFFLINE_AI_LOCK:
-        _OFFLINE_AI.update({"state": "", "error": "", "thread": None,
-                            "pause": False, "cancel": False})
-    return offline_ai_status()
-def _offline_ai_require_ready():
-    status = offline_ai_status()
-    if status["state"] != "ready":
-        raise ApiError(400, "Offline AI is not downloaded yet. Go to "
-                            "Settings → Offline AI and tap Download "
-                            "(484 MB, one time). After that it works "
-                            "without internet and without any API key.")
-    return _offline_ai_paths()[0]
-
-# --- llama.cpp runtime (llama-server subprocess, localhost only) ---
-_LLAMA_LOCK = threading.RLock()
-_LLAMA = {"proc": None, "port": 0, "last_used": 0.0, "log": None}
-_LLAMA_START_LOCK = threading.Lock()
-def _find_llama_server():
-    names = ("llama-server.exe", "llama-server")
-    env = os.environ.get("LUMEN_LLAMA_SERVER") or ""
-    if env:
-        if os.path.isfile(env): return env
-        for name in names:
-            cand = os.path.join(env, name)
-            if os.path.isfile(cand): return cand
-    dirs = [os.environ.get("LUMEN_LLAMA_DIR") or "",
-            os.path.join(os.path.dirname(ROOT), "llama"),  # beside payload
-            os.path.join(ROOT, "llama"),
-            os.path.join(DATA_DIR, "llama")]
-    for d in dirs:
-        if not d: continue
-        for name in names:
-            cand = os.path.join(d, name)
-            if os.path.isfile(cand): return cand
-    for name in names:
-        found = shutil.which(name)
-        if found: return found
-    return ""
-def _llama_stop():
-    with _LLAMA_LOCK:
-        proc, log = _LLAMA["proc"], _LLAMA["log"]
-        _LLAMA.update({"proc": None, "port": 0, "log": None})
-    if proc and proc.poll() is None:
-        try: proc.terminate()
-        except Exception: pass
-        try: proc.wait(timeout=5)
-        except Exception:
-            try: proc.kill()
-            except Exception: pass
-    if log:
-        try: log.close()
-        except Exception: pass
-atexit.register(_llama_stop)
-def _llama_idle_watch():
-    while True:
-        time.sleep(20)
-        try: idle = float(os.environ.get("LUMEN_LLAMA_IDLE_SECONDS") or 600)
-        except ValueError: idle = 600
-        with _LLAMA_LOCK:
-            proc, last = _LLAMA["proc"], _LLAMA["last_used"]
-        if proc and proc.poll() is None and last and \
-                time.time() - last > max(30, idle):
-            _llama_stop()  # free the ~1.5 GB RAM when not in use
-threading.Thread(target=_llama_idle_watch, name="llama-idle",
-                 daemon=True).start()
-def _llama_health(port, timeout=2):
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health",
-                                    timeout=timeout) as resp:
-            return resp.status == 200
-    except Exception:
-        return False
-def _llama_ensure():
-    """Start llama-server if needed; return its base URL. Serialized so
-    two questions at once cannot kill each other's starting server."""
-    with _LLAMA_START_LOCK:
-        return _llama_ensure_locked()
-def _llama_ensure_locked():
-    model_path = _offline_ai_require_ready()
-    with _LLAMA_LOCK:
-        proc, port = _LLAMA["proc"], _LLAMA["port"]
-        if proc and proc.poll() is None and port and _llama_health(port):
-            _LLAMA["last_used"] = time.time()
-            return f"http://127.0.0.1:{port}"
-        _llama_stop()
-        exe = _find_llama_server()
-        if not exe:
-            raise ApiError(400, "The Offline AI engine (llama.cpp) was not "
-                                "found in this installation. Please update "
-                                "or reinstall Afghan Reader; your books and "
-                                "the downloaded model are kept.")
-        sock = socket.socket(); sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]; sock.close()
-        try: threads = int(os.environ.get("LUMEN_LLAMA_THREADS") or 0)
-        except ValueError: threads = 0
-        if threads <= 0:
-            threads = max(1, min(8, (os.cpu_count() or 4) - 1))
-        os.makedirs(_offline_ai_dir(), exist_ok=True)
-        log = open(os.path.join(_offline_ai_dir(), "llama-server.log"),
-                   "ab", buffering=0)
-        args = [exe, "-m", model_path, "--host", "127.0.0.1",
-                "--port", str(port), "-c", "4096", "-t", str(threads),
-                "--parallel", "1"]
-        try:
-            proc = subprocess.Popen(
-                args, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                cwd=os.path.dirname(exe) or None,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        except Exception as e:
-            log.close()
-            raise ApiError(400, f"Offline AI could not start. ({e})")
-        _LLAMA.update({"proc": proc, "port": port, "log": log,
-                       "last_used": time.time()})
-    deadline = time.time() + 180
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            _llama_stop()
-            raise ApiError(400, "Offline AI stopped while starting. It "
-                                "needs about 1.5 GB of free RAM; close "
-                                "other heavy apps and try again.")
-        if _llama_health(port):
-            with _LLAMA_LOCK: _LLAMA["last_used"] = time.time()
-            return f"http://127.0.0.1:{port}"
-        time.sleep(0.4)
-    _llama_stop()
-    raise ApiError(400, "Offline AI took too long to start. Try again.")
-def _clean_model_text(text):
-    text = re.sub(r"(?is)<think>.*?</think>", "", str(text or ""))
-    text = re.sub(r"(?is)^\s*<think>.*", "", text)  # unclosed think block
-    return text.strip()
-def offline_ai_call(prompt, max_tokens=700, timeout=600):
-    """One prompt -> text from the on-device Qwen3-0.6B model."""
-    base = _llama_ensure()
-    payload = {"model": "qwen3-0.6b", "temperature": 0.3,
-               "repeat_penalty": 1.1,
-               "max_tokens": int(max_tokens),
-               "messages": [
-                   {"role": "system", "content":
-                    "You are a helpful reading assistant inside Afghan "
-                    "Reader. Answer in clear, simple English unless asked "
-                    "for another language. Be accurate and brief. "
-                    "/no_think"},
-                   {"role": "user", "content": prompt}]}
-    req = urllib.request.Request(
-        base + "/v1/chat/completions",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace") or "{}")
-    except Exception as e:
-        raise ApiError(400, f"Offline AI could not answer. Try again. ({e})")
-    finally:
-        with _LLAMA_LOCK: _LLAMA["last_used"] = time.time()
-    msg = ((data.get("choices") or [{}])[0].get("message") or {})
-    content = msg.get("content")
-    if isinstance(content, list):
-        content = "".join(p.get("text") or "" for p in content
-                          if isinstance(p, dict))
-    text = _clean_model_text(content)
-    if not text:
-        raise ApiError(400, "Offline AI answered with empty text. Try again.")
-    return text
-def _ai_mode_call(prompt, mode, max_tokens=700):
-    """mode 'offline' = on-device Qwen3; 'online' = the optional saved
-    Gemini/OpenAI settings. A key is never mandatory for the app."""
-    if mode == "offline":
-        return offline_ai_call(prompt, max_tokens=max_tokens)
-    s = _ai_effective()
-    if s["provider"] == "local":
-        raise ApiError(400, "Online AI is not set up. Choose Offline AI "
-                            "(no key needed), or add an optional Gemini / "
-                            "OpenAI key in Settings → Online AI.")
-    return ai_call(prompt, settings=s)
-
-# --- retrieval over one book (BM25-ish ranking, citations) ---
-def _rag_chunks(r, text, chunk_chars=1600):
-    title = clean_meta_text(r["title"] or "")
-    return _summary_chunks(text, title, chunk_chars=chunk_chars)
-def _rag_rank(chunks, query, top=5):
-    qwords = list(dict.fromkeys(_summary_content_words(query)))
-    if not chunks or not qwords: return []
-    docs = [Counter(_summary_content_words(c["text"])) for c in chunks]
-    df = Counter()
-    for doc in docs:
-        for w in doc: df[w] += 1
-    n, avg_len = len(chunks), max(1.0, sum(sum(d.values()) for d in docs) / len(chunks))
-    scored = []
-    for i, (chunk, doc) in enumerate(zip(chunks, docs)):
-        length = max(1, sum(doc.values()))
-        score = 0.0
-        for w in qwords:
-            tf = doc.get(w, 0)
-            if not tf: continue
-            idf = math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
-            score += idf * (tf * 2.5) / (tf + 1.5 * (0.25 + 0.75 * length / avg_len))
-        title_words = set(_summary_content_words(chunk.get("title") or ""))
-        score += 0.5 * len(title_words & set(qwords))
-        if score > 0:
-            scored.append((score, i, chunk))
-    scored.sort(key=lambda x: (-x[0], x[1]))
-    return [c for _s, _i, c in scored[:top]]
-def _citation_excerpt(chunk, query="", limit=520):
-    text = re.sub(r"\s+", " ", chunk["text"]).strip()
-    if len(text) <= limit: return text
-    start = 0
-    lower = text.lower()
-    hits = [lower.find(w) for w in _summary_content_words(query)
-            if lower.find(w) >= 0]
-    if hits:
-        start = max(0, min(hits) - 160)
-    piece = text[start:start + limit]
-    return ("…" if start else "") + piece.strip() + \
-        ("…" if start + limit < len(text) else "")
-def _citations(r, chunks, query=""):
-    fmt, pages = (r["format"] or "").lower(), r["pages"] or 0
-    book_title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    return [{"title": chunk.get("title") or book_title,
-             "location": _summary_location(fmt, pages, chunk.get("frac", 0)),
-             "excerpt": _citation_excerpt(chunk, query)}
-            for chunk in chunks]
-def _excerpts_block(chunks, per_chunk=1400):
-    return "\n\n".join(
-        f"[{i + 1}] ({c.get('title') or 'Book'})\n"
-        + re.sub(r"\s+", " ", c["text"]).strip()[:per_chunk]
-        for i, c in enumerate(chunks))
-def _book_text_or_400(r):
-    if (r["format"] or "").lower() in AUDIO_EXTS:
-        raise ApiError(400, "This is an audiobook, so there is no book "
-                            "text for AI to read. Import the same book as "
-                            "EPUB, PDF, TXT or DOCX.")
-    text = _summary_book_text(r, limit=None).strip()
-    if not text:
-        raise ApiError(400, "No readable text was found in this book, so "
-                            "AI cannot answer from it. It may be a scanned "
-                            "book (pictures of pages).")
-    return text
-def _norm_ai_mode(mode):
-    mode = str(mode or "offline").strip().lower().replace("_", "-")
-    if mode in ("offline", "offline-ai", "local-ai"): return "offline"
-    if mode in ("online", "ai", "gemini", "openai"): return "online"
-    raise ApiError(400, "Choose Offline AI or Online AI.")
-def book_ask(r, question, mode="offline"):
-    """Answer a question from this book only, with citations."""
-    question = str(question or "").strip()[:2000]
-    if not question:
-        raise ApiError(400, "Write your question first.")
-    mode = _norm_ai_mode(mode)
-    if mode == "offline":
-        _offline_ai_require_ready()
-    text = _book_text_or_400(r)
-    chunks = _rag_rank(_rag_chunks(r, text), question, top=5)
-    if not chunks:
-        return {"answer": "I could not find anything about that in this "
-                          "book. Try different words from the book.",
-                "citations": [], "mode": mode}
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    prompt = (f"Answer the question about the book \"{title}\""
-              + (f" by {author}" if author else "")
-              + " using ONLY the excerpts below. Do not use outside "
-              "knowledge, and do not repeat the excerpt headings. "
-              "Write in clear, simple English, in a short paragraph. "
-              "Put a citation like [1] after each fact, using the excerpt "
-              "numbers. Only if no excerpt answers the question, reply "
-              "that you could not find it in this book."
-              "\n\nQUESTION: " + question
-              + "\n\nEXCERPTS:\n" + _excerpts_block(chunks) + "\n/no_think")
-    answer = _ai_mode_call(prompt, mode, max_tokens=400)
-    return {"answer": answer, "citations": _citations(r, chunks, question),
-            "mode": mode}
-_AI_ACTIONS = ("explain", "translate", "chapter-summary", "flashcards",
-               "quiz", "reading-plan")
-def _sample_chunks(r, text, count=5):
-    chunks = _rag_chunks(r, text, chunk_chars=1800)
-    if len(chunks) <= count: return chunks
-    picks = []
-    for i in range(count):
-        idx = round(i * (len(chunks) - 1) / (count - 1))
-        if chunks[idx] not in picks: picks.append(chunks[idx])
-    return picks
-def book_ai_action(r, data):
-    """Small offline-first helpers: explain / translate a paragraph,
-    chapter summary, flashcards, quiz, reading plan. The 0.6B model is
-    small: Pashto/Urdu output may be imperfect — the offline dictionary
-    stays the exact word source."""
-    data = data if isinstance(data, dict) else {}
-    action = str(data.get("action") or "").strip().lower().replace("_", "-")
-    if action not in _AI_ACTIONS:
-        raise ApiError(400, "Choose Explain, Translate, Chapter summary, "
-                            "Flashcards, Quiz, or Reading plan.")
-    mode = _norm_ai_mode(data.get("mode") or "offline")
-    if mode == "offline":
-        _offline_ai_require_ready()
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    text_in = str(data.get("text") or "").strip()[:3000]
-    citations = []
-    if action == "explain":
-        if not text_in:
-            raise ApiError(400, "Select a paragraph in the book first, "
-                                "then press Explain.")
-        prompt = ("Explain this paragraph from the book \"" + title +
-                  "\" in very simple English, for a learner. Say what it "
-                  "means, then give one easy example. Keep it short. "
-                  "Use only the paragraph; do not add new facts.\n\n"
-                  "PARAGRAPH:\n" + text_in + "\n/no_think")
-        result = _ai_mode_call(prompt, mode, max_tokens=350)
-    elif action == "translate":
-        if not text_in:
-            raise ApiError(400, "Select a paragraph in the book first, "
-                                "then press Translate.")
-        lang = str(data.get("target_lang") or "Pashto").strip()
-        lang = {"ps": "Pashto", "pashto": "Pashto", "ur": "Urdu",
-                "urdu": "Urdu", "en": "English", "english": "English",
-                "fa": "Dari", "dari": "Dari"}.get(lang.lower())
-        if not lang:
-            raise ApiError(400, "Choose Pashto, Urdu, Dari, or English.")
-        script = {"Pashto": " (پښتو, in Pashto script)",
-                  "Urdu": " (اردو, in Urdu script)",
-                  "Dari": " (دری, in Dari script)"}.get(lang, "")
-        prompt = (f"Translate this paragraph into {lang}{script}. "
-                  "Write only the "
-                  "translation, nothing else. Keep the meaning exact and "
-                  "the sentences simple.\n\nPARAGRAPH:\n" + text_in +
-                  "\n/no_think")
-        result = _ai_mode_call(prompt, mode, max_tokens=400)
-        if mode == "offline" and lang in ("Pashto", "Urdu", "Dari"):
-            result += ("\n\n(Note: the small offline model can make "
-                       "mistakes in " + lang + ". For single words, the "
-                       "dictionary in this app is exact.)")
-    elif action == "chapter-summary":
-        text = _book_text_or_400(r)
-        chunks = _summary_chunks(text, title, chunk_chars=6000)
-        chapter = data.get("chapter")
-        chosen = None
-        if isinstance(chapter, int) or str(chapter or "").isdigit():
-            idx = int(chapter)
-            if 0 <= idx < len(chunks): chosen = [chunks[idx]]
-        elif chapter:
-            want = str(chapter).strip().lower()
-            chosen = [c for c in chunks
-                      if want in (c.get("title") or "").lower()][:1]
-        if text_in:
-            chosen = [{"title": title, "text": text_in, "frac": 0}]
-        if not chosen:
-            chosen = chunks[:1]
-        prompt = ("Summarize this part of the book \"" + title +
-                  "\" (\"" + (chosen[0].get("title") or "Chapter") +
-                  "\") in clear, simple English. Use only the text. "
-                  "Write: a short summary paragraph, then Key ideas as a "
-                  "bullet list, then one lesson.\n\nTEXT:\n" +
-                  chosen[0]["text"][:6000] + "\n/no_think")
-        result = _ai_mode_call(prompt, mode, max_tokens=500)
-        citations = _citations(r, chosen)
-    elif action in ("flashcards", "quiz"):
-        text = _book_text_or_400(r)
-        if text_in:
-            chunks = [{"title": title, "text": text_in, "frac": 0}]
-        else:
-            chunks = _sample_chunks(r, text, count=5)
-        if action == "flashcards":
-            ask = ("Make 8 study flashcards from these excerpts of the "
-                   "book \"" + title + "\". Use only the excerpts. "
-                   "Format each card exactly like:\n"
-                   "Q: question\nA: short answer\n")
-        else:
-            ask = ("Make a 5-question quiz from these excerpts of the "
-                   "book \"" + title + "\". Use only the excerpts. "
-                   "Each question has options A, B, C and one correct "
-                   "answer. Put all correct answers at the end under "
-                   "the heading Answers.\n")
-        prompt = (ask + "Write in clear, simple English.\n\nEXCERPTS:\n" +
-                  _excerpts_block(chunks, per_chunk=1200) + "\n/no_think")
-        result = _ai_mode_call(prompt, mode, max_tokens=600)
-        citations = _citations(r, chunks)
-    else:  # reading-plan
-        text = _book_text_or_400(r)
-        chunks = _summary_chunks(text, title, chunk_chars=6000)
-        words = len(text.split())
-        toc = [c.get("title") or "" for c in chunks]
-        seen, toc_lines = set(), []
-        for name in toc:
-            base = re.sub(r"\s*\(part \d+\)$", "", name)
-            if base and base not in seen:
-                seen.add(base); toc_lines.append(base)
-        progress = r["progress"] or 0
-        prompt = ("Make a simple reading plan for the book \"" + title + "\""
-                  + (f" by {author}" if author else "")
-                  + f". The book has about {words} words"
-                  + (f" and {r['pages']} pages" if r["pages"] else "")
-                  + f". The reader has read about {int(progress)}% so far. "
-                  "Parts of the book, in order:\n"
-                  + "\n".join("- " + t for t in toc_lines[:40])
-                  + "\n\nGive two plans: a 7-day plan and a 30-day plan. "
-                  "For each day write what to read and about how many "
-                  "minutes (a learner reads about 120 words per minute). "
-                  "End with 3 short tips. Write in clear, simple English."
-                  "\n/no_think")
-        result = _ai_mode_call(prompt, mode, max_tokens=600)
-    return {"result": result, "mode": mode, "action": action,
-            "citations": citations}
-
-# ---------- long book summary job (AI / local AI / offline extractive) ----------
-# The whole book text is split by chapters, then into ~12,000-character
-# chunks. Each step summarizes ONE chunk (AI prompt, or the improved
-# extractive picker), saving progress in SQLite after every chunk, so a
-# long book can be paused, cancelled, closed and resumed. One final step
-# combines the chunk summaries into a structured long summary, which is
-# also stored in saved_summaries for the PDF download.
-SUMMARY_MODES = ("offline-ai", "ai", "local", "extractive")
-_SUMMARY_SECTIONS = ("Introduction", "Overview", "Chapter-by-Chapter Summary",
-    "Key Concepts", "Examples", "Lessons", "Important Quotes",
-    "Conclusion", "Critical Notes")
-def _extractive_pick(text, max_sentences=12, title=""):
-    """Best diverse sentences from text, in original order (scoring + MMR,
-    same idea as book_summary but reusable per chunk / whole book)."""
-    sentences = _summary_sentences(text)
-    if not sentences: return []
-    freq = Counter(w for s in sentences for w in _summary_content_words(s["text"]))
-    title_words = set(_summary_content_words(title))
-    for s in sentences:
-        words, uniq = s["text"].split(), set(_summary_content_words(s["text"]))
-        s["words"] = uniq
-        position = 0.7 if s["frac"] < 0.08 or s["frac"] > 0.92 else \
-            0.35 if s["frac"] < 0.2 or s["frac"] > 0.8 else 0.0
-        length = 0.5 if 10 <= len(words) <= 30 else 0.2 if 7 <= len(words) <= 40 else -0.3
-        s["score"] = (sum(math.log1p(freq[w]) for w in uniq) / math.sqrt(max(1, len(words)))
-                      + position + length + min(0.6, 0.2 * len(uniq & title_words)))
-    pool_src = sentences
-    if len(pool_src) > 4000:  # keep MMR fast on a whole large book
-        pool_src = sorted(sentences, key=lambda s: -s["score"])[:800]
-    pool, rest = [], list(pool_src)
-    while rest and len(pool) < min(max_sentences, len(pool_src)):
-        def mmr(s):
-            overlap = max((len(s["words"] & p["words"]) / max(1, len(s["words"] | p["words"]))
-                           for p in pool), default=0.0)
-            return s["score"] - 1.2 * overlap
-        best = max(rest, key=mmr); pool.append(best); rest.remove(best)
-    return [s["text"] for s in sorted(pool, key=lambda s: s["index"])]
-def _summary_chunks(text, title="", chunk_chars=None):
-    """[{title, text, frac, index}] by chapter headings, each piece
-    ~12,000 chars max by default (bigger only if the book is so large
-    that 200 chunks would not cover the whole book). chunk_chars asks
-    for smaller pieces (offline AI summary ~6,000, Ask retrieval
-    ~1,600); frac is the approximate position in the book, for
-    chapter/page citations."""
-    text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
-    if not text: return []
-    heading_re = re.compile(
-        r"(?im)^[ \t]*(?:#{1,3}[ \t]+[^\n]{1,90}|"
-        r"(?:chapter|part|book)\s+(?:\d+|[ivxlc]+)\b[^\n]{0,80})$")
-    marks = [m for m in heading_re.finditer(text) if len(m.group(0).strip()) < 100]
-    segments = []
-    if marks:
-        preamble = text[:marks[0].start()].strip()
-        if len(preamble) > 500:
-            segments.append(("Opening", preamble))
-        for i, m in enumerate(marks):
-            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
-            body = text[m.end():end].strip()
-            head = re.sub(r"^#{1,3}\s+", "", m.group(0).strip())
-            if body:
-                segments.append((head[:90], body))
-            elif segments:
-                segments[-1] = (segments[-1][0], segments[-1][1])
-        if preamble and len(preamble) <= 500 and segments:
-            segments[0] = (segments[0][0], preamble + "\n" + segments[0][1])
-    if not segments:
-        segments = [(title or "Full Text", text)]
-    if len(segments) > 120:
-        # Very many tiny chapters: merge neighbours up to ~12k so the job
-        # stays a sane number of AI calls, keeping every chapter title.
-        merged, cur_title, cur_body = [], "", ""
-        for head, body in segments:
-            if cur_body and len(cur_body) + len(body) > (chunk_chars or 12000):
-                merged.append((cur_title, cur_body)); cur_title, cur_body = "", ""
-            cur_title = (cur_title + " + " + head) if cur_title else head
-            cur_body = (cur_body + "\n" + body) if cur_body else body
-        if cur_body: merged.append((cur_title, cur_body))
-        segments = merged
-    if chunk_chars:
-        cap = 1000 if chunk_chars <= 2000 else 400
-        chunk_chars = max(chunk_chars, math.ceil(len(text) / cap))
-    else:
-        chunk_chars = max(12000, math.ceil(len(text) / 200))
-    chunks = []
-    for head, body in segments:
-        pieces, cur = [], ""
-        for para in re.split(r"\n\s*\n|\n", body):
-            para = para.strip()
-            if not para: continue
-            while len(para) > chunk_chars:  # one huge paragraph: hard split
-                cut = para.rfind(". ", 0, chunk_chars)
-                cut = cut + 1 if cut > chunk_chars // 2 else chunk_chars
-                if cur:
-                    pieces.append(cur); cur = ""
-                pieces.append(para[:cut].strip()); para = para[cut:].strip()
-            if cur and len(cur) + len(para) + 1 > chunk_chars:
-                pieces.append(cur); cur = para
-            else:
-                cur = (cur + "\n" + para) if cur else para
-        if cur: pieces.append(cur)
-        for i, piece in enumerate(pieces):
-            name = head if len(pieces) == 1 else f"{head} (part {i + 1})"
-            if len(piece) < 20 and chunks:
-                chunks[-1]["text"] += "\n" + piece
-            else:
-                chunks.append({"title": name, "text": piece})
-    pos, total_len = 0, max(1, len(text))
-    for i, chunk in enumerate(chunks):
-        chunk["index"] = i
-        chunk["frac"] = min(1.0, pos / total_len)
-        pos += len(chunk["text"]) + 1
-    return chunks
-def _extractive_chunk_summary(chunk, book_title=""):
-    n = min(14, max(5, len(chunk["text"]) // 1500))
-    picked = _extractive_pick(chunk["text"], n, book_title)
-    if picked:
-        return " ".join(picked)
-    flat = re.sub(r"\s+", " ", chunk["text"]).strip()
-    return flat[:900] + ("…" if len(flat) > 900 else "")
-def _extractive_final(r, chunks, chunk_summaries, full_text):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    pool = _extractive_pick(full_text, 30, title)
-    sentences = [s["text"] for s in _summary_sentences(full_text)]
-    def matching(pattern, limit, fallback):
-        out = []
-        for sent in sentences:
-            if re.search(pattern, sent, re.I) and sent not in out:
-                out.append(sent)
-            if len(out) >= limit: break
-        for sent in fallback:
-            if len(out) >= limit: break
-            if sent not in out: out.append(sent)
-        return out[:limit]
-    freq = Counter(w for s in sentences for w in _summary_content_words(s)
-                   if len(w) >= 5 and w.isascii())
-    title_words = set(_summary_content_words(title + " " + author))
-    concepts = []
-    for word, _n in freq.most_common(60):
-        if word in title_words or word in _SUMMARY_STOP: continue
-        example = next((s for s in sentences
-                        if word in _summary_content_words(s)), "")
-        concepts.append(f"- **{word}** — {_summary_shorten(example, 22)}"
-                        if example else f"- **{word}**")
-        if len(concepts) >= 10: break
-    examples = matching(r"\b(example|for instance|such as|story|suppose|imagine)\b",
-                        5, pool[8:14])
-    lessons = matching(r"\b(should|must|learn|remember|important|lesson|never|always)\b",
-                       6, pool[4:12])
-    by = f" by {author}" if author else ""
-    lines = [f"# {title} — Summary", "",
-             "## Introduction",
-             f"This is a long summary of {title}{by}, made offline from the "
-             f"book's own sentences, chapter by chapter. It covers "
-             f"{len(chunks)} part(s) of the book in order.", "",
-             "## Overview",
-             " ".join(pool[:8]) or (chunk_summaries[0]["text"] if chunk_summaries else ""), "",
-             "## Chapter-by-Chapter Summary"]
-    for cs in chunk_summaries:
-        lines += ["", f"### {cs['title']}", cs["text"]]
-    lines += ["", "## Key Concepts"] + (concepts or ["- (No repeated key words were found.)"])
-    lines += ["", "## Examples"] + [f"- {s}" for s in examples]
-    lines += ["", "## Lessons"] + [f"- {_summary_shorten(s, 26)}" for s in lessons]
-    lines += ["", "## Important Quotes"] + [f"> {s}" for s in pool[:6]]
-    lines += ["", "## Conclusion",
-              " ".join(pool[-6:]) if pool else
-              (chunk_summaries[-1]["text"] if chunk_summaries else ""), "",
-              "## Critical Notes",
-              "This summary was made offline from the book's own sentences, "
-              "so it uses the author's words and may miss ideas that are "
-              "spread across many pages. Read the full book for the complete "
-              "argument. Questions to think about:"]
-    lines += [f"- {q}" for q in _summary_questions(
-        title, [_summary_shorten(s) for s in pool[:5]], freq)]
-    return "\n".join(lines).strip() + "\n"
-def _summary_book_or_404(c, book_id):
-    r = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
-    if not r: raise ApiError(404, "Book not found.")
-    return r
-def _summary_job_row(c, book_id):
-    _ensure_job_tables(c)
-    return c.execute("SELECT * FROM summary_jobs WHERE book_id=?",
-                     (book_id,)).fetchone()
-def summary_job_dict(c, book_id):
-    r = _summary_job_row(c, book_id)
-    if not r:
-        return {"book_id": int(book_id), "mode": "extractive", "status": "idle",
-                "total_chunks": 0, "done_chunks": 0, "chunk_summaries": [],
-                "final_text": "", "error": "", "updated": "",
-                "percent": 0.0, "remaining_chunks": 0, "phase": "idle"}
-    try: chunk_summaries = json.loads(r["chunk_summaries"] or "[]")
-    except Exception: chunk_summaries = []
-    total, done = int(r["total_chunks"] or 0), int(r["done_chunks"] or 0)
-    finished = r["status"] == "done" and bool(r["final_text"])
-    phase = "done" if finished else "combine" if total and done >= total else \
-        "chunks" if total else "idle"
-    return {"book_id": int(book_id), "mode": r["mode"], "status": r["status"],
-            "total_chunks": total, "done_chunks": done,
-            "chunk_summaries": chunk_summaries,
-            "final_text": r["final_text"] or "", "error": r["error"] or "",
-            "updated": r["updated"] or "",
-            "percent": round((done + (1 if finished else 0)) * 100.0 / (total + 1), 1)
-                       if total else (100.0 if finished else 0.0),
-            "remaining_chunks": max(0, total - done), "phase": phase}
-def _summary_job_update(c, book_id, **fields):
-    fields["updated"] = now_iso()
-    sets = ", ".join(f"{k}=?" for k in fields)
-    c.execute(f"UPDATE summary_jobs SET {sets} WHERE book_id=?",
-              (*fields.values(), book_id))
-    c.commit()
-    return summary_job_dict(c, book_id)
-def _summary_job_chunks(r, text, mode):
-    # The small 0.6B offline model gets ~6,000-char pieces so each prompt
-    # fits its 4096-token context with room to answer.
-    if mode == "offline-ai":
-        return _summary_chunks(text, clean_meta_text(r["title"] or ""),
-                               chunk_chars=6000)
-    return _summary_chunks(text, clean_meta_text(r["title"] or ""))
-def summary_job_start(c, book_id, mode="extractive", restart=False):
-    r = _summary_book_or_404(c, book_id)
-    mode = str(mode or "extractive").strip().lower().replace("_", "-")
-    if mode == "offline": mode = "extractive"
-    if mode not in SUMMARY_MODES:
-        raise ApiError(400, "Choose Offline AI, Online AI, Local AI, or "
-                            "Offline extractive summary.")
-    if mode == "offline-ai":
-        _existing = _summary_job_row(c, book_id)
-        if not (_existing and not restart
-                and _existing["mode"] == mode
-                and _existing["status"] == "done"):
-            _offline_ai_require_ready()
-    existing = _summary_job_row(c, book_id)
-    if existing and not restart and existing["mode"] == mode \
-            and existing["status"] in ("running", "paused", "cancelled",
-                                       "failed", "done"):
-        # Resume where it stopped; done stays done until an explicit restart.
-        if existing["status"] != "done":
-            return {"job": _summary_job_update(c, book_id, status="running",
-                                               error="")}
-        return {"job": summary_job_dict(c, book_id)}
-    text = _summary_book_text(r, limit=None).strip()
-    if (r["format"] or "").lower() in AUDIO_EXTS or not text:
-        raise ApiError(400, "No readable text was found in this book, so no "
-                            "summary can be made. Import the same book as "
-                            "EPUB, PDF, TXT or DOCX.")
-    chunks = _summary_job_chunks(r, text, mode)
-    if not chunks:
-        raise ApiError(400, "No readable text was found in this book.")
-    c.execute("""INSERT INTO summary_jobs(book_id,mode,status,total_chunks,
-                   done_chunks,chunk_summaries,final_text,error,updated)
-                 VALUES(?,?, 'running', ?,0,'[]','','',?)
-                 ON CONFLICT(book_id) DO UPDATE SET mode=excluded.mode,
-                   status='running', total_chunks=excluded.total_chunks,
-                   done_chunks=0, chunk_summaries='[]', final_text='',
-                   error='', updated=excluded.updated""",
-              (book_id, mode, len(chunks), now_iso()))
-    c.commit()
-    return {"job": summary_job_dict(c, book_id)}
-def summary_job_control(c, book_id, action):
-    _summary_book_or_404(c, book_id)
-    job = summary_job_dict(c, book_id)
-    if job["status"] == "idle":
-        raise ApiError(404, "No summary job for this book yet. Start one first.")
-    if action == "pause":
-        status = "paused" if job["status"] == "running" else job["status"]
-    elif action == "cancel":
-        status = job["status"] if job["status"] == "done" else "cancelled"
-    elif action == "resume":
-        status = job["status"] if job["status"] == "done" else "running"
-    else:
-        raise ApiError(400, "Unknown summary job action.")
-    return {"job": _summary_job_update(c, book_id, status=status, error="")}
-def _ai_chunk_prompt(r, chunk, index, total):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    return (f"You are making a long, faithful summary of the book \"{title}\""
-            + (f" by {author}" if author else "") + ".\n"
-            f"Summarize ONLY this part ({index + 1} of {total}): "
-            f"\"{chunk['title']}\". Do not invent anything that is not in "
-            "the text. Write in clear, simple English with these headings:\n"
-            "Summary (several detailed paragraphs)\nKey ideas (bullet list)\n"
-            "Examples and evidence (bullet list)\n"
-            "Important quotes (short exact quotes from the text)\n"
-            "Concepts to remember (bullet list)\n\nTEXT:\n" + chunk["text"])
-def _ai_final_prompt(r, chunk_summaries):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    author = clean_meta_text(r["author"] or "")
-    joined = "\n\n".join(f"### {cs['title']}\n{cs['text']}"
-                          for cs in chunk_summaries)
-    if len(joined) > 80000:  # keep every part, shortened evenly
-        per = max(600, 80000 // max(1, len(chunk_summaries)))
-        joined = "\n\n".join(f"### {cs['title']}\n{cs['text'][:per]}"
-                              for cs in chunk_summaries)
-    sections = "\n".join(f"## {s}" for s in _SUMMARY_SECTIONS)
-    return (f"Combine these part-by-part summaries into one long, structured "
-            f"summary of the book \"{title}\""
-            + (f" by {author}" if author else "") + ".\n"
-            "Use ONLY the material below; do not invent facts. Keep important "
-            "examples, lessons and short exact quotes. Write in clear, simple "
-            "English. Start with a level-1 heading with the book title, then "
-            "use exactly these level-2 section headings, in this order:\n"
-            + sections + "\nUnder Chapter-by-Chapter Summary keep a level-3 "
-            "heading for every part.\n\nPART SUMMARIES:\n" + joined)
-def _offline_ai_chunk_prompt(r, chunk, index, total):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    return (f"Summarize this part ({index + 1} of {total}) of the book "
-            f"\"{title}\" (\"{chunk['title']}\") in clear, simple English. "
-            "Use only the text. Do not invent anything. Write a short "
-            "summary paragraph, then Key ideas as a bullet list, then "
-            "one lesson.\n\nTEXT:\n" + chunk["text"][:6000] + "\n/no_think")
-def _offline_ai_final_prompt(r, chunk_summaries):
-    title = clean_meta_text(r["title"] or "") or "Untitled Book"
-    joined = "\n\n".join(f"### {cs['title']}\n{cs['text']}"
-                          for cs in chunk_summaries)
-    if len(joined) > 9000:  # small model: keep every part, shortened evenly
-        per = max(300, 9000 // max(1, len(chunk_summaries)))
-        joined = "\n\n".join(f"### {cs['title']}\n{cs['text'][:per]}"
-                              for cs in chunk_summaries)
-    sections = "\n".join(f"## {s}" for s in _SUMMARY_SECTIONS)
-    return (f"Combine these part summaries into one summary of the book "
-            f"\"{title}\". Use only the material below. Write in clear, "
-            "simple English. Start with a level-1 heading with the book "
-            "title, then use exactly these level-2 headings, in order:\n"
-            + sections + "\nKeep it short and clear.\n\nPART SUMMARIES:\n"
-            + joined + "\n/no_think")
-def summary_job_step(c, book_id):
-    """Process ONE chunk, or the final combine step. Progress is saved
-    after every step; an AI failure marks the job failed (resumable)
-    instead of losing the chunks already done."""
-    r = _summary_book_or_404(c, book_id)
-    job = summary_job_dict(c, book_id)
-    if job["status"] == "idle":
-        raise ApiError(404, "No summary job for this book yet. Start one first.")
-    if job["status"] != "running":
-        return {"job": job}
-    text = _summary_book_text(r, limit=None).strip()
-    chunks = _summary_job_chunks(r, text, job["mode"])
-    if not chunks:
-        return {"job": _summary_job_update(
-            c, book_id, status="failed",
-            error="No readable text was found in this book.")}
-    chunk_summaries = list(job["chunk_summaries"])
-    done = min(job["done_chunks"], len(chunk_summaries), len(chunks))
-    try:
-        if done < len(chunks):
-            chunk = chunks[done]
-            if job["mode"] == "extractive":
-                summary = _extractive_chunk_summary(
-                    chunk, clean_meta_text(r["title"] or ""))
-            elif job["mode"] == "offline-ai":
-                summary = offline_ai_call(
-                    _offline_ai_chunk_prompt(r, chunk, done, len(chunks)),
-                    max_tokens=500)
-            else:
-                settings = _ai_effective(force_local=(job["mode"] == "local"))
-                summary = ai_call(_ai_chunk_prompt(r, chunk, done, len(chunks)),
-                                  settings=settings)
-            chunk_summaries = chunk_summaries[:done] + \
-                [{"title": chunk["title"], "text": summary}]
-            return {"job": _summary_job_update(
-                c, book_id, status="running", total_chunks=len(chunks),
-                done_chunks=done + 1,
-                chunk_summaries=json.dumps(chunk_summaries), error="")}
-        # Final combine step.
-        if job["mode"] == "extractive":
-            final = _extractive_final(r, chunks, chunk_summaries, text)
-        elif job["mode"] == "offline-ai":
-            final = offline_ai_call(
-                _offline_ai_final_prompt(r, chunk_summaries), max_tokens=900)
-            if not final.lstrip().startswith("#"):
-                title = clean_meta_text(r["title"] or "") or "Untitled Book"
-                final = f"# {title} — Summary\n\n" + final.strip() + "\n"
-        else:
-            settings = _ai_effective(force_local=(job["mode"] == "local"))
-            final = ai_call(_ai_final_prompt(r, chunk_summaries),
-                            settings=settings)
-            if not final.lstrip().startswith("#"):
-                title = clean_meta_text(r["title"] or "") or "Untitled Book"
-                final = f"# {title} — Summary\n\n" + final.strip() + "\n"
-    except ApiError as e:
-        return {"job": _summary_job_update(c, book_id, status="failed",
-                                           error=e.msg)}
-    except Exception as e:
-        return {"job": _summary_job_update(
-            c, book_id, status="failed", error=f"Summary failed: {e}")}
-    _save_summary(c, book_id, job["mode"], final)
-    return {"job": _summary_job_update(
-        c, book_id, status="done", total_chunks=len(chunks),
-        done_chunks=len(chunks),
-        chunk_summaries=json.dumps(chunk_summaries),
-        final_text=final, error="")}
-def _save_summary(c, book_id, mode, text):
-    _ensure_job_tables(c)
-    c.execute("""INSERT INTO saved_summaries(book_id,mode,text,created_at,updated_at)
-                 VALUES(?,?,?,?,?)
-                 ON CONFLICT(book_id,mode) DO UPDATE SET text=excluded.text,
-                   updated_at=excluded.updated_at""",
-              (book_id, mode, text, now_iso(), now_iso()))
-    c.commit()
-def saved_summaries(c, book_id, mode=None):
-    _ensure_job_tables(c)
-    rows = c.execute("""SELECT * FROM saved_summaries WHERE book_id=?
-                        ORDER BY updated_at DESC, id DESC""",
-                     (book_id,)).fetchall()
-    out = [{"id": r["id"], "book_id": r["book_id"], "mode": r["mode"],
-            "text": r["text"], "created_at": r["created_at"],
-            "updated_at": r["updated_at"]} for r in rows]
-    saved = next((s for s in out if not mode or s["mode"] == mode), None)
-    return {"saved": saved, "summaries": out}
-
-# ---------- summary PDF (stdlib only, cover + TOC + page numbers) ----------
-def _pdf_wrap(text, width):
-    lines, cur = [], ""
-    for word in str(text or "").split():
-        while len(word) > width:  # one very long word: hard split
-            if cur: lines.append(cur); cur = ""
-            lines.append(word[:width]); word = word[width:]
-        if cur and len(cur) + len(word) + 1 > width:
-            lines.append(cur); cur = word
-        else:
-            cur = (cur + " " + word).strip()
-    if cur: lines.append(cur)
-    return lines or [""]
-def _summary_pdf_blocks(text):
-    blocks = []
-    para = []
-    def flush():
-        if para:
-            blocks.append(("p", " ".join(para))); para.clear()
-    for raw in str(text or "").splitlines():
-        line = raw.strip()
-        line = re.sub(r"\*\*([^*]+)\*\*", r"\1", line)
-        line = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"\1", line)
-        if not line:
-            flush(); continue
-        m = re.match(r"^(#{1,3})\s+(.*)$", line)
-        if m:
-            flush(); blocks.append((f"h{len(m.group(1))}", m.group(2).strip()))
-        elif re.match(r"^[-*•]\s+", line):
-            flush(); blocks.append(("bullet", re.sub(r"^[-*•]\s+", "", line)))
-        elif line.startswith(">"):
-            flush(); blocks.append(("quote", line.lstrip("> ").strip()))
-        else:
-            para.append(line)
-    flush()
-    return blocks
-def summary_pdf(title, author, text, style="professional", mode="extractive"):
-    """Real multi-page A4 PDF: cover, table of contents with page numbers,
-    wrapped body, headings, header and 'Page X of Y' footer. Handwritten
-    style = warm paper, ruled lines and italic serif (stdlib fonts only,
-    so non-Latin script cannot be drawn and becomes '?')."""
-    if style not in ("professional", "handwritten"):
-        raise ApiError(400, "Choose the professional or handwritten style.")
-    hand = style == "handwritten"
-    # fonts: F1 Helvetica, F2 Helvetica-Bold, F3 Helvetica-Oblique,
-    #        F4 Times-Roman, F5 Times-Italic, F6 Times-Bold
-    body_font = "F5" if hand else "F1"
-    head_font = "F6" if hand else "F2"
-    body_size, leading, width = (12.5, 21, 76) if hand else (11, 15.5, 92)
-    margin, top, bottom = 56, 770, 64
-    accent = "0.45 0.25 0.08" if hand else "0.10 0.18 0.45"
-    ink = "0.16 0.12 0.08" if hand else "0.08 0.08 0.10"
-    def esc(s):
-        return _pdf_escape(str(s).encode("latin-1", "replace").decode("latin-1"))
-    def text_op(s, font, size, x, y, color=ink):
-        return (f"BT /{font} {size} Tf {color} rg {x:.1f} {y:.1f} Td "
-                f"({esc(s)}) Tj ET")
-    def bg_ops(ruled=False):
-        ops = []
-        if hand:
-            ops.append("0.99 0.96 0.88 rg 0 0 595 842 re f")
-            if ruled:
-                ops.append("0.85 0.78 0.62 RG 0.6 w")
-                y = top + 4
-                while y > bottom - 10:
-                    ops.append(f"{margin - 14} {y:.1f} m {595 - margin + 14} {y:.1f} l S")
-                    y -= leading
-                ops.append("0.85 0.55 0.45 RG 0.8 w "
-                           f"{margin - 22} 40 m {margin - 22} 802 l S")
-        return ops
-    blocks = _summary_pdf_blocks(text)
-    if not blocks:
-        blocks = [("p", "No summary text yet.")]
-    # --- body pages first, so TOC page numbers are exact ---
-    pages, ops, y = [], bg_ops(ruled=True), top
-    headings = []  # (level, title, body_page_index)
-    def new_page():
-        nonlocal ops, y
-        pages.append(ops); ops, y = bg_ops(ruled=True), top
-    for kind, content in blocks:
-        if kind in ("h1", "h2", "h3"):
-            size = {"h1": 20, "h2": 15, "h3": 12.5}[kind]
-            if hand: size += 1.5
-            gap = 18 if kind != "h3" else 12
-            wrapped = _pdf_wrap(content, max(30, int(width * body_size / size)))
-            need = gap + len(wrapped) * (size + 5) + leading
-            if y - need < bottom and ops != bg_ops(ruled=True):
-                new_page()
-            y -= gap
-            headings.append((int(kind[1]), content, len(pages)))
-            for line in wrapped:
-                ops.append(text_op(line, head_font, size, margin, y, accent))
-                y -= size + 5
-            if kind == "h2":
-                ops.append(f"{accent} RG 1.1 w {margin} {y + 4:.1f} m "
-                           f"{595 - margin} {y + 4:.1f} l S")
-            y -= 4
-            continue
-        indent = 16 if kind in ("bullet", "quote") else 0
-        font = "F5" if kind == "quote" else body_font
-        if kind == "quote" and not hand: font = "F3"
-        wrapped = _pdf_wrap(content, width - (4 if indent else 0))
-        for i, line in enumerate(wrapped):
-            if y < bottom:
-                new_page()
-            prefix = "•  " if kind == "bullet" and i == 0 else \
-                     "   " if kind == "bullet" else ""
-            ops.append(text_op(prefix + line, font, body_size,
-                               margin + indent, y))
-            y -= leading
-        y -= 5
-    pages.append(ops)
-    body_pages = pages
-    if not headings:
-        headings = [(2, "Summary", 0)]
-    toc_per_page = 36
-    toc_pages = max(1, math.ceil(len(headings) / toc_per_page))
-    # --- cover ---
-    cover = bg_ops()
-    if hand:
-        cover.append(f"{accent} rg 0 742 595 100 re f")
-        cover.append("1 0.98 0.92 rg 0 736 595 4 re f")
-    else:
-        cover.append(f"{accent} rg 0 612 595 230 re f")
-        cover.append("0.85 0.65 0.20 rg 0 604 595 8 re f")
-    cy = 700 if hand else 760
-    cover.append(text_op("AFGHAN READER", "F2", 13, margin, cy,
-                         "1 1 1" if not hand else "1 0.98 0.92"))
-    cy -= 34
-    cover.append(text_op("Book Summary", head_font, 30, margin, cy,
-                         "1 1 1" if not hand else "1 0.98 0.92"))
-    cy = 540
-    for line in _pdf_wrap(title or "Untitled Book", 34):
-        cover.append(text_op(line, head_font, 26, margin, cy, accent)); cy -= 34
-    if author:
-        cy -= 8
-        cover.append(text_op(f"by {author}", "F5" if hand else "F3", 15,
-                             margin, cy, ink)); cy -= 30
-    mode_label = {"offline-ai": "Offline AI summary (Qwen3, on this computer)",
-                  "ai": "Online AI summary", "local": "Local AI summary",
-                  "extractive": "Offline extractive summary"}.get(mode, "Summary")
-    style_label = "Handwritten style" if hand else "Professional style"
-    for line in (mode_label, style_label, date.today().isoformat(),
-                 f"Developer: {DEVELOPER}"):
-        cover.append(text_op(line, body_font, 12, margin, cy, ink)); cy -= 20
-    # --- table of contents ---
-    toc = []
-    for p in range(toc_pages):
-        ops = bg_ops(ruled=True)
-        ops.append(text_op("Contents", head_font, 20, margin, top, accent))
-        ops.append(f"{accent} RG 1.1 w {margin} {top - 10} m "
-                   f"{595 - margin} {top - 10} l S")
-        ty = top - 42
-        for level, head, body_idx in headings[p * toc_per_page:(p + 1) * toc_per_page]:
-            physical = 1 + toc_pages + body_idx + 1  # cover + TOC + body
-            label = head[:72]
-            dots = "." * max(3, 84 - len(label) - len(str(physical))
-                             - (level - 1) * 3)
-            ops.append(text_op(f"{label} {dots} {physical}", body_font,
-                               11.5, margin + (level - 1) * 16, ty))
-            ty -= 19
-        toc.append(ops)
-    all_pages = [cover] + toc + body_pages
-    total_pages = len(all_pages)
-    short_title = (title or "Book Summary")[:70]
-    for i, ops in enumerate(all_pages):
-        if i > 0:
-            ops.append(text_op(short_title, "F3" if not hand else "F5", 9,
-                               margin, 806, accent))
-            ops.append(f"{accent} RG 0.7 w {margin} 798 m {595 - margin} 798 l S")
-        footer = f"Page {i + 1} of {total_pages}"
-        ops.append(text_op(footer, body_font, 9.5,
-                           595 - margin - len(footer) * 5.2, 38, accent))
-        ops.append(text_op("Afghan Reader", body_font, 9.5, margin, 38, accent))
-    # --- assemble PDF objects ---
-    font_defs = [b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>",
-                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>",
-                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>",
-                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>"]
-    objects = [b"", b""] + font_defs
-    font_refs = " ".join(f"/F{i + 1} {i + 3} 0 R" for i in range(len(font_defs)))
-    page_ids = []
-    for ops in all_pages:
-        content = "\n".join(ops).encode("latin-1", "replace")
-        objects.append(b"<< /Length %d >>\nstream\n" % len(content) +
-                       content + b"\nendstream")
-        content_id = len(objects)
-        objects.append((f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
-                        f"/Resources << /Font << {font_refs} >> >> "
-                        f"/Contents {content_id} 0 R >>").encode())
-        page_ids.append(len(objects))
-    objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
-    objects[1] = (f"<< /Type /Pages /Kids [{' '.join(f'{i} 0 R' for i in page_ids)}] "
-                  f"/Count {len(page_ids)} >>").encode()
-    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets = []
-    for i, body in enumerate(objects, start=1):
-        offsets.append(len(out))
-        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
-    xref = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
-    for off in offsets:
-        out += f"{off:010d} 00000 n \n".encode()
-    out += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
-            f"startxref\n{xref}\n%%EOF\n").encode()
-    return bytes(out)
-def summary_pdf_for_book(c, r, style="professional"):
-    """(pdf_bytes, filename). Uses the saved summary; if none exists yet,
-    makes and saves the offline extractive summary first."""
-    if style not in ("professional", "handwritten"):
-        raise ApiError(400, "Choose the professional or handwritten style.")
-    saved = saved_summaries(c, r["id"])["saved"]
-    if not saved:
-        job = summary_job_dict(c, r["id"])
-        if job["status"] == "done" and job["final_text"]:
-            _save_summary(c, r["id"], job["mode"], job["final_text"])
-            saved = saved_summaries(c, r["id"])["saved"]
-    if not saved:
-        text = _summary_book_text(r, limit=None).strip()
-        if (r["format"] or "").lower() in AUDIO_EXTS or not text:
-            raise ApiError(400, "No readable text was found in this book, so "
-                                "no summary PDF can be made.")
-        chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
-        summaries = [{"title": ch["title"],
-                      "text": _extractive_chunk_summary(
-                          ch, clean_meta_text(r["title"] or ""))}
-                     for ch in chunks]
-        final = _extractive_final(r, chunks, summaries, text)
-        _save_summary(c, r["id"], "extractive", final)
-        saved = saved_summaries(c, r["id"], "extractive")["saved"]
-    raw = summary_pdf(clean_meta_text(r["title"] or "") or "Untitled Book",
-                      clean_meta_text(r["author"] or ""),
-                      saved["text"], style, saved["mode"])
-    name = safe_name(r["title"] or "book") + f"-summary-{style}.pdf"
-    return raw, name
 
 def load_free_books(c):
     """Add the 8 bundled free public-domain books (dedupe by title). Not demo."""
@@ -4653,8 +3173,8 @@ def make_backup_result(c, user, label="manual"):
     tmp = path + ".tmp"
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            # Only the database + book files. data/ai_settings.json (the AI
-            # API key) is outside FILES_DIR and is never backed up, zipped
+            # Only the database + book files. A legacy credential file from
+            # an older version is never copied into a backup.
             # or transferred; skip it explicitly if it ever lands there.
             z.write(DB_PATH, "lumen.db")
             for fn in sorted(os.listdir(FILES_DIR)):
@@ -5086,31 +3606,6 @@ class Handler(BaseHTTPRequestHandler):
                     d["snippet"] = ""; d["match_count"] = 0
                 out.append(d)
             return self.send_json({"books": out})
-        m = re.match(r"^/api/books/(\d+)/summary/job(?:/(start|step|pause|resume|cancel))?$", path)
-        if m:
-            bid, action = int(m.group(1)), m.group(2)
-            _summary_book_or_404(c, bid)
-            if action is None and method == "GET":
-                return self.send_json({"job": summary_job_dict(c, bid)})
-            if action == "start" and method == "POST":
-                return self.send_json(summary_job_start(
-                    c, bid, data.get("mode") or "extractive",
-                    restart=bool(data.get("restart"))))
-            if action == "step" and method == "POST":
-                return self.send_json(summary_job_step(c, bid))
-            if action in ("pause", "resume", "cancel") and method == "POST":
-                return self.send_json(summary_job_control(c, bid, action))
-            raise ApiError(404, "Not found.")
-        m = re.match(r"^/api/books/(\d+)/summary/saved$", path)
-        if m and method == "GET":
-            bid = int(m.group(1)); _summary_book_or_404(c, bid)
-            return self.send_json(saved_summaries(c, bid, (q.get("mode") or [None])[0]))
-        m = re.match(r"^/api/books/(\d+)/summary\.pdf$", path)
-        if m and method == "GET":
-            bid = int(m.group(1)); r = _summary_book_or_404(c, bid)
-            raw, name = summary_pdf_for_book(
-                c, r, (q.get("style") or ["professional"])[0])
-            return self.send_bytes(raw, "application/pdf", name, inline=False)
         m = re.match(r"^/api/books/(\d+)(?:/(\w+))?$", path)
         if m:
             bid, action = int(m.group(1)), m.group(2)
@@ -5137,21 +3632,6 @@ class Handler(BaseHTTPRequestHandler):
             if action == "content":
                 c.execute("UPDATE books SET last_opened=?, status=CASE WHEN status='want' THEN 'reading' ELSE status END WHERE id=?", (now_iso(), bid))
                 return self.send_json(read_book_content(c, r))
-            if action == "summary" and method == "POST":
-                return self.send_json({"summary": book_summary(r)})
-            if action in ("ask", "ai") and method == "POST":
-                # Inference can take a while; do not hold the DB lock (and
-                # freeze the whole library) while the model answers.
-                DB_LOCK.release()
-                try:
-                    if action == "ask":
-                        result = book_ask(r, data.get("question"),
-                                          data.get("mode") or "offline")
-                    else:
-                        result = book_ai_action(r, data)
-                finally:
-                    DB_LOCK.acquire()
-                return self.send_json(result)
             if action == "update" and method == "POST":
                 fields = ["title","author","publisher","year","isbn","language","genre","description","status","favorite","rating","progress"]
                 sets, vals = [], []
@@ -5200,8 +3680,6 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
                 _ensure_job_tables(c)
                 c.execute("DELETE FROM organize_state WHERE book_id=?", (bid,))
-                c.execute("DELETE FROM summary_jobs WHERE book_id=?", (bid,))
-                c.execute("DELETE FROM saved_summaries WHERE book_id=?", (bid,))
                 if (data or {}).get("keep_notes"):
                     c.execute("UPDATE notes SET book_id=NULL WHERE book_id=?", (bid,))
                 else:
@@ -5255,27 +3733,11 @@ class Handler(BaseHTTPRequestHandler):
             job = organize_job_dict(c)
             return self.send_json({"job": job, "remaining": job["remaining"],
                                    "percent": job["percent"]})
-        m = re.match(r"^/api/organize/job/(pause|resume|cancel|step)$", path)
+        m = re.match(r"^/api/organize/job/(pause|resume|cancel|retry|step)$", path)
         if m and method == "POST":
             if m.group(1) == "step":
                 return self.send_json(organize_job_step(c, data.get("limit", 5)))
             return self.send_json(organize_job_control(c, m.group(1)))
-        if path == "/api/offline-ai/status" and method == "GET":
-            return self.send_json(offline_ai_status())
-        m = re.match(r"^/api/offline-ai/(download|pause|resume|delete)$", path)
-        if m and method == "POST":
-            action = m.group(1)
-            if action in ("download", "resume"):
-                return self.send_json(offline_ai_download_start())
-            if action == "pause":
-                return self.send_json(offline_ai_pause())
-            return self.send_json(offline_ai_delete())
-        if path == "/api/ai/settings" and method == "GET":
-            return self.send_json({"settings": ai_settings_public()})
-        if path == "/api/ai/settings" and method == "POST":
-            return self.send_json({"settings": ai_settings_save(data)})
-        if path == "/api/ai/test" and method == "POST":
-            return self.send_json(ai_test(data))
         if path == "/api/dictionary":
             return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
         if path == "/api/notes/vocabulary" and method == "POST":

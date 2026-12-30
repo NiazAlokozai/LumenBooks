@@ -3,7 +3,7 @@
 **Developer: Niaz Ur Rehman Alokozai**
 Premium personal digital library & reader. Offline, on your computer only.
 
-## FINAL — Windows 1.6.0 + Android 1.2.0
+## Windows 1.7.0
 Built for Afghan people with no internet and no English course, so they can read
 every English book easily and gain knowledge.
 - **150,000-word offline dictionary** (English / پښتو / اردو, every word form),
@@ -19,19 +19,19 @@ every English book easily and gain knowledge.
 - 📱 Phone ↔ Computer transfer file: move the whole library with one file.
 - Daily goal ring + reading streak, 8 free books, golden Afghanistan map.
 
-## Offline AI — 1.6.9 (Qwen3-0.6B, download on tap)
-Settings → **Offline AI**: one-time **484 MB** download (Qwen3-0.6B Q4_K_M
-GGUF, Apache-2.0, SHA-256 verified, pause/resume). The weights are **not**
-in the installer/zip and download only when the user taps Download; they
-live in `data/models/`. After that, with **no internet and no API key**:
-Offline AI long summaries, **Ask this book** (answers only from the book,
-with citations), explain/translate a paragraph (EN↔Pashto/Urdu/Dari —
-small model, may be imperfect; the dictionary stays exact), chapter
-summary, flashcards, quiz and reading plans. Inference is a bundled
-llama.cpp `llama-server` subprocess on 127.0.0.1 (4096 context, ~1.5 GB
-RAM while answering, stops when idle). Online AI (Gemini/OpenAI key)
-remains optional and is never required; Offline/Online is chosen per
-summary and per question.
+## Auto-Organize — 1.7.0
+Settings → **Auto-Organize All Books**: checks every book in small chunks
+(pause / resume / cancel / retry failed, progress saved in the library, so
+closing the app loses nothing). Clean name and author, real cover,
+language, section and shelf. When a name, cover, shelf, author, language
+or genre is missing or garbled, it searches Open Library + Google Books —
+strong matches only, English edition preferred, rate-limited with
+backoff — downloads the real cover, and saves the results in the library
+database so the same book is never searched twice. With no internet those
+books are **queued** and finished when you press Resume/Retry online.
+Preview shows every change before applying; correct fields are never
+overwritten and nothing is deleted. Notebook saved words/quotes and Quote
+of the Day stay as they were.
 
 ## Design
 A dark, book-first library (in the spirit of Grimoire / Booklore / Octary):
@@ -83,14 +83,9 @@ Never delete the whole app folder.
   looked up online once and then saved on the computer for offline use.
   Save words to the Notebook vocabulary list.
 
-Optional API: Settings → Dictionary & Translation API lets you paste your own
-Gemini or OpenAI-compatible API key for better meanings. It is stored only on
-your computer, shown masked, removable, and never included in backups, exports
-or the program zip. Without a key, the offline glossary and free online lookup
-still work.
 
 ## Updates
-Current version: **1.0.0**. When the app starts (and from Settings → Updates →
+Current version: **1.7.0**. When the app starts (and from Settings → Updates →
 **Check for updates**) it asks GitHub whether a newer release exists at
 https://github.com/NiazAlokozai/LumenBooks/releases — no account or key
 needed, and offline it simply stays silent. If a new version is out, a banner

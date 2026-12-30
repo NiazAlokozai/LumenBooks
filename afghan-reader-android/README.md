@@ -11,9 +11,10 @@ word in a book to see its meaning. English / Pashto / Dari interface with RTL.
 Books are copied into the app and stay on the phone (IndexedDB storage).
 No account, no server, no internet needed for reading.
 
-Honest limits: PDF Tools (merge/split) and the AI dictionary key are desktop
-options for now; MOBI/AZW3 files are stored but not rendered (convert to
-EPUB/PDF). Android updates are installed as a new APK from the GitHub
+Honest limits: PDF Tools (merge/split) are a desktop option for now;
+MOBI/AZW3 files are stored but not rendered (convert to EPUB/PDF).
+No AI features: reading, the offline dictionary and Auto-Organize
+(Open Library / Google Books metadata, only when online) are built in. Android updates are installed as a new APK from the GitHub
 release page.
 
 Build: Capacitor 6 wrapping the shared web UI with an on-phone JS backend

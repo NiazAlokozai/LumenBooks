@@ -1,13 +1,6 @@
 package app.afghanreader.android;
 
-import android.os.Bundle;
-
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(OfflineAIPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
 }
