@@ -946,6 +946,309 @@ def main():
         finally:
             mod.BACKUP_DIR, mod.DB_PATH, mod.FILES_DIR = _orig
             shutil.rmtree(_btmp, ignore_errors=True)
+        # --- resumable organize job + AI settings + summary job + PDF ---
+        import re as _re, sqlite3 as _sq, stat as _stat, threading as _th
+        from http.server import BaseHTTPRequestHandler as _BHR, HTTPServer as _HS
+        _ai_calls = []
+        class _MockAI(_BHR):
+            def log_message(self, *a): pass
+            def do_POST(self):
+                _n = int(self.headers.get("Content-Length") or 0)
+                _body = json.loads(self.rfile.read(_n) or b"{}")
+                _ai_calls.append((self.path, _body,
+                                  self.headers.get("Authorization"),
+                                  self.headers.get("x-goog-api-key")))
+                if "generateContent" in self.path:
+                    _prompt = _body["contents"][0]["parts"][0]["text"]
+                    _text = ("OK" if "exactly" in _prompt else
+                             "Gemini mock chunk summary about courage and knowledge.")
+                    _out = {"candidates": [{"content": {"parts": [{"text": _text}]}}]}
+                else:
+                    _prompt = _body["messages"][0]["content"]
+                    if "Combine these" in _prompt:
+                        _text = ("# Mock Book — Summary\n\n## Introduction\nCombined intro.\n\n"
+                                 "## Overview\nCombined overview.\n\n"
+                                 "## Chapter-by-Chapter Summary\n### Chapter 1\nCombined chapter.\n\n"
+                                 "## Key Concepts\n- Courage\n\n## Examples\n- An example.\n\n"
+                                 "## Lessons\n- Keep learning.\n\n"
+                                 "## Important Quotes\n> Knowledge gives courage.\n\n"
+                                 "## Conclusion\nDone.\n\n## Critical Notes\nMock critical note.")
+                    elif "exactly" in _prompt:
+                        _text = "OK"
+                    else:
+                        _text = "Mock chunk summary about courage, knowledge and patient practice."
+                    _out = {"choices": [{"message": {"content": _text}}]}
+                _raw = json.dumps(_out).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(_raw)))
+                self.end_headers(); self.wfile.write(_raw)
+        _mock = _HS(("127.0.0.1", 0), _MockAI)
+        _mock_base = f"http://127.0.0.1:{_mock.server_address[1]}"
+        _th.Thread(target=_mock.serve_forever, daemon=True).start()
+        try:
+            # AI settings: masked, chmod 600, never in backup/transfer
+            _s = req("/api/ai/settings")["settings"]
+            check("ai settings default masked empty", _s["api_key"] == ""
+                  and _s["has_api_key"] is False and _s["api_key_masked"] == "")
+            _s = req("/api/ai/settings", {"provider": "openai", "model": "mock-model",
+                     "base_url": _mock_base + "/v1",
+                     "api_key": "sk-test-secret-1234"})["settings"]
+            check("ai settings save masked", _s["provider"] == "openai"
+                  and _s["api_key"] == "" and _s["has_api_key"] is True
+                  and _s["api_key_masked"] == "••••1234"
+                  and "sk-test-secret" not in json.dumps(_s), str(_s))
+            _key_file = os.path.join(app, "data", "ai_settings.json")
+            check("ai key file chmod 600", os.path.isfile(_key_file)
+                  and (_stat.S_IMODE(os.stat(_key_file).st_mode) == 0o600))
+            _t = req("/api/ai/test", {})
+            check("ai test openai-compatible", _t["ok"] is True and _t["reply"] == "OK"
+                  and _ai_calls[-1][0] == "/v1/chat/completions"
+                  and _ai_calls[-1][2] == "Bearer sk-test-secret-1234", str(_ai_calls[-1]))
+            _bk = req("/api/backup/create", {"label": "manual"})
+            with zipfile.ZipFile(os.path.join(app, "backups", _bk["name"])) as _z:
+                _names = _z.namelist()
+                _blob = b"".join(_z.read(_n) for _n in _names)
+            check("ai key excluded from backup zip",
+                  not any("ai_settings" in _n for _n in _names)
+                  and b"sk-test-secret" not in _blob, str(_names))
+            _code, _raw, _h = req("/api/transfer/export", raw=True)
+            check("ai key excluded from transfer", b"sk-test-secret" not in _raw
+                  and b"ai_settings" not in _raw)
+            # summary book: 3 chapters of varied sentences
+            _adverbs = ["patiently", "bravely", "quietly", "honestly", "carefully",
+                        "gladly", "wisely", "kindly", "steadily", "hopefully"]
+            _topics = ["courage", "knowledge", "education", "reading", "patience",
+                       "imagination", "determination", "community", "opportunity",
+                       "understanding"]
+            _chapters = []
+            for _c in range(1, 4):
+                _sents = [f"Learners in chapter {_c} build {_topics[(i + _c) % 10]} "
+                          f"{_adverbs[(i * 3 + _c) % 10]} through daily practice, "
+                          f"honest questions, and careful reading with their teachers."
+                          for i in range(30)]
+                _sents.append("For example, a small village library can change "
+                              "the future of every child who reads there.")
+                _sents.append("Students should remember that knowledge and "
+                              "courage together make education powerful.")
+                _chapters.append(f"Chapter {_c}\n" + " ".join(_sents))
+            _imp = req("/api/books/import", {"files": [
+                {"name": "summary-job-book.txt",
+                 "data": base64.b64encode(("\n".join(_chapters)).encode()).decode()}]})
+            _sid = _imp["imported"][0]
+            # extractive job: pause/cancel/resume, chunk steps, combine step
+            _job = req(f"/api/books/{_sid}/summary/job/start",
+                       {"mode": "extractive", "restart": True})["job"]
+            check("summary job start chunks", _job["status"] == "running"
+                  and _job["total_chunks"] == 3 and _job["done_chunks"] == 0, str(_job))
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("summary job step one chunk", _job["done_chunks"] == 1
+                  and len(_job["chunk_summaries"]) == 1
+                  and _job["chunk_summaries"][0]["title"] == "Chapter 1")
+            req(f"/api/books/{_sid}/summary/job/pause", {})
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("summary job paused step no-op", _job["status"] == "paused"
+                  and _job["done_chunks"] == 1)
+            req(f"/api/books/{_sid}/summary/job/resume", {})
+            req(f"/api/books/{_sid}/summary/job/cancel", {})
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("summary job cancelled step no-op", _job["status"] == "cancelled"
+                  and _job["done_chunks"] == 1)
+            _job = req(f"/api/books/{_sid}/summary/job/start",
+                       {"mode": "extractive"})["job"]
+            check("summary job start resumes without restart",
+                  _job["status"] == "running" and _job["done_chunks"] == 1)
+            req(f"/api/books/{_sid}/summary/job/step", {})
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("summary job chunks done, combine pending",
+                  _job["done_chunks"] == 3 and _job["phase"] == "combine"
+                  and _job["percent"] < 100 and not _job["final_text"], str(_job)[:300])
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            _sections = ["Introduction", "Overview", "Chapter-by-Chapter Summary",
+                         "Key Concepts", "Examples", "Lessons", "Important Quotes",
+                         "Conclusion", "Critical Notes"]
+            check("extractive final structured sections", _job["status"] == "done"
+                  and _job["percent"] == 100
+                  and all(f"## {s}" in _job["final_text"] for s in _sections)
+                  and "### Chapter 3" in _job["final_text"], _job["final_text"][:400])
+            _saved = req(f"/api/books/{_sid}/summary/saved")
+            check("summary saved extractive", _saved["saved"]["mode"] == "extractive"
+                  and "## Lessons" in _saved["saved"]["text"])
+            for _style in ("professional", "handwritten"):
+                _code, _raw, _h = req(
+                    f"/api/books/{_sid}/summary.pdf?style={_style}", raw=True)
+                _pages = len(_re.findall(rb"/Type /Page[^s]", _raw))
+                check(f"summary pdf {_style} multi-page",
+                      _code == 200 and _raw[:4] == b"%PDF" and _pages >= 3
+                      and b"Contents" in _raw and b"Page 1 of" in _raw
+                      and b"Chapter-by-Chapter Summary" in _raw
+                      and _h.get_content_type() == "application/pdf",
+                      f"pages={_pages} len={len(_raw)}")
+            try:
+                req(f"/api/books/{_sid}/summary.pdf?style=fancy", raw=True)
+                _ok = False
+            except Exception:
+                _ok = True
+            _code, _raw, _h = req(f"/api/books/{_sid}/summary.pdf?style=fancy", raw=True)
+            check("summary pdf bad style rejected", _code == 400)
+            # Gemini generateContent via base_url override (mock)
+            req("/api/ai/settings", {"provider": "gemini", "model": "gemini-mock",
+                "base_url": _mock_base, "api_key": "gemini-secret-9876"})
+            _t = req("/api/ai/test", {})
+            check("ai test gemini generateContent", _t["ok"] is True
+                  and "gemini-mock:generateContent" in _ai_calls[-1][0]
+                  and _ai_calls[-1][3] == "gemini-secret-9876", str(_ai_calls[-1][0]))
+            req(f"/api/books/{_sid}/summary/job/start", {"mode": "ai", "restart": True})
+            _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("gemini chunk summary", "Gemini mock chunk" in
+                  _job["chunk_summaries"][0]["text"], str(_job)[:300])
+            req(f"/api/books/{_sid}/summary/job/cancel", {})
+            # OpenAI-compatible AI job: chunk prompts + final combine prompt
+            req("/api/ai/settings", {"provider": "openai", "model": "mock-model",
+                "base_url": _mock_base + "/v1", "api_key": "sk-test-secret-1234"})
+            _calls_before = len(_ai_calls)
+            req(f"/api/books/{_sid}/summary/job/start", {"mode": "ai", "restart": True})
+            for _i in range(4):
+                _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            _prompts = [_c[1]["messages"][0]["content"] for _c in _ai_calls[_calls_before:]]
+            check("mock AI chunk + combine", _job["status"] == "done"
+                  and "Combined intro." in _job["final_text"]
+                  and len(_prompts) == 4 and "TEXT:" in _prompts[0]
+                  and "Chapter 1" in _prompts[0]
+                  and "Combine these" in _prompts[-1]
+                  and "Mock chunk summary" in _prompts[-1],
+                  f"calls={len(_prompts)} final={_job['final_text'][:120]!r} "
+                  f"p0={_prompts[0][:160]!r} plast={_prompts[-1][:160]!r}")
+            check("summary saved ai", req(f"/api/books/{_sid}/summary/saved?mode=ai")
+                  ["saved"]["mode"] == "ai")
+            # local AI (Ollama/LM Studio shape, no key)
+            _s = req("/api/ai/settings", {"provider": "local", "model": "mock-local",
+                     "base_url": _mock_base + "/v1"})["settings"]
+            check("local ai settings no key", _s["has_api_key"] is False)
+            req(f"/api/books/{_sid}/summary/job/start", {"mode": "local", "restart": True})
+            for _i in range(4):
+                _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+            check("local AI summary job done", _job["status"] == "done"
+                  and _ai_calls[-1][2] is None, str(_job)[:200])
+            # env base-url override (unit)
+            os.environ["LUMEN_AI_BASE_URL"] = "http://127.0.0.1:9/v1"
+            try:
+                check("ai env base url override",
+                      mod._ai_effective({"provider": "openai"})["base_url"]
+                      == "http://127.0.0.1:9/v1")
+            finally:
+                os.environ.pop("LUMEN_AI_BASE_URL", None)
+            # --- organize job: 1,000 books, cancel/resume/restart-skip ---
+            _conn = _sq.connect(":memory:"); _conn.row_factory = _sq.Row
+            _conn.execute("CREATE TABLE books(id INTEGER PRIMARY KEY)")
+            _conn.executemany("INSERT INTO books(id) VALUES(?)",
+                              [(i,) for i in range(1, 1001)]); _conn.commit()
+            _orig_prev, _orig_apply = mod.organize_preview, mod.organize_apply
+            mod.organize_preview = lambda c, bid: {"id": bid}
+            mod.organize_apply = lambda c, bid, plan: {"changed": []}
+            try:
+                _r = mod.organize_job_start(_conn, restart=True)
+                check("unit organize 1000 start", _r["job"]["total"] == 1000
+                      and _r["remaining"] == 1000 and _r["percent"] == 0)
+                _r = mod.organize_job_step(_conn, 50)
+                check("unit organize step limit clamped 20",
+                      len(_r["processed"]) == 20 and _r["job"]["done"] == 20)
+                mod.organize_job_control(_conn, "cancel")
+                _r = mod.organize_job_step(_conn, 20)
+                check("unit organize cancelled no-op", _r["processed"] == []
+                      and _r["job"]["done"] == 20)
+                mod.organize_job_control(_conn, "resume")
+                for _i in range(60):
+                    _r = mod.organize_job_step(_conn, 20)
+                    if _r["job"]["status"] == "done": break
+                check("unit organize 1000 complete no-change done",
+                      _r["job"]["done"] == 1000 and _r["remaining"] == 0
+                      and _r["percent"] == 100 and _r["job"]["status"] == "done")
+                _r = mod.organize_job_start(_conn, restart=False)
+                _r2 = mod.organize_job_step(_conn, 20)
+                check("unit organize skip done without restart",
+                      _r["job"]["done"] == 1000 and _r2["processed"] == [])
+                _r = mod.organize_job_start(_conn, restart=True)
+                _r2 = mod.organize_job_step(_conn, 20)
+                check("unit organize restart clears state",
+                      _r["job"]["done"] == 0 and _r2["processed"] == list(range(1, 21)))
+            finally:
+                mod.organize_preview, mod.organize_apply = _orig_prev, _orig_apply
+                _conn.close()
+            # API organize over a real 1,000-book library + server restart
+            _db = _sq.connect(os.path.join(app, "data", "lumen.db"))
+            _db.executemany(
+                "INSERT INTO books(title,author,publisher,year,isbn,language,genre,"
+                "description,format,file_name,stored_name,cover_name,file_size,pages,"
+                "content_text,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                [(f"Organize Scale Book {i}", "Scale Author", "Scale Publisher",
+                  "2020", f"978000000{i:04d}", "English", "Science",
+                  "A complete description of this scale test book for organizing.",
+                  "txt", f"scale-{i}.txt", "", "", 100, 10,
+                  "Chapter 1\nScale text about knowledge and courage.",
+                  "2026-01-01 00:00:00") for i in range(1000)])
+            _db.commit(); _db.close()
+            _r = req("/api/organize/job/start", {"restart": True})
+            check("api organize 1000-book start", _r["job"]["total"] >= 1000
+                  and _r["job"]["status"] == "running" and _r["job"]["done"] == 0,
+                  str(_r["job"]))
+            _seen = []
+            _r = req("/api/organize/job/step", {"limit": 20}); _seen += _r["processed"]
+            check("api organize step 20", len(_r["processed"]) == 20
+                  and _r["job"]["done"] == 20 and _r["remaining"] == _r["job"]["total"] - 20)
+            req("/api/organize/job/cancel", {})
+            _r = req("/api/organize/job/step", {"limit": 20})
+            check("api organize cancel blocks step", _r["processed"] == []
+                  and req("/api/organize/job")["job"]["status"] == "cancelled")
+            req("/api/organize/job/resume", {})
+            _r = req("/api/organize/job/step", {"limit": 20})
+            check("api organize resume skips done",
+                  len(_r["processed"]) == 20
+                  and not (set(_r["processed"]) & set(_seen))
+                  and _r["job"]["done"] == 40)
+            _seen += _r["processed"]
+            req("/api/organize/job/pause", {})
+            _r = req("/api/organize/job/step", {"limit": 20})
+            check("api organize pause blocks step", _r["processed"] == []
+                  and _r["job"]["done"] == 40)
+            req("/api/organize/job/resume", {})
+            # restart simulation: a fresh server process on the same data
+            _proc2 = subprocess.Popen(
+                [sys.executable, os.path.join(app, "server", "app.py"),
+                 "--port", "18780", "--no-browser"],
+                env=dict(os.environ, LUMEN_METADATA_OFFLINE="1"),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            try:
+                def _req2(path, body=None, tok=""):
+                    _rq = urllib.request.Request(
+                        "http://127.0.0.1:18780" + path,
+                        data=json.dumps(body).encode() if body is not None else None,
+                        headers={"Content-Type": "application/json",
+                                 "Authorization": "Bearer " + tok},
+                        method="POST" if body is not None else "GET")
+                    with urllib.request.urlopen(_rq, timeout=30) as _resp:
+                        return json.loads(_resp.read() or b"{}")
+                for _i in range(50):
+                    try: _req2("/api/status"); break
+                    except Exception: time.sleep(0.2)
+                _tok2 = _req2("/api/login", {"username": "admin",
+                                             "password": "test1234"})["token"]
+                _job2 = _req2("/api/organize/job", tok=_tok2)["job"]
+                check("organize job persists across restart",
+                      _job2["done"] == 40 and _job2["status"] == "running",
+                      str(_job2))
+                _r2 = _req2("/api/organize/job/step", {"limit": 20}, tok=_tok2)
+                check("organize after restart skips done",
+                      len(_r2["processed"]) == 20
+                      and not (set(_r2["processed"]) & set(_seen))
+                      and _r2["job"]["done"] == 60, str(_r2["job"]))
+            finally:
+                _proc2.terminate()
+                try: _proc2.wait(timeout=5)
+                except Exception: _proc2.kill()
+            req("/api/organize/job/cancel", {})
+        finally:
+            _mock.shutdown()
     finally:
         proc.terminate()
         try: proc.wait(timeout=5)

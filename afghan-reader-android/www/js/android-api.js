@@ -127,6 +127,13 @@ async function getSettings(){await seed();const o={};
   for(const r of await all("settings"))o[r.key]=r.value;return o}
 async function setSetting(k,v){await put("settings",{id:k,key:k,value:String(v)})}
 async function publicSettings(){const d=await getSettings();
+  const keySet=!!String(d.ai_api_key||"").trim();
+  for(const k of Object.keys(d))
+    if(k==="ai_api_key"||k==="organize_job"||k.startsWith("summary_job_")||k.startsWith("summary_saved_"))
+      delete d[k];
+  d.ai_provider=d.ai_provider||"gemini";d.ai_model=d.ai_model||"";
+  d.ai_base_url=d.ai_base_url||"";
+  d.ai_api_key_set=keySet?"1":"";d.ai_api_key_masked=keySet?"••••••••":"";
   d.app_version=VERSION;d.app_display_name=APP_NAME;d.developer=DEVELOPER;
   d.update_repo="NiazAlokozai/LumenBooks";
   return d}
@@ -1707,6 +1714,567 @@ async function organizeApply(id,plan){
   if(changed.length)await put("books",book);
   return {book:await bookDict(book),changed,skipped}}
 
+
+/* ---------- resumable jobs + AI summaries (1.6.7 parity) ----------
+   Job state lives in the IndexedDB "settings" store as JSON strings, so it
+   survives closing the dialog, the app, or the phone restarting. The API
+   key also lives there and is stripped from every public settings reply,
+   backup and transfer file. */
+async function jobLoad(key){
+  const row=await getOne("settings",key);
+  if(!row||!row.value)return null;
+  try{return JSON.parse(row.value)}catch(e){return null}}
+async function jobSave(key,job){
+  job.updated_at=nowIso();
+  await setSetting(key,JSON.stringify(job));return job}
+function jobPublic(job){
+  if(!job)return null;
+  const total=Math.max(0,+job.total||0),done=Math.max(0,+job.done||0);
+  const remaining=Math.max(0,total-done);
+  const {book_ids,chunk_ranges,partials,...rest}=job;
+  return {...rest,total,done,completed:done,failed:Math.max(0,+job.failed||0),
+    remaining,percent:total?Math.round(done/total*100):100};
+}
+/* ----- Auto-Organize job: preview+apply per book, in step chunks ----- */
+const ORGANIZE_JOB_KEY="organize_job";
+async function organizeJobStart(restart){
+  const existing=await jobLoad(ORGANIZE_JOB_KEY);
+  if(existing&&!restart&&existing.status!=="done"){
+    existing.status="running";
+    return {job:jobPublic(await jobSave(ORGANIZE_JOB_KEY,existing))}}
+  const books=(await all("books")).sort((a,b)=>a.id-b.id);
+  let backupName="",warning="";
+  try{const bk=await makeBackupDetailed("before-organize");
+    backupName=bk.name||"";warning=bk.warning||""}
+  catch(e){warning="Safety backup could not be made: "+e.message}
+  const job={kind:"organize",status:books.length?"running":"done",
+    total:books.length,done:0,failed:0,changed:0,skipped:0,
+    book_ids:books.map(b=>b.id),next_index:0,current_title:"",
+    backup_name:backupName,warning,errors:[],created_at:nowIso()};
+  return {job:jobPublic(await jobSave(ORGANIZE_JOB_KEY,job))};
+}
+async function organizeJobStep(limit){
+  const job=await jobLoad(ORGANIZE_JOB_KEY);
+  if(!job)throw new ApiError(404,"No Auto-Organize job yet. Press Start first.");
+  if(job.status!=="running")return {job:jobPublic(job)};
+  const n=Math.max(1,Math.min(10,+limit||2));
+  for(let i=0;i<n&&job.next_index<job.book_ids.length;i++){
+    const id=job.book_ids[job.next_index];
+    const book=await getOne("books",id);
+    job.current_title=book?book.title||"":"";
+    try{
+      if(!book)job.skipped++;
+      else{
+        const {plan}=await organizePreview(id);
+        const res=await organizeApply(id,plan);
+        if((res.changed||[]).length)job.changed++;else job.skipped++;
+      }
+    }catch(e){
+      job.failed++;
+      if(job.errors.length<50)job.errors.push({id,title:job.current_title,error:e.message});
+    }
+    job.next_index++;job.done=job.next_index;
+    if(job.done>=job.total){job.status="done";job.current_title=""}
+    await jobSave(ORGANIZE_JOB_KEY,job); /* persist after every book */
+  }
+  if(job.done>=job.total){job.status="done";job.current_title="";
+    await jobSave(ORGANIZE_JOB_KEY,job);
+    await logActivity(`Auto-organized library (${job.changed} changed, ${job.failed} failed)`)}
+  return {job:jobPublic(job)};
+}
+async function organizeJobAction(action){
+  const job=await jobLoad(ORGANIZE_JOB_KEY);
+  if(!job)return {job:null};
+  if(action==="pause"&&job.status==="running")job.status="paused";
+  if(action==="cancel"&&job.status!=="done")job.status="cancelled";
+  if(action==="resume"&&job.status!=="done")job.status="running";
+  return {job:jobPublic(await jobSave(ORGANIZE_JOB_KEY,job))};
+}
+/* ----- AI provider config + calls (Gemini / OpenAI-compatible / Local) ----- */
+function aiNormProvider(p){
+  p=String(p||"").toLowerCase().replace(/[\s_]+/g,"-");
+  if(p.includes("gemini")||p.includes("google"))return "gemini";
+  if(p.includes("ollama")||p.includes("lm-studio")||p.includes("lmstudio")||p==="local")return "local";
+  if(p.includes("openai")||p.includes("compatible"))return "openai";
+  return p||"gemini";
+}
+async function aiConfig(overrides){
+  const s=await getSettings(),o=overrides||{};
+  const pick=(...vals)=>{for(const v of vals)if(v!==undefined&&v!==null&&String(v).trim()!=="")return String(v).trim();return ""};
+  return {
+    provider:aiNormProvider(pick(o.provider,o.ai_provider,s.ai_provider,"gemini")),
+    model:pick(o.model,o.ai_model,s.ai_model),
+    base_url:pick(o.base_url,o.ai_base_url,s.ai_base_url).replace(/\/+$/,""),
+    api_key:pick(o.api_key,o.ai_api_key,s.ai_api_key)};
+}
+async function aiPublicConfig(){
+  const c=await aiConfig();
+  return {provider:c.provider,model:c.model,base_url:c.base_url,
+    ai_provider:c.provider,ai_model:c.model,ai_base_url:c.base_url,
+    ai_api_key_set:c.api_key?"1":"",ai_api_key_masked:c.api_key?"••••••••":""};
+}
+async function aiSettingsReply(){
+  const c=await aiConfig();
+  return {ok:true,
+    settings:{provider:c.provider,model:c.model,base_url:c.base_url,api_key:"",
+      has_api_key:!!c.api_key,api_key_masked:c.api_key?"••••"+c.api_key.slice(-4):""},
+    ai:await aiPublicConfig()};
+}
+async function aiSaveSettings(body){
+  const c=await aiConfig(body);
+  await setSetting("ai_provider",c.provider);
+  await setSetting("ai_model",c.model);
+  await setSetting("ai_base_url",c.base_url);
+  const typed=String(body.api_key||body.ai_api_key||"").trim();
+  if(body.clear_api_key||c.provider==="local")await setSetting("ai_api_key","");
+  else if(typed&&!typed.includes("•"))await setSetting("ai_api_key",typed);
+  /* blank key = keep the saved key */
+  return aiSettingsReply();
+}
+async function aiRemoveKey(){
+  await setSetting("ai_api_key","");
+  return aiSettingsReply();
+}
+async function aiFetchJson(url,opts,timeoutMs){
+  const ctl=new AbortController();
+  const t=setTimeout(()=>ctl.abort(),timeoutMs||120000);
+  let r;
+  try{r=await realFetch(url,{...opts,signal:ctl.signal})}
+  catch(e){
+    if(e&&e.name==="AbortError")
+      throw new ApiError(400,"The AI took too long to answer. Try again, or use a smaller/faster model.");
+    throw new ApiError(400,"Could not reach the AI ("+(e.message||e)+"). "+
+      "Check internet, the server address, and — for Local AI — that Ollama / LM Studio is running "+
+      "and allows connections from this phone (same Wi-Fi; use the computer's address, not localhost).");
+  }finally{clearTimeout(t)}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){
+    const msg=(data.error&&(data.error.message||data.error))||data.message||("HTTP "+r.status);
+    throw new ApiError(400,"AI error: "+String(msg).slice(0,300)+
+      (r.status===401||r.status===403?" — check your API key.":"")+
+      (r.status===404?" — check the model name and Base URL.":"")+
+      (r.status===429?" — rate limit or quota: wait, or check your provider account.":""));
+  }
+  return data;
+}
+async function aiChat(cfg,system,user,timeoutMs){
+  if(!cfg.model)throw new ApiError(400,
+    "Write the model name in Settings → AI for Book Summaries first.");
+  if(cfg.provider==="gemini"){
+    if(!cfg.api_key)throw new ApiError(400,"No Gemini API key saved. Add it in Settings → AI for Book Summaries.");
+    const base=cfg.base_url||"https://generativelanguage.googleapis.com/v1beta";
+    const data=await aiFetchJson(
+      `${base}/models/${encodeURIComponent(cfg.model)}:generateContent`,
+      {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cfg.api_key},
+       body:JSON.stringify({systemInstruction:{parts:[{text:system}]},
+         contents:[{role:"user",parts:[{text:user}]}],
+         generationConfig:{temperature:0.3,maxOutputTokens:4096}})},timeoutMs);
+    const text=(((data.candidates||[])[0]||{}).content||{}).parts
+      ?.map(p=>p.text||"").join("").trim();
+    if(!text)throw new ApiError(400,"Gemini answered with no text. Try again or another model.");
+    return text;
+  }
+  if(cfg.provider==="local"){
+    const base=cfg.base_url||"http://localhost:11434";
+    if(/\/v1$/.test(base)||/:1234(\/|$)/.test(base)){
+      /* LM Studio (and Ollama's /v1) speak the OpenAI-compatible API. */
+      const root=/\/v1$/.test(base)?base:base+"/v1";
+      const data=await aiFetchJson(root+"/chat/completions",
+        {method:"POST",headers:{"Content-Type":"application/json",
+           ...(cfg.api_key?{Authorization:"Bearer "+cfg.api_key}:{})},
+         body:JSON.stringify({model:cfg.model,temperature:0.3,
+           messages:[{role:"system",content:system},{role:"user",content:user}]})},timeoutMs);
+      const text=data.choices?.[0]?.message?.content?.trim();
+      if(!text)throw new ApiError(400,"Local AI answered with no text. Is the model loaded in LM Studio?");
+      return text;
+    }
+    const data=await aiFetchJson(base+"/api/chat",
+      {method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({model:cfg.model,stream:false,
+         messages:[{role:"system",content:system},{role:"user",content:user}]})},timeoutMs);
+    const text=data.message?.content?.trim();
+    if(!text)throw new ApiError(400,"Local AI answered with no text. Is the model downloaded in Ollama?");
+    return text;
+  }
+  /* OpenAI-compatible */
+  if(!cfg.api_key)throw new ApiError(400,"No API key saved. Add it in Settings → AI for Book Summaries.");
+  const base=cfg.base_url||"https://api.openai.com/v1";
+  const data=await aiFetchJson(base+"/chat/completions",
+    {method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+cfg.api_key},
+     body:JSON.stringify({model:cfg.model,temperature:0.3,
+       messages:[{role:"system",content:system},{role:"user",content:user}]})},timeoutMs);
+  const text=data.choices?.[0]?.message?.content?.trim();
+  if(!text)throw new ApiError(400,"The AI answered with no text. Try again or another model.");
+  return text;
+}
+async function aiTest(body){
+  const cfg=await aiConfig(body);
+  const reply=await aiChat(cfg,"You are a connection test. Answer very briefly.",
+    "Reply with exactly: Afghan Reader AI works",60000);
+  return {ok:true,provider:cfg.provider,model:cfg.model,
+    message:`Connection works ✓ ${cfg.provider} model “${cfg.model}” answered: ${reply.slice(0,120)}`};
+}
+/* ----- Book Summary job: AI online / Local AI / Offline extractive ----- */
+const summaryJobKey=id=>"summary_job_"+id;
+const summarySavedKey=id=>"summary_saved_"+id;
+function summaryNormMode(m){
+  m=String(m||"extractive").toLowerCase().replace(/[\s-]+/g,"_");
+  if(["ai","ai_online","online","gemini","openai"].includes(m))return "ai";
+  if(["local","local_ai","ollama","lm_studio","lmstudio"].includes(m))return "local";
+  return "extractive";
+}
+let summaryTextCache={id:0,text:"",segments:[],wordCount:0};
+async function summaryBookText(book){
+  if(summaryTextCache.id===book.id&&summaryTextCache.text)return summaryTextCache;
+  const stored=String(book.content_text||"");
+  let segments=[];
+  if(summaryWordCount(stored)>=80)segments=summarySegmentsFromText(stored);
+  else{
+    let fallback=[];
+    try{
+      const content=await readContent(book);
+      if(content.kind==="chapters")
+        fallback=(content.chapters||[]).map(c=>({title:cleanMetaText(c.title||""),
+          text:summaryHtmlText(c.html||"")})).filter(s=>s.text);
+      else if(content.kind==="pdf"&&content.text)
+        fallback=summarySegmentsFromText(content.text);
+    }catch(e){}
+    const fw=fallback.reduce((a,s)=>a+summaryWordCount(s.text),0);
+    segments=fw>summaryWordCount(stored)?fallback
+      :(stored.trim()?summarySegmentsFromText(stored):fallback);
+  }
+  const text=segments.map(s=>s.text).join("\n\n");
+  summaryTextCache={id:book.id,text,segments,wordCount:summaryWordCount(text)};
+  return summaryTextCache;
+}
+function summaryChunkRanges(text,mode){
+  /* AI online: fewer, bigger parts (cost). Local: smaller parts (RAM).
+     Extractive: many small parts so progress moves and notes stay long. */
+  const target=mode==="ai"?14000:mode==="local"?6000:9000;
+  const maxChunks=mode==="ai"?20:mode==="local"?30:40;
+  const size=Math.max(target,Math.ceil(text.length/maxChunks));
+  const ranges=[];let start=0;
+  while(start<text.length){
+    let end=Math.min(text.length,start+size);
+    if(end<text.length){
+      const window=text.slice(start,end);
+      const cut=Math.max(window.lastIndexOf("\n\n"),window.lastIndexOf(". "),
+        window.lastIndexOf("\n"));
+      if(cut>size*0.5)end=start+cut+1;
+    }
+    ranges.push([start,end]);start=end;
+  }
+  return ranges.length?ranges:[[0,text.length]];
+}
+function extractiveChunkNotes(chunkText,freq,titleWords){
+  const sentences=summarySplitSentences([{title:"",text:chunkText}],true,true);
+  if(!sentences.length)return "";
+  let max=0.0001;
+  for(const s of sentences){
+    let tf=0;for(const w of s.tokens)tf+=Math.log1p(freq.get(w)||0);
+    tf=s.tokens.size?tf/Math.sqrt(s.tokens.size):0;
+    let score=tf+Math.min(0.45,(s.text.match(SUMMARY_CUES)||[]).length*0.15);
+    for(const w of s.tokens)if(titleWords.has(w))score+=0.1;
+    const wc=s.text.split(/\s+/).length;
+    if(wc>=12&&wc<=30)score+=0.2;
+    s.score=score;if(score>max)max=score;
+  }
+  for(const s of sentences)s.norm=s.score/max;
+  const picked=summarySelect(sentences,Math.min(7,sentences.length),1)
+    .sort((a,b)=>a.index-b.index);
+  return picked.map(s=>s.text).join(" ");
+}
+function parseSummarySections(text){
+  const sections=[];let cur=null;
+  for(const raw of String(text||"").split(/\n/)){
+    const line=raw.trim();
+    const head=line.match(/^#{1,4}\s+(.+)$/)||line.match(/^\*\*([^*]{3,80})\*\*:?$/);
+    if(head){cur={title:head[1].trim(),body:""};sections.push(cur);continue}
+    if(!cur){if(!line)continue;cur={title:"Overview",body:""};sections.push(cur)}
+    cur.body+=(cur.body?"\n":"")+raw;
+  }
+  return sections.map(s=>({title:s.title,body:s.body.trim()})).filter(s=>s.body);
+}
+async function summaryJobStart(book,modeIn,restart){
+  const mode=summaryNormMode(modeIn);
+  const existing=await jobLoad(summaryJobKey(book.id));
+  if(existing&&!restart&&existing.status!=="done"&&existing.mode===mode){
+    existing.status="running";
+    return {job:await summaryJobPublic(book,await jobSave(summaryJobKey(book.id),existing))};
+  }
+  if(AUDIO_EXTS.includes(String(book.format||"").toLowerCase()))
+    throw new ApiError(400,"This is an audiobook with no written transcript stored, so no honest summary can be made. Import a text copy (EPUB, TXT or text PDF) of the same book.");
+  const {text,wordCount}=await summaryBookText(book);
+  if(wordCount<25)throw new ApiError(400,
+    "No readable text was found in this book (it may be a scanned/picture PDF or an unsupported format), so no honest summary can be made. Import an EPUB, TXT or text-PDF copy.");
+  if(mode!=="extractive"){
+    const cfg=await aiConfig();
+    if(mode==="ai"&&cfg.provider==="local")
+      throw new ApiError(400,"Your Settings provider is Local — choose “Local AI”, or change the provider in Settings.");
+    if(mode==="local"&&cfg.provider!=="local")
+      throw new ApiError(400,"Local AI is not set up. In Settings choose “Local — Ollama / LM Studio”, write the model and address, and Test it.");
+    if(!cfg.model)throw new ApiError(400,"Write the model name in Settings → AI for Book Summaries first.");
+    if(mode==="ai"&&!cfg.api_key)throw new ApiError(400,"No API key saved. Add it in Settings → AI for Book Summaries, or use Offline extractive.");
+  }
+  const ranges=summaryChunkRanges(text,mode);
+  const combine=(mode!=="extractive"&&ranges.length>1)?1:0;
+  const job={kind:"summary",book_id:book.id,mode,status:"running",
+    total:ranges.length+combine,done:0,failed:0,next_index:0,
+    chunk_ranges:ranges,partials:[],current_title:book.title||"",
+    word_count:wordCount,error:"",created_at:nowIso()};
+  return {job:await summaryJobPublic(book,await jobSave(summaryJobKey(book.id),job))};
+}
+async function summaryJobPublic(book,job){
+  const pub=jobPublic(job);
+  if(pub&&pub.status==="done"){
+    const saved=await jobLoad(summarySavedKey(book.id));
+    if(saved)pub.summary=saved;
+  }
+  return pub;
+}
+async function summaryAssemble(book,job){
+  const base=await bookSummary(book); /* short summary, lines, words, questions */
+  const partials=job.partials.filter(Boolean);
+  let longText="",sections=[],note="";
+  if(job.mode==="extractive"){
+    const groupCount=Math.min(6,Math.max(1,partials.length));
+    const per=Math.ceil(partials.length/groupCount);
+    for(let g=0;g<groupCount;g++){
+      const body=partials.slice(g*per,(g+1)*per).join("\n\n");
+      if(body)sections.push({title:groupCount>1?`Part ${g+1} of the book`:"The book in detail",body});
+    }
+    longText=sections.map(s=>`## ${s.title}\n${s.body}`).join("\n\n");
+    note="Made offline on your phone from the book's own sentences (extractive, not AI). "+
+      "It chooses important-looking lines part by part, so it can miss ideas — read the book itself for the full meaning.";
+  }else{
+    longText=partials[partials.length-1]||"";
+    sections=parseSummarySections(longText);
+    const cfg=await aiConfig();
+    note=job.mode==="ai"
+      ?`Made with AI online (${cfg.provider}, model ${cfg.model}). The book's text was sent in parts to your provider. AI can make mistakes — check important ideas in the book itself.`
+      :`Made with Local AI on your own computer (${cfg.model}). The book text stayed on your devices. AI can make mistakes — check important ideas in the book itself.`;
+  }
+  const overview=(sections.find(s=>/overview|short summary|introduction/i.test(s.title))||{}).body;
+  const saved={title:base.title,author:base.author,mode:job.mode,
+    short_summary:(overview?overview.split(/\n\s*\n/)[0]:base.short_summary)||base.short_summary,
+    long_summary:longText,sections,
+    key_ideas:base.key_ideas,important_lines:base.important_lines,
+    difficult_words:base.difficult_words,questions:base.questions,
+    honest_note:note,word_count:job.word_count||base.word_count,
+    created_at:nowIso()};
+  await setSetting(summarySavedKey(book.id),JSON.stringify(saved));
+  await logActivity(`Made a ${job.mode} summary of “${book.title}”`);
+  return saved;
+}
+async function summaryJobStep(book,limit){
+  const job=await jobLoad(summaryJobKey(book.id));
+  if(!job)throw new ApiError(404,"No summary job yet. Press Generate first.");
+  if(job.status!=="running")return {job:await summaryJobPublic(book,job)};
+  const n=Math.max(1,Math.min(3,+limit||1));
+  const {text}=await summaryBookText(book);
+  for(let i=0;i<n&&job.next_index<job.total;i++){
+    const idx=job.next_index;
+    try{
+      if(idx<job.chunk_ranges.length){
+        const [a,b]=job.chunk_ranges[idx];
+        const chunk=text.slice(a,b);
+        if(job.mode==="extractive"){
+          const freq=new Map();
+          for(const w of summaryTokens(text))
+            if(w.length>=3&&!SUMMARY_STOP.has(w))freq.set(w,(freq.get(w)||0)+1);
+          const titleWords=new Set(summaryTokens((book.title||"")+" "+(book.author||"")));
+          job.partials[idx]=extractiveChunkNotes(chunk,freq,titleWords);
+        }else{
+          const cfg=await aiConfig();
+          job.partials[idx]=await aiChat(cfg,
+            "You summarize one part of a book for an Afghan English learner. "+
+            "Use only the text given; never invent events, names or quotes. "+
+            "Write clear, simple English.",
+            `Book: “${book.title}”${book.author?" by "+book.author:""}\n`+
+            `This is part ${idx+1} of ${job.chunk_ranges.length}. `+
+            "Write detailed notes on this part only: what happens / what is taught, "+
+            "the main ideas with their reasons or examples, and any important names or terms explained simply. "+
+            "Use short headings and bullet points where helpful. Aim for 250-450 words.\n\n---\n"+chunk);
+        }
+      }else{
+        /* Final combine step for multi-part AI summaries. */
+        const cfg=await aiConfig();
+        const notes=job.partials.slice(0,job.chunk_ranges.length)
+          .map((p,i)=>`### Notes on part ${i+1}\n${p}`).join("\n\n");
+        job.partials[idx]=await aiChat(cfg,
+          "You write a long, structured book summary for an Afghan English learner, "+
+          "from part-by-part notes. Use only the notes; never invent events, names or quotes. "+
+          "Write clear, simple English with markdown headings.",
+          `Book: “${book.title}”${book.author?" by "+book.author:""}\n\n`+
+          "Write the final long summary with exactly these headings:\n"+
+          "## Overview\n## Main ideas\n## The book part by part\n## Themes and lessons\n"+
+          "## Words and ideas to remember\n## Questions to think\n"+
+          "Be detailed and specific to this book (about 900-1400 words). "+
+          "Do not quote sentences you are not sure are exact.\n\n---\n"+notes);
+      }
+    }catch(e){
+      job.failed++;job.error=e.message;job.status="error";
+      await jobSave(summaryJobKey(book.id),job);
+      return {job:await summaryJobPublic(book,job)};
+    }
+    job.next_index++;job.done=job.next_index;job.error="";
+    await jobSave(summaryJobKey(book.id),job); /* persist after every part */
+  }
+  if(job.done>=job.total){
+    await summaryAssemble(book,job);
+    job.status="done";job.current_title="";
+    await jobSave(summaryJobKey(book.id),job);
+  }
+  return {job:await summaryJobPublic(book,job)};
+}
+async function summaryJobAction(book,action){
+  const job=await jobLoad(summaryJobKey(book.id));
+  if(!job)return {job:null};
+  if(action==="pause"&&job.status==="running")job.status="paused";
+  if(action==="cancel"&&job.status!=="done")job.status="cancelled";
+  if(action==="resume"&&job.status!=="done"){job.status="running";job.error=""}
+  return {job:await summaryJobPublic(book,await jobSave(summaryJobKey(book.id),job))};
+}
+/* ----- summary PDF: simple multi-page PDF built in JS (no library) ----- */
+function pdfWinAnsi(s){
+  const map={"•":149,"–":150,"—":151,"‘":145,"’":146,"“":147,"”":148,"…":133,
+    "✓":0x76,"✅":0x76,"📝":0,"🤖":0,"💻":0,"⬇":0,"↗":0,"⏸":0,"▶":0,"↺":0,"✨":0};
+  let out="";
+  for(const ch of String(s||"")){
+    const code=ch.codePointAt(0);
+    if(map[ch]!==undefined){if(map[ch])out+=String.fromCharCode(map[ch]);continue}
+    if(code>=32&&code<=126||code>=160&&code<=255)out+=ch;
+    else if(code===9)out+=" ";
+    /* Pashto/Urdu script cannot be drawn with the built-in PDF fonts;
+       it stays readable in the app and Notebook. */
+  }
+  return out.replace(/\s+/g," ").trim();
+}
+function summaryPdfLines(s){
+  const blocks=[];
+  const add=(kind,text)=>{if(text&&String(text).trim())blocks.push([kind,String(text).trim()])};
+  add("title",s.title);add("author",s.author?"by "+s.author:"");
+  add("meta",(s.mode?"Made with: "+s.mode+" summary":"")+
+    (s.word_count?` · book: ${Number(s.word_count).toLocaleString()} words`:"")+
+    " · Afghan Reader");
+  if(s.short_summary){add("h","Short summary");add("p",s.short_summary)}
+  const sections=Array.isArray(s.sections)?s.sections:[];
+  if(sections.length){add("h","Long summary");
+    for(const sec of sections){add("h2",sec.title);add("p",sec.body)}}
+  else if(s.long_summary){add("h","Long summary");
+    for(const raw of String(s.long_summary).split(/\n/)){
+      const line=raw.trim();if(!line)continue;
+      const head=line.match(/^#{1,4}\s+(.+)$/)||line.match(/^\*\*([^*]{3,80})\*\*:?$/);
+      if(head)add("h2",head[1]);
+      else add(/^[-*•]\s+/.test(line)?"li":"p",line.replace(/^[-*•]\s+/,""));
+    }}
+  if((s.key_ideas||[]).length){add("h","Key ideas");
+    for(const x of s.key_ideas)add("li",x)}
+  if((s.important_lines||[]).length){add("h","Important lines");
+    for(const x of s.important_lines)add("quote",`"${x.text}"${x.location?" ("+x.location+")":""}`)}
+  if((s.difficult_words||[]).length){add("h","Difficult words");
+    for(const x of s.difficult_words)add("li",`${x.word} — ${x.en||""}`);
+    add("note","Pashto and Urdu meanings are in the app / Notebook (built-in PDF fonts cannot draw that script).")}
+  if((s.questions||[]).length){add("h","Questions to think");
+    s.questions.forEach((x,i)=>add("li",(i+1)+". "+x))}
+  add("note",s.honest_note);
+  add("note","Developer: Niaz Ur Rehman Alokozai · Afghan Reader");
+  return blocks;
+}
+function wrapPdfText(text,maxChars){
+  const words=pdfWinAnsi(text).split(" ").filter(Boolean),lines=[];let line="";
+  for(const w of words){
+    if((line+" "+w).trim().length>maxChars&&line){lines.push(line);line=w}
+    else line=(line+" "+w).trim();
+    while(line.length>maxChars){lines.push(line.slice(0,maxChars));line=line.slice(maxChars)}
+  }
+  if(line)lines.push(line);
+  return lines.length?lines:[""];
+}
+function buildSummaryPdf(s,style){
+  const hand=style==="handwritten";
+  const W=595,H=842,margin=hand?64:56,top=64,bottom=56;
+  const fonts={title:["F2",hand?21:20],author:["F3",13],meta:["F1",9.5],
+    h:["F2",hand?15:14],h2:["F2",12],p:[hand?"F3":"F1",hand?12:11],
+    li:[hand?"F3":"F1",hand?12:11],quote:["F3",11.5],note:["F3",9.5]};
+  const leading={title:26,author:18,meta:14,h:22,h2:18,p:hand?24:16.5,
+    li:hand?24:16.5,quote:17,note:14};
+  const pages=[];let page=[],y=H-top;
+  const newPage=()=>{pages.push(page);page=[];y=H-top};
+  const escPdf=t=>t.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+  for(const [kind,text] of summaryPdfLines(s)){
+    const [font,size]=fonts[kind]||fonts.p;
+    const maxChars=Math.max(30,Math.floor((W-margin*2)/(size*0.5)));
+    const lines=wrapPdfText(text,maxChars-(kind==="li"?3:0));
+    const need=lines.length*leading[kind]+(kind==="h"?12:kind==="title"?4:7);
+    if(y-need<bottom&&page.length)newPage();
+    if(kind==="h")y-=8;
+    for(const line of lines){
+      if(y-leading[kind]<bottom)newPage();
+      y-=leading[kind];
+      const x=margin+(kind==="li"?16:kind==="quote"?12:0);
+      const shown=(kind==="li"&&line===lines[0]?"- ":"")+line;
+      page.push({font,size,x,y,text:escPdf(pdfWinAnsi(shown)),kind});
+    }
+    y-=kind==="h"?4:6;
+  }
+  if(page.length||!pages.length)pages.push(page);
+  /* Assemble objects with byte-accurate xref (latin-1 string = bytes). */
+  const objects=[];
+  const addObj=body=>{objects.push(body);return objects.length};
+  const fontObjs={
+    F1:addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"),
+    F2:addObj("<< /Type /Font /Subtype /Type1 /BaseFont /"+(hand?"Times-BoldItalic":"Helvetica-Bold")+" /Encoding /WinAnsiEncoding >>"),
+    F3:addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>")};
+  const pageObjNums=[];
+  pages.forEach((lines,pi)=>{
+    let content="";
+    if(hand){
+      content+="0.999 0.988 0.941 rg 0 0 "+W+" "+H+" re f\n";
+      content+="0.55 0.71 0.94 RG 0.7 w\n";
+      for(let ly=H-88;ly>44;ly-=24)content+=`36 ${ly} m ${W-30} ${ly} l S\n`;
+      content+="0.91 0.42 0.42 RG 1.2 w 52 0 m 52 "+H+" l S\n";
+      content+="0.17 0.13 0.09 rg\n";
+    }else{
+      content+="0.88 0.54 0.18 rg 0 "+(H-10)+" "+W+" 10 re f\n";
+      content+="0.13 0.10 0.07 rg\n";
+    }
+    for(const l of lines)
+      content+=`BT /${l.font} ${l.size} Tf ${l.x} ${Math.round(l.y)} Td (${l.text}) Tj ET\n`;
+    content+=`BT /F1 9 Tf ${W/2-28} 34 Td (Afghan Reader - page ${pi+1} of ${pages.length}) Tj ET\n`;
+    const streamNum=addObj(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
+    pageObjNums.push(addObj(
+      `<< /Type /Page /Parent PAGES /MediaBox [0 0 ${W} ${H}] `+
+      `/Resources << /Font << /F1 ${fontObjs.F1} 0 R /F2 ${fontObjs.F2} 0 R /F3 ${fontObjs.F3} 0 R >> >> `+
+      `/Contents ${streamNum} 0 R >>`));
+  });
+  const pagesNum=addObj(`<< /Type /Pages /Kids [${pageObjNums.map(n=>n+" 0 R").join(" ")}] /Count ${pages.length} >>`);
+  const catalogNum=addObj(`<< /Type /Catalog /Pages ${pagesNum} 0 R >>`);
+  let pdf="%PDF-1.4\n%\xe2\xe3\xcf\xd3\n";const offsets=[0];
+  objects.forEach((body,i)=>{
+    offsets.push(pdf.length);
+    pdf+=`${i+1} 0 obj\n${body.replace(/PAGES/g,pagesNum+" 0 R")}\nendobj\n`;
+  });
+  const xrefAt=pdf.length;
+  pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<=objects.length;i++)
+    pdf+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";
+  pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${catalogNum} 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  const bytes=new Uint8Array(pdf.length);
+  for(let i=0;i<pdf.length;i++)bytes[i]=pdf.charCodeAt(i)&0xff;
+  return bytes;
+}
+async function summaryPdfResponse(book,style){
+  let saved=await jobLoad(summarySavedKey(book.id));
+  if(!saved)saved=await bookSummary(book); /* quick notes still export */
+  const bytes=buildSummaryPdf(saved,style==="handwritten"?"handwritten":"professional");
+  const name=(String(book.title||"book").replace(/[\\/:*?"<>|]+/g," ").trim()||"book")+
+    "-summary-"+(style==="handwritten"?"handwritten":"professional")+".pdf";
+  return new Response(bytes,{headers:{"Content-Type":"application/pdf",
+    "Content-Disposition":'attachment; filename="'+name.replace(/"/g,"")+'"'}});
+}
+
+
 /* ---------- router ---------- */
 function jsonResponse(obj,code){return new Response(JSON.stringify(obj),
   {status:code||200,headers:{"Content-Type":"application/json"}})}
@@ -1738,6 +2306,20 @@ async function handleApi(path,method,body,headers,query){
     await del("sessions",await sha256Hex(new TextEncoder().encode(tok)));return {ok:true}}
   if(path==="/api/logout-all"){for(const s of await all("sessions"))
       if(s.user_id===user.id)await del("sessions",s.id);return {ok:true}}
+  if(path==="/api/ai/settings"&&method==="GET")return await aiSettingsReply();
+  if(path==="/api/ai/settings"&&method==="POST")return await aiSaveSettings(body);
+  if(path==="/api/ai/settings/remove"&&method==="POST")return await aiRemoveKey();
+  if((path==="/api/ai/test"||path==="/api/ai/settings/test")&&method==="POST")
+    return await aiTest(body);
+  if(path==="/api/organize/job"&&method==="GET"){
+    const job=await jobLoad(ORGANIZE_JOB_KEY);return {job:jobPublic(job)}}
+  if(path==="/api/organize/job/start"&&method==="POST")
+    return await organizeJobStart(!!body.restart);
+  if(path==="/api/organize/job/step"&&method==="POST")
+    return await organizeJobStep(body.limit);
+  if(path==="/api/organize/job/pause"&&method==="POST")return await organizeJobAction("pause");
+  if(path==="/api/organize/job/resume"&&method==="POST")return await organizeJobAction("resume");
+  if(path==="/api/organize/job/cancel"&&method==="POST")return await organizeJobAction("cancel");
   if(path==="/api/dashboard")return {dashboard:await dashboard(),settings:await publicSettings()};
   if(path==="/api/books"&&method==="GET"){
     const books=(await all("books")).sort((a,b)=>String(b.added_at).localeCompare(String(a.added_at))||b.id-a.id);
@@ -1765,6 +2347,30 @@ async function handleApi(path,method,body,headers,query){
       }else{d.snippet="";d.match_count=0}
       out.push(d)}
     return {books:out}}
+  let sm=path.match(/^\/api\/books\/(\d+)\/summary(?:\/(job(?:\/(start|step|pause|resume|cancel))?|saved))?$/);
+  if(sm&&(sm[2]||path.endsWith("/summary.pdf"))){
+    const book=await getOne("books",+sm[1]);
+    if(!book)throw new ApiError(404,"Book not found.");
+    if(sm[3]==="start"&&method==="POST")
+      return await summaryJobStart(book,body.mode,!!body.restart);
+    if(sm[3]==="step"&&method==="POST")return await summaryJobStep(book,body.limit);
+    if(["pause","resume","cancel"].includes(sm[3])&&method==="POST")
+      return await summaryJobAction(book,sm[3]);
+    if(sm[2]==="job"&&method==="GET"){
+      const job=await jobLoad(summaryJobKey(book.id));
+      return {job:job?await summaryJobPublic(book,job):null}}
+    if(sm[2]==="saved"&&method==="GET"){
+      const saved=await jobLoad(summarySavedKey(book.id));
+      const withText=saved?{...saved,text:saved.long_summary||""}:null;
+      return {summary:withText,saved:withText,
+        summaries:withText?[withText]:[],exists:!!saved}}
+  }
+  let pm=path.match(/^\/api\/books\/(\d+)\/summary\.pdf$/);
+  if(pm&&method==="GET"){
+    const book=await getOne("books",+pm[1]);
+    if(!book)throw new ApiError(404,"Book not found.");
+    return await summaryPdfResponse(book,query.get("style")||"professional");
+  }
   let m=path.match(/^\/api\/books\/(\d+)(?:\/(\w+))?$/);
   if(m){
     const bid=+m[1],action=m[2],book=await getOne("books",bid);
@@ -1868,8 +2474,11 @@ async function handleApi(path,method,body,headers,query){
     return {dashboard:await dashboard()}}
   if(path==="/api/settings"&&method==="POST"){
     for(const k of ["app_name","auto_backup_enabled","daily_goal_minutes","daily_goal_pages",
-                    "accent","update_auto_check"])
+                    "accent","update_auto_check","ai_provider","ai_model","ai_base_url"])
       if(k in body)await setSetting(k,body[k]);
+    if(body.ai_remove_api_key||body.remove_ai_api_key)await setSetting("ai_api_key","");
+    else if(String(body.ai_api_key||body.api_key||"").trim())
+      await setSetting("ai_api_key",String(body.ai_api_key||body.api_key).trim());
     return {settings:await publicSettings()}}
   if(path==="/api/free-books/load"&&method==="POST")return await loadFreeBooks();
   if(path==="/api/demo/load"&&method==="POST")return {ids:await loadDemo()};

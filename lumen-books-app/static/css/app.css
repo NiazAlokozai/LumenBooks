@@ -568,3 +568,32 @@ mark.tts-hl{background:#f2b04e;color:#241a0f;border-radius:3px;padding:0 2px}
 .audio-times{display:flex;gap:12px;align-items:center;width:min(640px,92vw);margin:4px auto;color:var(--muted);font-size:14px}
 .audio-controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .audio-marks{margin-top:22px}
+
+/* Auto-Organize job + Book Summary (AI / local / extractive) */
+.job-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 10px}
+.job-stat{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;
+  padding:12px 8px;text-align:center}
+.job-stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.job-stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.job-bar{height:12px;background:rgba(127,127,127,.25);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.job-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent,#e08a2e),var(--accent2,#f2b04e));
+  border-radius:99px;transition:width .25s}
+.mode-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:14px 0}
+.mode-card{display:flex;gap:10px;align-items:flex-start;background:var(--surface2);
+  border:1.5px solid var(--border2);border-radius:14px;padding:14px;cursor:pointer}
+.mode-card input{margin-top:3px;accent-color:var(--accent,#e08a2e);width:18px;height:18px;flex:0 0 auto}
+.mode-card.on{border-color:var(--accent,#e08a2e);background:rgba(224,138,46,.12)}
+.summary-doc{background:var(--surface2);border:1px solid var(--border2);border-radius:14px;
+  padding:24px 26px;line-height:1.75;font-size:16px;max-height:62vh;overflow:auto}
+.summary-doc .sd-title{font-family:var(--serif);font-size:27px;font-weight:700;line-height:1.25}
+.summary-doc .sd-author{color:var(--muted);margin-top:2px}
+.summary-doc .sd-meta{color:var(--faint);font-size:13px;margin:6px 0 4px}
+.summary-doc h4{font-family:var(--serif);font-size:20px;margin:22px 0 6px;color:var(--accent2)}
+.summary-doc h5{font-size:16.5px;margin:16px 0 4px}
+.summary-doc p{margin:7px 0}
+.summary-doc ul,.summary-doc ol{margin:7px 0;padding-inline-start:24px}
+.summary-doc li{margin:5px 0}
+.summary-doc blockquote{margin:10px 0;padding:8px 14px;border-inline-start:3px solid var(--accent,#e08a2e);
+  background:rgba(224,138,46,.08);border-radius:0 10px 10px 0;font-style:italic}
+@media(max-width:640px){.job-stats{grid-template-columns:repeat(3,1fr)}
+  .summary-doc{padding:18px 16px;font-size:15.5px}}

@@ -26,7 +26,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.7"
+VERSION = "1.6.8"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -72,6 +72,20 @@ def init_db():
         CREATE TABLE IF NOT EXISTS dictionary_cache(word TEXT PRIMARY KEY, en TEXT DEFAULT '',
           ps TEXT DEFAULT '', ur TEXT DEFAULT '', phonetic TEXT DEFAULT '', example TEXT DEFAULT '',
           source TEXT DEFAULT '', created_at TEXT);
+        CREATE TABLE IF NOT EXISTS organize_state(book_id INTEGER PRIMARY KEY,
+          status TEXT DEFAULT 'pending', updated_at TEXT DEFAULT '', changes TEXT DEFAULT '[]');
+        CREATE TABLE IF NOT EXISTS organize_job(id INTEGER PRIMARY KEY CHECK(id=1),
+          status TEXT DEFAULT 'idle', total INTEGER DEFAULT 0, done INTEGER DEFAULT 0,
+          failed INTEGER DEFAULT 0, started TEXT DEFAULT '', updated TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS summary_jobs(book_id INTEGER PRIMARY KEY,
+          mode TEXT DEFAULT 'extractive', status TEXT DEFAULT 'idle',
+          total_chunks INTEGER DEFAULT 0, done_chunks INTEGER DEFAULT 0,
+          chunk_summaries TEXT DEFAULT '[]', final_text TEXT DEFAULT '',
+          error TEXT DEFAULT '', updated TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS saved_summaries(id INTEGER PRIMARY KEY,
+          book_id INTEGER, mode TEXT DEFAULT 'extractive', text TEXT DEFAULT '',
+          created_at TEXT DEFAULT '', updated_at TEXT DEFAULT '',
+          UNIQUE(book_id, mode));
         """)
         scols = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
         if "expires_at" not in scols:
@@ -1832,7 +1846,7 @@ def _summary_sentences(text):
             seen.add(sent.lower())
             out.append({"text": sent, "index": len(out), "frac": min(1.0, start / total)})
     return out
-def _summary_pdf_text(raw):
+def _summary_pdf_text(raw, limit=400000):
     """pdf_info_text first; if that finds nothing, also read uncompressed
     content streams directly (pdf_info_text only decompresses Flate streams,
     so a plain uncompressed PDF would otherwise look like a scanned book)."""
@@ -1853,25 +1867,28 @@ def _summary_pdf_text(raw):
         for arr in re.findall(rb"\[(.*?)\]\s*TJ", data, re.S):
             texts.append("".join(x.decode("utf-8", "ignore")
                                  for x in re.findall(rb"\((?:\\.|[^()\\])*\)", arr)))
-        if sum(len(x) for x in texts) > 400000: break
-    return " ".join(texts)[:400000]
-def _summary_book_text(r):
-    """content_text if the book has it; otherwise extract from the file."""
+        if sum(len(x) for x in texts) > limit: break
+    return " ".join(texts)[:limit]
+def _summary_book_text(r, limit=400000):
+    """content_text if the book has it; otherwise extract from the file.
+    limit=None reads the whole book (summary jobs); the quick summary keeps
+    its 400k cap. PDF text extraction itself is capped by pdf_info_text."""
     content = (r["content_text"] or "").strip()
-    if content: return content
+    if content: return content if limit is None else content[:limit]
     fmt = (r["format"] or "").lower()
     if fmt not in ("epub", "txt", "docx", "pdf"): return ""
+    cap = 8000000 if limit is None else limit
     try:
         path = book_file_path(r)
         if not os.path.exists(path): return ""
         with open(path, "rb") as fh: raw = fh.read()
         if fmt == "epub":
             _, chapters, _ = epub_parse(raw)
-            return "\n".join(strip_tags(ch["html"]) for ch in chapters)[:400000]
+            return "\n".join(strip_tags(ch["html"]) for ch in chapters)[:cap]
         if fmt == "docx":
-            _, paras = docx_parse(raw); return "\n".join(paras)[:400000]
-        if fmt == "txt": return raw.decode("utf-8", "ignore")[:400000]
-        return _summary_pdf_text(raw)
+            _, paras = docx_parse(raw); return "\n".join(paras)[:cap]
+        if fmt == "txt": return raw.decode("utf-8", "ignore")[:cap]
+        return _summary_pdf_text(raw, cap)
     except Exception:
         return ""
 def _summary_location(fmt, pages, frac):
@@ -2887,6 +2904,880 @@ def organize_apply(c, book_id, plan):
     r2 = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
     return {"book": book_dict(c, r2), "changed": changed, "skipped": skipped}
 
+# ---------- resumable Auto-Organize job (1,000+ books) ----------
+# State lives in SQLite, so closing the app / restarting the computer does
+# not lose progress: books already marked done are skipped on the next run
+# unless the user explicitly starts again with restart=True. The client
+# drives the job in small steps (limit <= 20) so it can show progress and
+# pause/cancel between chunks; each book uses the same preview -> apply
+# path as single-book Auto-Organize, and is marked done even when nothing
+# needed changing.
+def _ensure_job_tables(c):
+    c.executescript("""
+        CREATE TABLE IF NOT EXISTS organize_state(book_id INTEGER PRIMARY KEY,
+          status TEXT DEFAULT 'pending', updated_at TEXT DEFAULT '', changes TEXT DEFAULT '[]');
+        CREATE TABLE IF NOT EXISTS organize_job(id INTEGER PRIMARY KEY CHECK(id=1),
+          status TEXT DEFAULT 'idle', total INTEGER DEFAULT 0, done INTEGER DEFAULT 0,
+          failed INTEGER DEFAULT 0, started TEXT DEFAULT '', updated TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS summary_jobs(book_id INTEGER PRIMARY KEY,
+          mode TEXT DEFAULT 'extractive', status TEXT DEFAULT 'idle',
+          total_chunks INTEGER DEFAULT 0, done_chunks INTEGER DEFAULT 0,
+          chunk_summaries TEXT DEFAULT '[]', final_text TEXT DEFAULT '',
+          error TEXT DEFAULT '', updated TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS saved_summaries(id INTEGER PRIMARY KEY,
+          book_id INTEGER, mode TEXT DEFAULT 'extractive', text TEXT DEFAULT '',
+          created_at TEXT DEFAULT '', updated_at TEXT DEFAULT '',
+          UNIQUE(book_id, mode));
+        """)
+def _organize_counts(c):
+    total = c.execute("SELECT COUNT(*) n FROM books").fetchone()["n"]
+    row = c.execute("""SELECT
+        SUM(CASE WHEN s.status='done' THEN 1 ELSE 0 END) done,
+        SUM(CASE WHEN s.status='failed' THEN 1 ELSE 0 END) failed
+        FROM books b LEFT JOIN organize_state s ON s.book_id=b.id""").fetchone()
+    return int(total or 0), int(row["done"] or 0), int(row["failed"] or 0)
+def _organize_job_row(c):
+    _ensure_job_tables(c)
+    r = c.execute("SELECT * FROM organize_job WHERE id=1").fetchone()
+    if not r:
+        c.execute("INSERT INTO organize_job(id,status,updated) VALUES(1,'idle',?)", (now_iso(),))
+        c.commit()
+        r = c.execute("SELECT * FROM organize_job WHERE id=1").fetchone()
+    return r
+def organize_job_dict(c):
+    r = _organize_job_row(c)
+    total, done, failed = _organize_counts(c)
+    remaining = max(0, total - done)
+    status = r["status"] or "idle"
+    if status in ("running", "paused") and total and remaining == 0:
+        status = "done"
+    return {"status": status, "total": total, "done": done, "failed": failed,
+            "remaining": remaining,
+            "percent": round(done * 100.0 / total, 1) if total else 100.0,
+            "started": r["started"] or "", "updated": r["updated"] or ""}
+def _organize_job_save(c, status=None, started=None):
+    r = _organize_job_row(c)
+    total, done, failed = _organize_counts(c)
+    c.execute("""UPDATE organize_job SET status=?, total=?, done=?, failed=?,
+                 started=?, updated=? WHERE id=1""",
+              (status or r["status"] or "idle", total, done, failed,
+               r["started"] or "" if started is None else started, now_iso()))
+    c.commit()
+    return organize_job_dict(c)
+def organize_job_start(c, restart=False):
+    _organize_job_row(c)
+    if restart:
+        c.execute("DELETE FROM organize_state"); c.commit()
+    job = organize_job_dict(c)
+    started = now_iso() if restart or job["status"] in ("idle", "done", "cancelled") \
+        else (job["started"] or now_iso())
+    status = "done" if job["total"] and job["remaining"] == 0 else "running"
+    if not job["total"]:
+        status = "done"
+    job = _organize_job_save(c, status=status, started=started)
+    return {"job": job, "remaining": job["remaining"], "percent": job["percent"]}
+def organize_job_control(c, action):
+    job = organize_job_dict(c)
+    if action == "pause":
+        status = "paused" if job["status"] == "running" else job["status"]
+    elif action == "cancel":
+        status = job["status"] if job["status"] == "done" else "cancelled"
+    elif action == "resume":
+        status = "done" if job["remaining"] == 0 and job["total"] else "running"
+    else:
+        raise ApiError(400, "Unknown organize job action.")
+    job = _organize_job_save(c, status=status,
+                             started=job["started"] or now_iso())
+    return {"job": job, "remaining": job["remaining"], "percent": job["percent"]}
+def organize_job_step(c, limit=5):
+    try: limit = int(limit)
+    except Exception: limit = 5
+    limit = max(1, min(20, limit))
+    job = organize_job_dict(c)
+    results = []
+    if job["status"] == "running":
+        rows = c.execute("""SELECT b.id FROM books b
+            LEFT JOIN organize_state s ON s.book_id=b.id
+            WHERE s.book_id IS NULL OR s.status IN ('pending','failed')
+            ORDER BY CASE WHEN s.status='failed' THEN 1 ELSE 0 END, b.id
+            LIMIT ?""", (limit,)).fetchall()
+        for row in rows:
+            bid = int(row["id"])
+            try:
+                plan = organize_preview(c, bid)
+                applied = organize_apply(c, bid, plan)
+                changes = list(applied.get("changed") or [])
+                status = "done"  # done even when nothing needed changing
+            except Exception as e:
+                changes = [f"error: {getattr(e, 'msg', e)}"]
+                status = "failed"
+            c.execute("""INSERT INTO organize_state(book_id,status,updated_at,changes)
+                         VALUES(?,?,?,?)
+                         ON CONFLICT(book_id) DO UPDATE SET status=excluded.status,
+                           updated_at=excluded.updated_at, changes=excluded.changes""",
+                      (bid, status, now_iso(), json.dumps(changes)))
+            c.commit()  # every book is saved before the next: crash-safe
+            results.append({"id": bid, "status": status, "changes": changes})
+        job = organize_job_dict(c)
+        status = "done" if job["remaining"] == 0 else "running"
+        job = _organize_job_save(c, status=status)
+    return {"job": job, "remaining": job["remaining"], "percent": job["percent"],
+            "processed": [r["id"] for r in results], "results": results}
+
+# ---------- AI summary settings (key stays on this computer only) ----------
+# The API key lives in data/ai_settings.json (chmod 600), never in the
+# database, settings table, backup zip, transfer file or any API response
+# (only a masked form is returned). Backups zip only lumen.db + data/files,
+# and make_backup also explicitly skips a stray ai_settings.json.
+AI_PROVIDERS = ("gemini", "openai", "local")
+_AI_DEFAULTS = {
+    "gemini": {"model": "gemini-2.0-flash",
+               "base_url": "https://generativelanguage.googleapis.com"},
+    "openai": {"model": "gpt-4o-mini", "base_url": "https://api.openai.com/v1"},
+    "local": {"model": "", "base_url": "http://127.0.0.1:11434/v1"},
+}
+def _ai_settings_path():
+    return os.environ.get("LUMEN_AI_SETTINGS_PATH") or \
+        os.path.join(DATA_DIR, "ai_settings.json")
+def ai_settings_load():
+    s = {"provider": "local", "model": "", "base_url": "", "api_key": ""}
+    try:
+        with open(_ai_settings_path(), encoding="utf-8") as fh:
+            raw = json.load(fh)
+        if isinstance(raw, dict):
+            for k in s:
+                if isinstance(raw.get(k), str): s[k] = raw[k].strip()
+        if s.get("api_key"):
+            try: os.chmod(_ai_settings_path(), 0o600)
+            except OSError: pass
+    except Exception:
+        pass
+    if s["provider"] not in AI_PROVIDERS: s["provider"] = "local"
+    if s["provider"] == "local": s["api_key"] = ""
+    return s
+def ai_settings_public(s=None):
+    s = s or ai_settings_load()
+    key = s.get("api_key") or ""
+    return {"provider": s["provider"], "model": s.get("model") or "",
+            "base_url": s.get("base_url") or "",
+            "api_key": "", "has_api_key": bool(key),
+            "api_key_masked": ("••••" + key[-4:]) if len(key) >= 4 else
+                              ("••••" if key else "")}
+def ai_settings_save(data):
+    data = data if isinstance(data, dict) else {}
+    s = ai_settings_load()
+    provider = str(data.get("provider") or s["provider"]).strip().lower()
+    if provider not in AI_PROVIDERS:
+        raise ApiError(400, "Choose Gemini, OpenAI, or a local AI (Ollama / LM Studio).")
+    s["provider"] = provider
+    if "model" in data:
+        s["model"] = str(data.get("model") or "").strip()[:200]
+    if "base_url" in data:
+        base = str(data.get("base_url") or "").strip().rstrip("/")[:500]
+        if base:
+            p = urlparse(base)
+            if p.scheme not in ("http", "https") or not p.netloc:
+                raise ApiError(400, "The AI address must start with http:// or https://.")
+        s["base_url"] = base
+    if data.get("clear_api_key"):
+        s["api_key"] = ""
+    elif "api_key" in data:
+        key = str(data.get("api_key") or "").strip()
+        # Blank or the masked placeholder means "keep the saved key".
+        if key and "•" not in key and set(key) != {"*"}:
+            s["api_key"] = key[:500]
+    if provider == "local":
+        s["api_key"] = ""  # local AI on this computer needs no key
+    path = _ai_settings_path()
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(s, fh)
+    except Exception:
+        try: os.remove(tmp)
+        except OSError: pass
+        raise
+    os.replace(tmp, path)
+    try: os.chmod(path, 0o600)
+    except OSError: pass
+    return ai_settings_public(s)
+def _ai_effective(data=None, force_local=False):
+    """Saved settings merged with an optional unsaved override (test-before-
+    save), with provider defaults filled in. Env base-URL overrides exist
+    for tests / self-hosted gateways: LUMEN_AI_BASE_URL (OpenAI/local),
+    LUMEN_GEMINI_BASE_URL (Gemini)."""
+    s = ai_settings_load()
+    if isinstance(data, dict):
+        for k in ("provider", "model", "base_url"):
+            if data.get(k):
+                s[k] = str(data[k]).strip()
+        key = str(data.get("api_key") or "").strip()
+        if key and "•" not in key and set(key) != {"*"}:
+            s["api_key"] = key
+    if force_local:
+        keep_base = s["base_url"] if s["provider"] == "local" else ""
+        keep_model = s["model"] if s["provider"] == "local" else ""
+        s = {"provider": "local", "model": keep_model,
+             "base_url": keep_base, "api_key": ""}
+    if s["provider"] not in AI_PROVIDERS: s["provider"] = "local"
+    d = _AI_DEFAULTS[s["provider"]]
+    s["model"] = s.get("model") or d["model"]
+    s["base_url"] = (s.get("base_url") or d["base_url"]).rstrip("/")
+    env_base = os.environ.get("LUMEN_GEMINI_BASE_URL") if s["provider"] == "gemini" \
+        else os.environ.get("LUMEN_AI_BASE_URL")
+    if env_base: s["base_url"] = env_base.rstrip("/")
+    if s["provider"] == "local": s["api_key"] = ""
+    return s
+def _ai_http_json(url, payload, headers, timeout, key=""):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", **headers}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:400]
+        if key: detail = detail.replace(key, "***")
+        raise ApiError(400, f"The AI service refused the request (HTTP {e.code}). "
+                            f"Check the model name and API key. {detail}".strip())
+    except Exception as e:
+        raise ApiError(400, "Could not reach the AI service. Check your internet, "
+                            "or that Ollama / LM Studio is running on this computer, "
+                            f"then try again. ({e})")
+def ai_call(prompt, settings=None, timeout=90):
+    """One prompt -> text. Gemini generateContent, or OpenAI-compatible
+    /chat/completions (OpenAI, Ollama, LM Studio and friends)."""
+    s = settings or _ai_effective()
+    provider, model, base, key = s["provider"], s["model"], s["base_url"], s.get("api_key") or ""
+    if not model:
+        raise ApiError(400, "Write the AI model name first (for example the model "
+                            "you downloaded in Ollama or LM Studio).")
+    host = (urlparse(base).hostname or "").lower()
+    if provider in ("gemini", "openai") and not key and host not in ("127.0.0.1", "localhost"):
+        raise ApiError(400, "Add your API key in AI settings first, or choose "
+                            "Local AI (Ollama / LM Studio, no key needed).")
+    if provider == "gemini":
+        url = f"{base}/v1beta/models/{urlquote(model, safe='-._')}:generateContent"
+        payload = {"contents": [{"parts": [{"text": prompt}]}],
+                   "generationConfig": {"temperature": 0.3, "maxOutputTokens": 8192}}
+        headers = {"x-goog-api-key": key} if key else {}
+        data = _ai_http_json(url, payload, headers, timeout, key)
+        parts = (((data.get("candidates") or [{}])[0].get("content") or {})
+                 .get("parts") or [])
+        text = "".join(p.get("text") or "" for p in parts if isinstance(p, dict)).strip()
+    else:
+        url = base if base.endswith("/chat/completions") else base + "/chat/completions"
+        payload = {"model": model, "temperature": 0.3,
+                   "messages": [{"role": "user", "content": prompt}]}
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        data = _ai_http_json(url, payload, headers, timeout, key)
+        msg = ((data.get("choices") or [{}])[0].get("message") or {})
+        content = msg.get("content")
+        if isinstance(content, list):
+            text = "".join(p.get("text") or "" for p in content
+                           if isinstance(p, dict)).strip()
+        else:
+            text = str(content or "").strip()
+    if not text:
+        raise ApiError(400, "The AI service answered with an empty summary. "
+                            "Try again, or check the model name.")
+    return text
+def ai_test(data=None):
+    s = _ai_effective(data if isinstance(data, dict) else None)
+    reply = ai_call("Reply with exactly this one word: OK", settings=s, timeout=60)
+    return {"ok": True, "provider": s["provider"], "model": s["model"],
+            "reply": reply[:200]}
+
+# ---------- long book summary job (AI / local AI / offline extractive) ----------
+# The whole book text is split by chapters, then into ~12,000-character
+# chunks. Each step summarizes ONE chunk (AI prompt, or the improved
+# extractive picker), saving progress in SQLite after every chunk, so a
+# long book can be paused, cancelled, closed and resumed. One final step
+# combines the chunk summaries into a structured long summary, which is
+# also stored in saved_summaries for the PDF download.
+SUMMARY_MODES = ("ai", "local", "extractive")
+_SUMMARY_SECTIONS = ("Introduction", "Overview", "Chapter-by-Chapter Summary",
+    "Key Concepts", "Examples", "Lessons", "Important Quotes",
+    "Conclusion", "Critical Notes")
+def _extractive_pick(text, max_sentences=12, title=""):
+    """Best diverse sentences from text, in original order (scoring + MMR,
+    same idea as book_summary but reusable per chunk / whole book)."""
+    sentences = _summary_sentences(text)
+    if not sentences: return []
+    freq = Counter(w for s in sentences for w in _summary_content_words(s["text"]))
+    title_words = set(_summary_content_words(title))
+    for s in sentences:
+        words, uniq = s["text"].split(), set(_summary_content_words(s["text"]))
+        s["words"] = uniq
+        position = 0.7 if s["frac"] < 0.08 or s["frac"] > 0.92 else \
+            0.35 if s["frac"] < 0.2 or s["frac"] > 0.8 else 0.0
+        length = 0.5 if 10 <= len(words) <= 30 else 0.2 if 7 <= len(words) <= 40 else -0.3
+        s["score"] = (sum(math.log1p(freq[w]) for w in uniq) / math.sqrt(max(1, len(words)))
+                      + position + length + min(0.6, 0.2 * len(uniq & title_words)))
+    pool_src = sentences
+    if len(pool_src) > 4000:  # keep MMR fast on a whole large book
+        pool_src = sorted(sentences, key=lambda s: -s["score"])[:800]
+    pool, rest = [], list(pool_src)
+    while rest and len(pool) < min(max_sentences, len(pool_src)):
+        def mmr(s):
+            overlap = max((len(s["words"] & p["words"]) / max(1, len(s["words"] | p["words"]))
+                           for p in pool), default=0.0)
+            return s["score"] - 1.2 * overlap
+        best = max(rest, key=mmr); pool.append(best); rest.remove(best)
+    return [s["text"] for s in sorted(pool, key=lambda s: s["index"])]
+def _summary_chunks(text, title=""):
+    """[{title, text}] by chapter headings, each piece ~12,000 chars max
+    (bigger only if the book is so large that 200 chunks would not cover
+    the whole book)."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text: return []
+    heading_re = re.compile(
+        r"(?im)^[ \t]*(?:#{1,3}[ \t]+[^\n]{1,90}|"
+        r"(?:chapter|part|book)\s+(?:\d+|[ivxlc]+)\b[^\n]{0,80})$")
+    marks = [m for m in heading_re.finditer(text) if len(m.group(0).strip()) < 100]
+    segments = []
+    if marks:
+        preamble = text[:marks[0].start()].strip()
+        if len(preamble) > 500:
+            segments.append(("Opening", preamble))
+        for i, m in enumerate(marks):
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+            body = text[m.end():end].strip()
+            head = re.sub(r"^#{1,3}\s+", "", m.group(0).strip())
+            if body:
+                segments.append((head[:90], body))
+            elif segments:
+                segments[-1] = (segments[-1][0], segments[-1][1])
+        if preamble and len(preamble) <= 500 and segments:
+            segments[0] = (segments[0][0], preamble + "\n" + segments[0][1])
+    if not segments:
+        segments = [(title or "Full Text", text)]
+    if len(segments) > 120:
+        # Very many tiny chapters: merge neighbours up to ~12k so the job
+        # stays a sane number of AI calls, keeping every chapter title.
+        merged, cur_title, cur_body = [], "", ""
+        for head, body in segments:
+            if cur_body and len(cur_body) + len(body) > 12000:
+                merged.append((cur_title, cur_body)); cur_title, cur_body = "", ""
+            cur_title = (cur_title + " + " + head) if cur_title else head
+            cur_body = (cur_body + "\n" + body) if cur_body else body
+        if cur_body: merged.append((cur_title, cur_body))
+        segments = merged
+    chunk_chars = max(12000, math.ceil(len(text) / 200))
+    chunks = []
+    for head, body in segments:
+        pieces, cur = [], ""
+        for para in re.split(r"\n\s*\n|\n", body):
+            para = para.strip()
+            if not para: continue
+            while len(para) > chunk_chars:  # one huge paragraph: hard split
+                cut = para.rfind(". ", 0, chunk_chars)
+                cut = cut + 1 if cut > chunk_chars // 2 else chunk_chars
+                if cur:
+                    pieces.append(cur); cur = ""
+                pieces.append(para[:cut].strip()); para = para[cut:].strip()
+            if cur and len(cur) + len(para) + 1 > chunk_chars:
+                pieces.append(cur); cur = para
+            else:
+                cur = (cur + "\n" + para) if cur else para
+        if cur: pieces.append(cur)
+        for i, piece in enumerate(pieces):
+            name = head if len(pieces) == 1 else f"{head} (part {i + 1})"
+            if len(piece) < 20 and chunks:
+                chunks[-1]["text"] += "\n" + piece
+            else:
+                chunks.append({"title": name, "text": piece})
+    return chunks
+def _extractive_chunk_summary(chunk, book_title=""):
+    n = min(14, max(5, len(chunk["text"]) // 1500))
+    picked = _extractive_pick(chunk["text"], n, book_title)
+    if picked:
+        return " ".join(picked)
+    flat = re.sub(r"\s+", " ", chunk["text"]).strip()
+    return flat[:900] + ("…" if len(flat) > 900 else "")
+def _extractive_final(r, chunks, chunk_summaries, full_text):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    pool = _extractive_pick(full_text, 30, title)
+    sentences = [s["text"] for s in _summary_sentences(full_text)]
+    def matching(pattern, limit, fallback):
+        out = []
+        for sent in sentences:
+            if re.search(pattern, sent, re.I) and sent not in out:
+                out.append(sent)
+            if len(out) >= limit: break
+        for sent in fallback:
+            if len(out) >= limit: break
+            if sent not in out: out.append(sent)
+        return out[:limit]
+    freq = Counter(w for s in sentences for w in _summary_content_words(s)
+                   if len(w) >= 5 and w.isascii())
+    title_words = set(_summary_content_words(title + " " + author))
+    concepts = []
+    for word, _n in freq.most_common(60):
+        if word in title_words or word in _SUMMARY_STOP: continue
+        example = next((s for s in sentences
+                        if word in _summary_content_words(s)), "")
+        concepts.append(f"- **{word}** — {_summary_shorten(example, 22)}"
+                        if example else f"- **{word}**")
+        if len(concepts) >= 10: break
+    examples = matching(r"\b(example|for instance|such as|story|suppose|imagine)\b",
+                        5, pool[8:14])
+    lessons = matching(r"\b(should|must|learn|remember|important|lesson|never|always)\b",
+                       6, pool[4:12])
+    by = f" by {author}" if author else ""
+    lines = [f"# {title} — Summary", "",
+             "## Introduction",
+             f"This is a long summary of {title}{by}, made offline from the "
+             f"book's own sentences, chapter by chapter. It covers "
+             f"{len(chunks)} part(s) of the book in order.", "",
+             "## Overview",
+             " ".join(pool[:8]) or (chunk_summaries[0]["text"] if chunk_summaries else ""), "",
+             "## Chapter-by-Chapter Summary"]
+    for cs in chunk_summaries:
+        lines += ["", f"### {cs['title']}", cs["text"]]
+    lines += ["", "## Key Concepts"] + (concepts or ["- (No repeated key words were found.)"])
+    lines += ["", "## Examples"] + [f"- {s}" for s in examples]
+    lines += ["", "## Lessons"] + [f"- {_summary_shorten(s, 26)}" for s in lessons]
+    lines += ["", "## Important Quotes"] + [f"> {s}" for s in pool[:6]]
+    lines += ["", "## Conclusion",
+              " ".join(pool[-6:]) if pool else
+              (chunk_summaries[-1]["text"] if chunk_summaries else ""), "",
+              "## Critical Notes",
+              "This summary was made offline from the book's own sentences, "
+              "so it uses the author's words and may miss ideas that are "
+              "spread across many pages. Read the full book for the complete "
+              "argument. Questions to think about:"]
+    lines += [f"- {q}" for q in _summary_questions(
+        title, [_summary_shorten(s) for s in pool[:5]], freq)]
+    return "\n".join(lines).strip() + "\n"
+def _summary_book_or_404(c, book_id):
+    r = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
+    if not r: raise ApiError(404, "Book not found.")
+    return r
+def _summary_job_row(c, book_id):
+    _ensure_job_tables(c)
+    return c.execute("SELECT * FROM summary_jobs WHERE book_id=?",
+                     (book_id,)).fetchone()
+def summary_job_dict(c, book_id):
+    r = _summary_job_row(c, book_id)
+    if not r:
+        return {"book_id": int(book_id), "mode": "extractive", "status": "idle",
+                "total_chunks": 0, "done_chunks": 0, "chunk_summaries": [],
+                "final_text": "", "error": "", "updated": "",
+                "percent": 0.0, "remaining_chunks": 0, "phase": "idle"}
+    try: chunk_summaries = json.loads(r["chunk_summaries"] or "[]")
+    except Exception: chunk_summaries = []
+    total, done = int(r["total_chunks"] or 0), int(r["done_chunks"] or 0)
+    finished = r["status"] == "done" and bool(r["final_text"])
+    phase = "done" if finished else "combine" if total and done >= total else \
+        "chunks" if total else "idle"
+    return {"book_id": int(book_id), "mode": r["mode"], "status": r["status"],
+            "total_chunks": total, "done_chunks": done,
+            "chunk_summaries": chunk_summaries,
+            "final_text": r["final_text"] or "", "error": r["error"] or "",
+            "updated": r["updated"] or "",
+            "percent": round((done + (1 if finished else 0)) * 100.0 / (total + 1), 1)
+                       if total else (100.0 if finished else 0.0),
+            "remaining_chunks": max(0, total - done), "phase": phase}
+def _summary_job_update(c, book_id, **fields):
+    fields["updated"] = now_iso()
+    sets = ", ".join(f"{k}=?" for k in fields)
+    c.execute(f"UPDATE summary_jobs SET {sets} WHERE book_id=?",
+              (*fields.values(), book_id))
+    c.commit()
+    return summary_job_dict(c, book_id)
+def summary_job_start(c, book_id, mode="extractive", restart=False):
+    r = _summary_book_or_404(c, book_id)
+    mode = str(mode or "extractive").strip().lower()
+    if mode == "offline": mode = "extractive"
+    if mode not in SUMMARY_MODES:
+        raise ApiError(400, "Choose AI, Local AI, or Offline summary.")
+    existing = _summary_job_row(c, book_id)
+    if existing and not restart and existing["mode"] == mode \
+            and existing["status"] in ("running", "paused", "cancelled",
+                                       "failed", "done"):
+        # Resume where it stopped; done stays done until an explicit restart.
+        if existing["status"] != "done":
+            return {"job": _summary_job_update(c, book_id, status="running",
+                                               error="")}
+        return {"job": summary_job_dict(c, book_id)}
+    text = _summary_book_text(r, limit=None).strip()
+    if (r["format"] or "").lower() in AUDIO_EXTS or not text:
+        raise ApiError(400, "No readable text was found in this book, so no "
+                            "summary can be made. Import the same book as "
+                            "EPUB, PDF, TXT or DOCX.")
+    chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
+    if not chunks:
+        raise ApiError(400, "No readable text was found in this book.")
+    c.execute("""INSERT INTO summary_jobs(book_id,mode,status,total_chunks,
+                   done_chunks,chunk_summaries,final_text,error,updated)
+                 VALUES(?,?, 'running', ?,0,'[]','','',?)
+                 ON CONFLICT(book_id) DO UPDATE SET mode=excluded.mode,
+                   status='running', total_chunks=excluded.total_chunks,
+                   done_chunks=0, chunk_summaries='[]', final_text='',
+                   error='', updated=excluded.updated""",
+              (book_id, mode, len(chunks), now_iso()))
+    c.commit()
+    return {"job": summary_job_dict(c, book_id)}
+def summary_job_control(c, book_id, action):
+    _summary_book_or_404(c, book_id)
+    job = summary_job_dict(c, book_id)
+    if job["status"] == "idle":
+        raise ApiError(404, "No summary job for this book yet. Start one first.")
+    if action == "pause":
+        status = "paused" if job["status"] == "running" else job["status"]
+    elif action == "cancel":
+        status = job["status"] if job["status"] == "done" else "cancelled"
+    elif action == "resume":
+        status = job["status"] if job["status"] == "done" else "running"
+    else:
+        raise ApiError(400, "Unknown summary job action.")
+    return {"job": _summary_job_update(c, book_id, status=status, error="")}
+def _ai_chunk_prompt(r, chunk, index, total):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    return (f"You are making a long, faithful summary of the book \"{title}\""
+            + (f" by {author}" if author else "") + ".\n"
+            f"Summarize ONLY this part ({index + 1} of {total}): "
+            f"\"{chunk['title']}\". Do not invent anything that is not in "
+            "the text. Write in clear, simple English with these headings:\n"
+            "Summary (several detailed paragraphs)\nKey ideas (bullet list)\n"
+            "Examples and evidence (bullet list)\n"
+            "Important quotes (short exact quotes from the text)\n"
+            "Concepts to remember (bullet list)\n\nTEXT:\n" + chunk["text"])
+def _ai_final_prompt(r, chunk_summaries):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    joined = "\n\n".join(f"### {cs['title']}\n{cs['text']}"
+                          for cs in chunk_summaries)
+    if len(joined) > 80000:  # keep every part, shortened evenly
+        per = max(600, 80000 // max(1, len(chunk_summaries)))
+        joined = "\n\n".join(f"### {cs['title']}\n{cs['text'][:per]}"
+                              for cs in chunk_summaries)
+    sections = "\n".join(f"## {s}" for s in _SUMMARY_SECTIONS)
+    return (f"Combine these part-by-part summaries into one long, structured "
+            f"summary of the book \"{title}\""
+            + (f" by {author}" if author else "") + ".\n"
+            "Use ONLY the material below; do not invent facts. Keep important "
+            "examples, lessons and short exact quotes. Write in clear, simple "
+            "English. Start with a level-1 heading with the book title, then "
+            "use exactly these level-2 section headings, in this order:\n"
+            + sections + "\nUnder Chapter-by-Chapter Summary keep a level-3 "
+            "heading for every part.\n\nPART SUMMARIES:\n" + joined)
+def summary_job_step(c, book_id):
+    """Process ONE chunk, or the final combine step. Progress is saved
+    after every step; an AI failure marks the job failed (resumable)
+    instead of losing the chunks already done."""
+    r = _summary_book_or_404(c, book_id)
+    job = summary_job_dict(c, book_id)
+    if job["status"] == "idle":
+        raise ApiError(404, "No summary job for this book yet. Start one first.")
+    if job["status"] != "running":
+        return {"job": job}
+    text = _summary_book_text(r, limit=None).strip()
+    chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
+    if not chunks:
+        return {"job": _summary_job_update(
+            c, book_id, status="failed",
+            error="No readable text was found in this book.")}
+    chunk_summaries = list(job["chunk_summaries"])
+    done = min(job["done_chunks"], len(chunk_summaries), len(chunks))
+    try:
+        if done < len(chunks):
+            chunk = chunks[done]
+            if job["mode"] == "extractive":
+                summary = _extractive_chunk_summary(
+                    chunk, clean_meta_text(r["title"] or ""))
+            else:
+                settings = _ai_effective(force_local=(job["mode"] == "local"))
+                summary = ai_call(_ai_chunk_prompt(r, chunk, done, len(chunks)),
+                                  settings=settings)
+            chunk_summaries = chunk_summaries[:done] + \
+                [{"title": chunk["title"], "text": summary}]
+            return {"job": _summary_job_update(
+                c, book_id, status="running", total_chunks=len(chunks),
+                done_chunks=done + 1,
+                chunk_summaries=json.dumps(chunk_summaries), error="")}
+        # Final combine step.
+        if job["mode"] == "extractive":
+            final = _extractive_final(r, chunks, chunk_summaries, text)
+        else:
+            settings = _ai_effective(force_local=(job["mode"] == "local"))
+            final = ai_call(_ai_final_prompt(r, chunk_summaries),
+                            settings=settings)
+            if not final.lstrip().startswith("#"):
+                title = clean_meta_text(r["title"] or "") or "Untitled Book"
+                final = f"# {title} — Summary\n\n" + final.strip() + "\n"
+    except ApiError as e:
+        return {"job": _summary_job_update(c, book_id, status="failed",
+                                           error=e.msg)}
+    except Exception as e:
+        return {"job": _summary_job_update(
+            c, book_id, status="failed", error=f"Summary failed: {e}")}
+    _save_summary(c, book_id, job["mode"], final)
+    return {"job": _summary_job_update(
+        c, book_id, status="done", total_chunks=len(chunks),
+        done_chunks=len(chunks),
+        chunk_summaries=json.dumps(chunk_summaries),
+        final_text=final, error="")}
+def _save_summary(c, book_id, mode, text):
+    _ensure_job_tables(c)
+    c.execute("""INSERT INTO saved_summaries(book_id,mode,text,created_at,updated_at)
+                 VALUES(?,?,?,?,?)
+                 ON CONFLICT(book_id,mode) DO UPDATE SET text=excluded.text,
+                   updated_at=excluded.updated_at""",
+              (book_id, mode, text, now_iso(), now_iso()))
+    c.commit()
+def saved_summaries(c, book_id, mode=None):
+    _ensure_job_tables(c)
+    rows = c.execute("""SELECT * FROM saved_summaries WHERE book_id=?
+                        ORDER BY updated_at DESC, id DESC""",
+                     (book_id,)).fetchall()
+    out = [{"id": r["id"], "book_id": r["book_id"], "mode": r["mode"],
+            "text": r["text"], "created_at": r["created_at"],
+            "updated_at": r["updated_at"]} for r in rows]
+    saved = next((s for s in out if not mode or s["mode"] == mode), None)
+    return {"saved": saved, "summaries": out}
+
+# ---------- summary PDF (stdlib only, cover + TOC + page numbers) ----------
+def _pdf_wrap(text, width):
+    lines, cur = [], ""
+    for word in str(text or "").split():
+        while len(word) > width:  # one very long word: hard split
+            if cur: lines.append(cur); cur = ""
+            lines.append(word[:width]); word = word[width:]
+        if cur and len(cur) + len(word) + 1 > width:
+            lines.append(cur); cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    if cur: lines.append(cur)
+    return lines or [""]
+def _summary_pdf_blocks(text):
+    blocks = []
+    para = []
+    def flush():
+        if para:
+            blocks.append(("p", " ".join(para))); para.clear()
+    for raw in str(text or "").splitlines():
+        line = raw.strip()
+        line = re.sub(r"\*\*([^*]+)\*\*", r"\1", line)
+        line = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"\1", line)
+        if not line:
+            flush(); continue
+        m = re.match(r"^(#{1,3})\s+(.*)$", line)
+        if m:
+            flush(); blocks.append((f"h{len(m.group(1))}", m.group(2).strip()))
+        elif re.match(r"^[-*•]\s+", line):
+            flush(); blocks.append(("bullet", re.sub(r"^[-*•]\s+", "", line)))
+        elif line.startswith(">"):
+            flush(); blocks.append(("quote", line.lstrip("> ").strip()))
+        else:
+            para.append(line)
+    flush()
+    return blocks
+def summary_pdf(title, author, text, style="professional", mode="extractive"):
+    """Real multi-page A4 PDF: cover, table of contents with page numbers,
+    wrapped body, headings, header and 'Page X of Y' footer. Handwritten
+    style = warm paper, ruled lines and italic serif (stdlib fonts only,
+    so non-Latin script cannot be drawn and becomes '?')."""
+    if style not in ("professional", "handwritten"):
+        raise ApiError(400, "Choose the professional or handwritten style.")
+    hand = style == "handwritten"
+    # fonts: F1 Helvetica, F2 Helvetica-Bold, F3 Helvetica-Oblique,
+    #        F4 Times-Roman, F5 Times-Italic, F6 Times-Bold
+    body_font = "F5" if hand else "F1"
+    head_font = "F6" if hand else "F2"
+    body_size, leading, width = (12.5, 21, 76) if hand else (11, 15.5, 92)
+    margin, top, bottom = 56, 770, 64
+    accent = "0.45 0.25 0.08" if hand else "0.10 0.18 0.45"
+    ink = "0.16 0.12 0.08" if hand else "0.08 0.08 0.10"
+    def esc(s):
+        return _pdf_escape(str(s).encode("latin-1", "replace").decode("latin-1"))
+    def text_op(s, font, size, x, y, color=ink):
+        return (f"BT /{font} {size} Tf {color} rg {x:.1f} {y:.1f} Td "
+                f"({esc(s)}) Tj ET")
+    def bg_ops(ruled=False):
+        ops = []
+        if hand:
+            ops.append("0.99 0.96 0.88 rg 0 0 595 842 re f")
+            if ruled:
+                ops.append("0.85 0.78 0.62 RG 0.6 w")
+                y = top + 4
+                while y > bottom - 10:
+                    ops.append(f"{margin - 14} {y:.1f} m {595 - margin + 14} {y:.1f} l S")
+                    y -= leading
+                ops.append("0.85 0.55 0.45 RG 0.8 w "
+                           f"{margin - 22} 40 m {margin - 22} 802 l S")
+        return ops
+    blocks = _summary_pdf_blocks(text)
+    if not blocks:
+        blocks = [("p", "No summary text yet.")]
+    # --- body pages first, so TOC page numbers are exact ---
+    pages, ops, y = [], bg_ops(ruled=True), top
+    headings = []  # (level, title, body_page_index)
+    def new_page():
+        nonlocal ops, y
+        pages.append(ops); ops, y = bg_ops(ruled=True), top
+    for kind, content in blocks:
+        if kind in ("h1", "h2", "h3"):
+            size = {"h1": 20, "h2": 15, "h3": 12.5}[kind]
+            if hand: size += 1.5
+            gap = 18 if kind != "h3" else 12
+            wrapped = _pdf_wrap(content, max(30, int(width * body_size / size)))
+            need = gap + len(wrapped) * (size + 5) + leading
+            if y - need < bottom and ops != bg_ops(ruled=True):
+                new_page()
+            y -= gap
+            headings.append((int(kind[1]), content, len(pages)))
+            for line in wrapped:
+                ops.append(text_op(line, head_font, size, margin, y, accent))
+                y -= size + 5
+            if kind == "h2":
+                ops.append(f"{accent} RG 1.1 w {margin} {y + 4:.1f} m "
+                           f"{595 - margin} {y + 4:.1f} l S")
+            y -= 4
+            continue
+        indent = 16 if kind in ("bullet", "quote") else 0
+        font = "F5" if kind == "quote" else body_font
+        if kind == "quote" and not hand: font = "F3"
+        wrapped = _pdf_wrap(content, width - (4 if indent else 0))
+        for i, line in enumerate(wrapped):
+            if y < bottom:
+                new_page()
+            prefix = "•  " if kind == "bullet" and i == 0 else \
+                     "   " if kind == "bullet" else ""
+            ops.append(text_op(prefix + line, font, body_size,
+                               margin + indent, y))
+            y -= leading
+        y -= 5
+    pages.append(ops)
+    body_pages = pages
+    if not headings:
+        headings = [(2, "Summary", 0)]
+    toc_per_page = 36
+    toc_pages = max(1, math.ceil(len(headings) / toc_per_page))
+    # --- cover ---
+    cover = bg_ops()
+    if hand:
+        cover.append(f"{accent} rg 0 742 595 100 re f")
+        cover.append("1 0.98 0.92 rg 0 736 595 4 re f")
+    else:
+        cover.append(f"{accent} rg 0 612 595 230 re f")
+        cover.append("0.85 0.65 0.20 rg 0 604 595 8 re f")
+    cy = 700 if hand else 760
+    cover.append(text_op("AFGHAN READER", "F2", 13, margin, cy,
+                         "1 1 1" if not hand else "1 0.98 0.92"))
+    cy -= 34
+    cover.append(text_op("Book Summary", head_font, 30, margin, cy,
+                         "1 1 1" if not hand else "1 0.98 0.92"))
+    cy = 540
+    for line in _pdf_wrap(title or "Untitled Book", 34):
+        cover.append(text_op(line, head_font, 26, margin, cy, accent)); cy -= 34
+    if author:
+        cy -= 8
+        cover.append(text_op(f"by {author}", "F5" if hand else "F3", 15,
+                             margin, cy, ink)); cy -= 30
+    mode_label = {"ai": "AI summary", "local": "Local AI summary",
+                  "extractive": "Offline summary"}.get(mode, "Summary")
+    style_label = "Handwritten style" if hand else "Professional style"
+    for line in (mode_label, style_label, date.today().isoformat(),
+                 f"Developer: {DEVELOPER}"):
+        cover.append(text_op(line, body_font, 12, margin, cy, ink)); cy -= 20
+    # --- table of contents ---
+    toc = []
+    for p in range(toc_pages):
+        ops = bg_ops(ruled=True)
+        ops.append(text_op("Contents", head_font, 20, margin, top, accent))
+        ops.append(f"{accent} RG 1.1 w {margin} {top - 10} m "
+                   f"{595 - margin} {top - 10} l S")
+        ty = top - 42
+        for level, head, body_idx in headings[p * toc_per_page:(p + 1) * toc_per_page]:
+            physical = 1 + toc_pages + body_idx + 1  # cover + TOC + body
+            label = head[:72]
+            dots = "." * max(3, 84 - len(label) - len(str(physical))
+                             - (level - 1) * 3)
+            ops.append(text_op(f"{label} {dots} {physical}", body_font,
+                               11.5, margin + (level - 1) * 16, ty))
+            ty -= 19
+        toc.append(ops)
+    all_pages = [cover] + toc + body_pages
+    total_pages = len(all_pages)
+    short_title = (title or "Book Summary")[:70]
+    for i, ops in enumerate(all_pages):
+        if i > 0:
+            ops.append(text_op(short_title, "F3" if not hand else "F5", 9,
+                               margin, 806, accent))
+            ops.append(f"{accent} RG 0.7 w {margin} 798 m {595 - margin} 798 l S")
+        footer = f"Page {i + 1} of {total_pages}"
+        ops.append(text_op(footer, body_font, 9.5,
+                           595 - margin - len(footer) * 5.2, 38, accent))
+        ops.append(text_op("Afghan Reader", body_font, 9.5, margin, 38, accent))
+    # --- assemble PDF objects ---
+    font_defs = [b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>",
+                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>",
+                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>",
+                 b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>"]
+    objects = [b"", b""] + font_defs
+    font_refs = " ".join(f"/F{i + 1} {i + 3} 0 R" for i in range(len(font_defs)))
+    page_ids = []
+    for ops in all_pages:
+        content = "\n".join(ops).encode("latin-1", "replace")
+        objects.append(b"<< /Length %d >>\nstream\n" % len(content) +
+                       content + b"\nendstream")
+        content_id = len(objects)
+        objects.append((f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+                        f"/Resources << /Font << {font_refs} >> >> "
+                        f"/Contents {content_id} 0 R >>").encode())
+        page_ids.append(len(objects))
+    objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    objects[1] = (f"<< /Type /Pages /Kids [{' '.join(f'{i} 0 R' for i in page_ids)}] "
+                  f"/Count {len(page_ids)} >>").encode()
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return bytes(out)
+def summary_pdf_for_book(c, r, style="professional"):
+    """(pdf_bytes, filename). Uses the saved summary; if none exists yet,
+    makes and saves the offline extractive summary first."""
+    if style not in ("professional", "handwritten"):
+        raise ApiError(400, "Choose the professional or handwritten style.")
+    saved = saved_summaries(c, r["id"])["saved"]
+    if not saved:
+        job = summary_job_dict(c, r["id"])
+        if job["status"] == "done" and job["final_text"]:
+            _save_summary(c, r["id"], job["mode"], job["final_text"])
+            saved = saved_summaries(c, r["id"])["saved"]
+    if not saved:
+        text = _summary_book_text(r, limit=None).strip()
+        if (r["format"] or "").lower() in AUDIO_EXTS or not text:
+            raise ApiError(400, "No readable text was found in this book, so "
+                                "no summary PDF can be made.")
+        chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
+        summaries = [{"title": ch["title"],
+                      "text": _extractive_chunk_summary(
+                          ch, clean_meta_text(r["title"] or ""))}
+                     for ch in chunks]
+        final = _extractive_final(r, chunks, summaries, text)
+        _save_summary(c, r["id"], "extractive", final)
+        saved = saved_summaries(c, r["id"], "extractive")["saved"]
+    raw = summary_pdf(clean_meta_text(r["title"] or "") or "Untitled Book",
+                      clean_meta_text(r["author"] or ""),
+                      saved["text"], style, saved["mode"])
+    name = safe_name(r["title"] or "book") + f"-summary-{style}.pdf"
+    return raw, name
+
 def load_free_books(c):
     """Add the 8 bundled free public-domain books (dedupe by title). Not demo."""
     c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)", ("Free Books","#f2b04e",now_iso()))
@@ -3088,8 +3979,12 @@ def make_backup_result(c, user, label="manual"):
     tmp = path + ".tmp"
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            # Only the database + book files. data/ai_settings.json (the AI
+            # API key) is outside FILES_DIR and is never backed up, zipped
+            # or transferred; skip it explicitly if it ever lands there.
             z.write(DB_PATH, "lumen.db")
             for fn in sorted(os.listdir(FILES_DIR)):
+                if fn == "ai_settings.json": continue
                 fp = os.path.join(FILES_DIR, fn)
                 if os.path.isfile(fp):
                     z.write(fp, "files/" + fn)
@@ -3517,6 +4412,31 @@ class Handler(BaseHTTPRequestHandler):
                     d["snippet"] = ""; d["match_count"] = 0
                 out.append(d)
             return self.send_json({"books": out})
+        m = re.match(r"^/api/books/(\d+)/summary/job(?:/(start|step|pause|resume|cancel))?$", path)
+        if m:
+            bid, action = int(m.group(1)), m.group(2)
+            _summary_book_or_404(c, bid)
+            if action is None and method == "GET":
+                return self.send_json({"job": summary_job_dict(c, bid)})
+            if action == "start" and method == "POST":
+                return self.send_json(summary_job_start(
+                    c, bid, data.get("mode") or "extractive",
+                    restart=bool(data.get("restart"))))
+            if action == "step" and method == "POST":
+                return self.send_json(summary_job_step(c, bid))
+            if action in ("pause", "resume", "cancel") and method == "POST":
+                return self.send_json(summary_job_control(c, bid, action))
+            raise ApiError(404, "Not found.")
+        m = re.match(r"^/api/books/(\d+)/summary/saved$", path)
+        if m and method == "GET":
+            bid = int(m.group(1)); _summary_book_or_404(c, bid)
+            return self.send_json(saved_summaries(c, bid, (q.get("mode") or [None])[0]))
+        m = re.match(r"^/api/books/(\d+)/summary\.pdf$", path)
+        if m and method == "GET":
+            bid = int(m.group(1)); r = _summary_book_or_404(c, bid)
+            raw, name = summary_pdf_for_book(
+                c, r, (q.get("style") or ["professional"])[0])
+            return self.send_bytes(raw, "application/pdf", name, inline=False)
         m = re.match(r"^/api/books/(\d+)(?:/(\w+))?$", path)
         if m:
             bid, action = int(m.group(1)), m.group(2)
@@ -3591,6 +4511,10 @@ class Handler(BaseHTTPRequestHandler):
                 for fn in (r["stored_name"], r["cover_name"]):
                     if fn and os.path.exists(os.path.join(FILES_DIR, fn)): os.remove(os.path.join(FILES_DIR, fn))
                 c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
+                _ensure_job_tables(c)
+                c.execute("DELETE FROM organize_state WHERE book_id=?", (bid,))
+                c.execute("DELETE FROM summary_jobs WHERE book_id=?", (bid,))
+                c.execute("DELETE FROM saved_summaries WHERE book_id=?", (bid,))
                 if (data or {}).get("keep_notes"):
                     c.execute("UPDATE notes SET book_id=NULL WHERE book_id=?", (bid,))
                 else:
@@ -3638,6 +4562,23 @@ class Handler(BaseHTTPRequestHandler):
             try: bid = int(data.get("id") or plan.get("id"))
             except Exception: raise ApiError(400, "Choose a book to organize.")
             return self.send_json(organize_apply(c, bid, plan))
+        if path == "/api/organize/job/start" and method == "POST":
+            return self.send_json(organize_job_start(c, restart=bool(data.get("restart"))))
+        if path == "/api/organize/job" and method == "GET":
+            job = organize_job_dict(c)
+            return self.send_json({"job": job, "remaining": job["remaining"],
+                                   "percent": job["percent"]})
+        m = re.match(r"^/api/organize/job/(pause|resume|cancel|step)$", path)
+        if m and method == "POST":
+            if m.group(1) == "step":
+                return self.send_json(organize_job_step(c, data.get("limit", 5)))
+            return self.send_json(organize_job_control(c, m.group(1)))
+        if path == "/api/ai/settings" and method == "GET":
+            return self.send_json({"settings": ai_settings_public()})
+        if path == "/api/ai/settings" and method == "POST":
+            return self.send_json({"settings": ai_settings_save(data)})
+        if path == "/api/ai/test" and method == "POST":
+            return self.send_json(ai_test(data))
         if path == "/api/dictionary":
             return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
         if path == "/api/notes/vocabulary" and method == "POST":

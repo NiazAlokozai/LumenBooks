@@ -25,7 +25,7 @@ async function api(path,opts={}){
     throw e;
   }finally{if(timer)clearTimeout(timer)}
   const d=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.error||"Something went wrong");
+  if(!r.ok){const e=new Error(d.error||"Something went wrong");e.status=r.status;throw e}
   return d;
 }
 async function apiBlob(path){
@@ -2261,8 +2261,59 @@ async function restoreBackup(name){
   toast("Library restored. Safety backup: "+d.safety);await loadAll();render();
 }
 
-/* ---------- Auto-Organize All Books: preview -> backup -> apply ---------- */
-let organizeState=null;
+/* ---------- shared job helpers (Auto-Organize + Book Summary) ----------
+   Long work runs as a server-side job, driven here in small step chunks.
+   The dialog can be closed while a job runs: progress is kept by the
+   backend (PC) / IndexedDB (Android), and reopening fetches the job. */
+const yieldUi=()=>new Promise(r=>setTimeout(r,40));
+function jobNorm(d){
+  let j=d&&typeof d==="object"?(d.job!==undefined?d.job:d):null;
+  if(!j||typeof j!=="object")return null;
+  if(j.total===undefined&&j.total_chunks===undefined&&j.status===undefined&&j.done===undefined)return null;
+  let status0=String(j.status||"").toLowerCase();
+  /* PC summary jobs count chunks; the final combine is one extra part. */
+  const chunked=j.total_chunks!==undefined;
+  const total=Math.max(0,chunked?(+j.total_chunks||0)+((+j.total_chunks||0)?1:0):(+j.total||0));
+  const done=Math.max(0,chunked?(+j.done_chunks||0)+(status0==="done"&&total?1:0)
+    :+(j.done!==undefined?j.done:j.completed)||0);
+  const failed=Math.max(0,+j.failed||0);
+  const remaining=Math.max(0,total-done);
+  let percent=j.percent!==undefined?+j.percent:(j.progress!==undefined?+j.progress:NaN);
+  if(!isFinite(percent))percent=total?Math.round(done/total*100):(remaining?0:100);
+  percent=Math.max(0,Math.min(100,Math.round(percent)));
+  let status=status0||(remaining?"running":"done");
+  if(status==="completed"||status==="finished"||status==="complete")status="done";
+  if(status==="canceled")status="cancelled";
+  if(status==="failed")status="error";
+  if(total>0&&remaining===0&&status!=="cancelled"&&status!=="idle")status="done";
+  return {...j,total,done,completed:done,failed,remaining,percent,status};
+}
+const jobUnfinished=j=>!!j&&j.status!=="done"&&j.status!=="idle"&&j.remaining>0;
+function jobStatusText(j,unit){
+  if(!j)return "Not started yet.";
+  const cur=j.current_title?` · now: ${j.current_title}`:"";
+  const err=j.error||j.last_error||"";
+  const map={idle:"Not started yet.",
+    running:`Working… ${j.done} of ${j.total} ${unit} done${cur}`,
+    paused:`Paused — ${j.done} of ${j.total} ${unit} done. Press Resume to continue where it stopped.`,
+    cancelled:`Cancelled — ${j.done} of ${j.total} ${unit} were done. Resume continues, or restart from the beginning.`,
+    done:`Done ✅ ${j.done} of ${j.total} ${unit} completed${j.failed?`, ${j.failed} failed`:""}.`,
+    error:`Stopped with a problem${err?": "+err:""}. Press Resume to try again.`,
+    pending:`Ready — ${j.total} ${unit} to do.`};
+  return map[j.status]||`${j.status} — ${j.done} of ${j.total} ${unit} done${cur}`;
+}
+function jobStatsHtml(j,unitLabel){
+  const t=j?j.total:books.length,d=j?j.done:0,r=j?j.remaining:t,f=j?j.failed:0,p=j?j.percent:0;
+  const stat=(n,l)=>`<div class="job-stat"><b>${n}</b><span>${l}</span></div>`;
+  return `<div class="job-stats">${stat(t,"Total "+unitLabel)}${stat(d,"Completed")}
+    ${stat(r,"Remaining")}${stat(f,"Failed")}${stat(p+"%","Progress")}</div>
+    <div class="job-bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100">
+      <i style="width:${p}%"></i></div>`;
+}
+
+/* ---------- Auto-Organize All Books: resumable job + preview ---------- */
+let organizeState=null; /* preview flow state (kept working below) */
+let organizeJobState={job:null,driving:false,stop:false,msg:"",btnSig:""};
 function organizePlanText(p){
   const parts=[];
   for(const [k,v] of Object.entries(p.changes||{}))parts.push(`${k}: ${String(v).slice(0,80)}`);
@@ -2271,11 +2322,138 @@ function organizePlanText(p){
   return parts.join(" · ")||"already organized";
 }
 async function openAutoOrganize(){
+  organizeJobState.btnSig="";
+  modal(`<h3 style="margin-top:0;font-size:24px">✨ Auto-Organize All Books</h3>
+    <p class="muted" style="line-height:1.65">Checks every book: clean name and author, real cover,
+    language, section and shelf. Your correct fields are not overwritten, and nothing is deleted.
+    You can <b>pause, close this window, or close the app</b> — progress is saved and
+    <b>Resume</b> continues where it stopped.</p>
+    <div id="orgJobStats">${jobStatsHtml(organizeJobState.job,"books")}</div>
+    <p id="orgJobStatus" class="muted" style="line-height:1.6">Checking saved progress…</p>
+    <p id="orgJobMsg" class="small" style="line-height:1.6"></p>
+    <div id="orgJobBtns" style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap"></div>`,true);
+  try{
+    const j=jobNorm(await api("/api/organize/job"));
+    if(j||!organizeJobState.driving)organizeJobState.job=j;
+  }catch(e){organizeJobState.msg="Could not check saved progress: "+e.message}
+  updateOrganizeJobUi();
+}
+function updateOrganizeJobUi(){
+  const st=$("#orgJobStatus"),stats=$("#orgJobStats"),btns=$("#orgJobBtns"),msg=$("#orgJobMsg");
+  if(!st||!stats||!btns)return;
+  const j=organizeJobState.job,driving=organizeJobState.driving;
+  stats.innerHTML=jobStatsHtml(j,"books");
+  st.textContent=jobStatusText(j,"books")+
+    (j&&j.changed!==undefined&&j.status==="done"?` ${j.changed} book(s) were changed.`:"")+
+    (j&&j.backup_name?` Safety backup: ${j.backup_name}.`:"");
+  if(msg)msg.textContent=organizeJobState.msg||"";
+  const sig=[j?j.status:"none",driving,jobUnfinished(j)].join("|");
+  if(sig===organizeJobState.btnSig)return;
+  organizeJobState.btnSig=sig;
+  const B=[];
+  if(driving){
+    B.push(`<button class="btn ghost" onclick="pauseOrganizeJob()">⏸ Pause</button>`);
+    B.push(`<button class="btn danger" onclick="cancelOrganizeJob()">Cancel</button>`);
+  }else if(jobUnfinished(j)){
+    B.push(`<button class="btn" onclick="resumeOrganizeJob()">▶ Resume (${j.remaining} left)</button>`);
+    if(j.status!=="cancelled")B.push(`<button class="btn danger" onclick="cancelOrganizeJob()">Cancel</button>`);
+    B.push(`<button class="btn ghost" onclick="restartOrganizeJob()">↺ Restart from beginning</button>`);
+  }else if(j&&j.status==="done"){
+    B.push(`<button class="btn" onclick="restartOrganizeJob()">↺ Restart from beginning</button>`);
+  }else{
+    B.push(`<button class="btn" onclick="startOrganizeJob(false)">✨ Start Auto-Organize</button>`);
+  }
+  if(!driving)B.push(`<button class="btn ghost" onclick="openAutoOrganizePreview()">👁 Preview changes first</button>`);
+  B.push(`<button class="btn ghost" onclick="closeModal()">Close${driving?" (keeps working)":""}</button>`);
+  btns.innerHTML=B.join("");
+}
+async function driveOrganizeJob(){
+  if(organizeJobState.driving)return;
+  organizeJobState.driving=true;organizeJobState.stop=false;organizeJobState.msg="";
+  updateOrganizeJobUi();
+  let stall=0,lastDone=-1;
+  try{
+    while(!organizeJobState.stop){
+      const before=organizeJobState.job;
+      const j=jobNorm(await api("/api/organize/job/step",{method:"POST",body:{limit:2}}));
+      if(j){
+        /* A Pause/Cancel pressed during this chunk wins over the chunk reply. */
+        if(organizeJobState.stop&&before&&(before.status==="paused"||before.status==="cancelled"))
+          j.status=before.status;
+        organizeJobState.job=j;
+      }
+      updateOrganizeJobUi();
+      const cur=organizeJobState.job;
+      if(!cur||cur.status!=="running")break;
+      stall=cur.done===lastDone?stall+1:0;lastDone=cur.done;
+      if(stall>=6){organizeJobState.msg="No progress in the last steps, so it stopped safely. Press Resume to try again.";
+        if(cur)cur.status="paused";break}
+      await yieldUi(); /* let the screen breathe between chunks */
+    }
+  }catch(e){
+    organizeJobState.msg="Stopped: "+e.message+" — progress is saved, press Resume to continue.";
+    try{const j=jobNorm(await api("/api/organize/job"));if(j)organizeJobState.job=j}catch(_){}
+    if(organizeJobState.job&&organizeJobState.job.status==="running")organizeJobState.job.status="error";
+  }
+  organizeJobState.driving=false;organizeJobState.btnSig="";
+  updateOrganizeJobUi();
+  const j=organizeJobState.job;
+  if(j&&j.status==="done"){
+    toast(`Auto-Organize done ✅ ${j.done}/${j.total} books${j.failed?`, ${j.failed} failed`:""}`);
+    try{await loadAll();render();if(typeof backfillPdfCovers==="function")backfillPdfCovers()}catch(_){}
+    updateOrganizeJobUi();
+  }
+}
+async function startOrganizeJob(restart){
+  try{
+    organizeJobState.job=jobNorm(await api("/api/organize/job/start",
+      {method:"POST",body:{restart:!!restart}}));
+    organizeJobState.msg="";organizeJobState.btnSig="";updateOrganizeJobUi();
+    driveOrganizeJob();
+  }catch(e){organizeJobState.msg="Could not start: "+e.message;updateOrganizeJobUi()}
+}
+async function restartOrganizeJob(){
+  if(organizeJobState.driving)return;
+  if(!confirm("Restart Auto-Organize from the beginning?\n\nEvery book will be checked again from book 1. "+
+    "Books already organized stay as they are, your correct fields are not overwritten, and nothing is deleted."))
+    return;
+  startOrganizeJob(true);
+}
+async function resumeOrganizeJob(){
+  try{
+    const j=jobNorm(await api("/api/organize/job/resume",{method:"POST",body:{}}));
+    if(j)organizeJobState.job=j;
+    organizeJobState.msg="";organizeJobState.btnSig="";updateOrganizeJobUi();
+    driveOrganizeJob();
+  }catch(e){organizeJobState.msg="Could not resume: "+e.message;updateOrganizeJobUi()}
+}
+async function pauseOrganizeJob(){
+  organizeJobState.stop=true;
+  try{
+    const j=jobNorm(await api("/api/organize/job/pause",{method:"POST",body:{}}));
+    if(j)organizeJobState.job=j;
+    else if(organizeJobState.job)organizeJobState.job.status="paused";
+  }catch(e){organizeJobState.msg="Pause: "+e.message}
+  organizeJobState.btnSig="";updateOrganizeJobUi();
+}
+async function cancelOrganizeJob(){
+  if(!confirm("Cancel Auto-Organize?\n\nBooks already organized stay organized. "+
+    "You can Resume later or Restart from the beginning."))return;
+  organizeJobState.stop=true;
+  try{
+    const j=jobNorm(await api("/api/organize/job/cancel",{method:"POST",body:{}}));
+    if(j)organizeJobState.job=j;
+    else if(organizeJobState.job)organizeJobState.job.status="cancelled";
+  }catch(e){organizeJobState.msg="Cancel: "+e.message}
+  organizeJobState.btnSig="";updateOrganizeJobUi();
+}
+/* Existing preview -> backup -> apply flow, kept as the careful option. */
+async function openAutoOrganizePreview(){
   if(organizeState&&organizeState.running)return;
   await loadBooks();
   const list=[...books];
   organizeState={running:true,cancel:false,plans:[],phase:"preview"};
-  modal(`<h3 style="margin-top:0;font-size:24px">✨ Auto-Organize All Books</h3>
+  modal(`<h3 style="margin-top:0;font-size:24px">✨ Auto-Organize — Preview</h3>
     <p class="muted" style="line-height:1.65">Checks every book: clean name and author, real cover,
     language, section and shelf. <b>Nothing changes yet</b> — first you see a preview report.
     Your correct fields are not overwritten, and nothing is deleted.</p>
@@ -2286,7 +2464,7 @@ async function openAutoOrganize(){
     <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
       <button class="btn ghost" id="orgCancel" onclick="cancelAutoOrganize()">Cancel</button>
       <button class="btn" id="orgApply" style="display:none" onclick="applyAutoOrganize()">Apply changes</button>
-      <button class="btn ghost" id="orgClose" style="display:none" onclick="closeModal()">Close</button>
+      <button class="btn ghost" id="orgClose" style="display:none" onclick="openAutoOrganize()">← Back</button>
     </div>`,true);
   let done=0,failed=0;
   for(const b of list){
@@ -2298,6 +2476,7 @@ async function openAutoOrganize(){
     const pr=$("#orgProg"),bar=$("#orgBar");
     if(pr)pr.textContent=`Checking ${done}/${list.length}…`;
     if(bar)bar.style.width=Math.round(done/Math.max(1,list.length)*100)+"%";
+    await yieldUi();
   }
   organizeState.running=false;
   const changed=organizeState.plans.filter(p=>organizePlanText(p)!=="already organized");
@@ -2331,11 +2510,12 @@ async function applyAutoOrganize(){
       if(organizeState.cancel)break;
       try{const d=await api("/api/organize/apply",{method:"POST",body:{id:p.id,plan:p}});
         if((d.changed||[]).length)changedBooks++; else skipped++;
-        if(p.cover&&p.cover.kind==="pdf-page")coverAttempted.delete(p.id);
+        if(p.cover&&p.cover.kind==="pdf-page"&&typeof coverAttempted!=="undefined")coverAttempted.delete(p.id);
       }catch(e){skipped++}
       done++;
       if(pr)pr.textContent=`Organizing ${done}/${plans.length}…`;
       if(bar)bar.style.width=Math.round(done/Math.max(1,plans.length)*100)+"%";
+      await yieldUi();
     }
     organizeState.running=false;
     if(pr)pr.innerHTML=(organizeState.cancel?"Stopped. ":"Done ✅ ")+
@@ -2343,7 +2523,7 @@ async function applyAutoOrganize(){
       `${bk.reused?" (today's backup reused — no duplicate)":""}`+
       `${bk.warning?`<br>⚠ ${esc(bk.warning)}`:""}`;
     if(ca)ca.style.display="none"; if(cl)cl.style.display="";
-    await loadAll();render();backfillPdfCovers();
+    await loadAll();render();if(typeof backfillPdfCovers==="function")backfillPdfCovers();
   }catch(e){
     organizeState.running=false;
     if(pr)pr.textContent="Could not start: "+e.message+" — nothing was changed.";
@@ -2351,20 +2531,493 @@ async function applyAutoOrganize(){
   }
 }
 
+/* ---------- AI settings (Settings page card) ---------- */
+function aiNormProvider(p){
+  p=String(p||"").toLowerCase().replace(/[\s_]+/g,"-");
+  if(p.includes("gemini")||p.includes("google"))return "gemini";
+  if(p.includes("ollama")||p.includes("lm-studio")||p.includes("lmstudio")||p==="local")return "local";
+  if(p.includes("openai")||p.includes("compatible"))return "openai";
+  return p||"gemini";
+}
+async function refreshAiConfig(){
+  try{
+    const d=await api("/api/ai/settings");
+    const s=d&&(d.settings||d.ai);
+    if(!s||typeof s!=="object")return false;
+    const next={ai_provider:aiNormProvider(s.provider||s.ai_provider||"gemini"),
+      ai_model:String(s.model||s.ai_model||""),
+      ai_base_url:String(s.base_url||s.ai_base_url||""),
+      ai_api_key_set:(s.has_api_key||s.ai_api_key_set==="1"||s.api_key_masked||s.ai_api_key_masked)?"1":"",
+      ai_api_key_masked:String(s.api_key_masked||s.ai_api_key_masked||"")};
+    const changed=Object.keys(next).some(k=>String(settings[k]||"")!==next[k]);
+    settings={...settings,...next};delete settings.ai_api_key;
+    return changed;
+  }catch(e){return false}
+}
+function aiConfigFromSettings(){
+  const s=settings||{};
+  const provider=aiNormProvider(s.ai_provider||s.aiProvider||"gemini");
+  return {provider,
+    model:String(s.ai_model||s.aiModel||""),
+    base_url:String(s.ai_base_url||s.aiBaseUrl||s.ai_baseUrl||""),
+    keySet:!!(s.ai_api_key_set==="1"||s.ai_api_key_set===true||s.ai_api_key_masked||s.ai_api_key)};
+}
+const AI_PROVIDER_HINTS={
+  gemini:"Gemini (Google AI): paste your Gemini API key. Leave Base URL empty for Google's address. "+
+    "Model example: gemini-2.5-flash. Book text is sent to Google only when you choose “AI online”.",
+  openai:"OpenAI-compatible: works with OpenAI and other services with the same API. "+
+    "Base URL example: https://api.openai.com/v1 · Model example: gpt-4o-mini. "+
+    "Book text is sent to that service only when you choose “AI online”.",
+  local:"Local AI (Ollama / LM Studio): runs on your own computer, no internet and no cost, "+
+    "but the model needs RAM and can be slow — a small model is best. "+
+    "Ollama address: http://localhost:11434 · LM Studio: http://localhost:1234/v1. "+
+    "On a phone, “localhost” means the phone itself — use your computer's Wi-Fi address instead. "+
+    "No API key is needed for local. Note: saving Local removes any saved online API key."};
+function aiSettingsCardHtml(){
+  const c=aiConfigFromSettings();
+  const opt=(v,l)=>`<option value="${v}" ${c.provider===v?"selected":""}>${l}</option>`;
+  return `<div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">🤖 AI for Book Summaries</h3>
+    <p class="muted" style="line-height:1.65">Optional. Summaries also work fully offline without AI
+    (Offline extractive). If you add AI, you choose each time: <b>AI online</b> sends the book's text
+    in parts to your provider — it can cost money from your own account, so watch your provider's prices —
+    while <b>Local AI</b> and <b>Offline extractive</b> keep the book on this device.
+    Your API key is stored only on this device and is never shown again after saving.</p>
+    <label class="f">Provider</label>
+    <select class="input" id="ai_provider" onchange="aiProviderChanged()">
+      ${opt("gemini","Gemini (Google AI)")}${opt("openai","OpenAI-compatible")}
+      ${opt("local","Local — Ollama / LM Studio (offline)")}</select>
+    <p class="muted small" id="ai_hint" style="line-height:1.6;margin-top:8px">${esc(AI_PROVIDER_HINTS[c.provider])}</p>
+    <label class="f">Model</label>
+    <input class="input" id="ai_model" value="${esc(c.model)}" autocomplete="off"
+      placeholder="Model name, for example: gemini-2.5-flash">
+    <label class="f">Base URL (server address)</label>
+    <input class="input" id="ai_base_url" value="${esc(c.base_url)}" autocomplete="off"
+      placeholder="Leave empty for the provider's normal address">
+    <label class="f">API key</label>
+    <div style="display:flex;gap:8px">
+      <input class="input" id="ai_api_key" type="password" value="" autocomplete="new-password"
+        placeholder="${c.keySet?"•••••••• saved — leave empty to keep it":"Paste your API key (not needed for Local)"}">
+      <button class="btn ghost" type="button" onclick="toggleAiKeyVis(this)" title="Show / hide key">👁</button>
+    </div>
+    <div style="display:flex;gap:9px;margin-top:18px;flex-wrap:wrap;align-items:center">
+      <button class="btn" onclick="saveAiSettings()">Save AI settings</button>
+      <button class="btn ghost" onclick="testAiSettings()">Test connection</button>
+      <button class="btn danger" onclick="removeAiKey()">Remove key</button>
+      <span class="small muted" id="ai_msg"></span></div></div>`;
+}
+function aiProviderChanged(){
+  const p=$("#ai_provider")?.value||"gemini",hint=$("#ai_hint");
+  if(hint)hint.textContent=AI_PROVIDER_HINTS[p]||"";
+  const base=$("#ai_base_url"),model=$("#ai_model");
+  if(base)base.placeholder=p==="local"?"http://localhost:11434 (Ollama) or http://localhost:1234/v1 (LM Studio)"
+    :p==="openai"?"https://api.openai.com/v1":"Leave empty for Google's normal address";
+  if(model)model.placeholder=p==="local"?"Model name in Ollama / LM Studio, for example: llama3.1"
+    :p==="openai"?"Model name, for example: gpt-4o-mini":"Model name, for example: gemini-2.5-flash";
+}
+function toggleAiKeyVis(btn){
+  const inp=$("#ai_api_key");if(!inp)return;
+  inp.type=inp.type==="password"?"text":"password";
+  if(btn)btn.textContent=inp.type==="password"?"👁":"🙈";
+}
+function aiFormValues(){
+  return {provider:$("#ai_provider")?.value||"gemini",
+    model:($("#ai_model")?.value||"").trim(),
+    base_url:($("#ai_base_url")?.value||"").trim(),
+    api_key:($("#ai_api_key")?.value||"").trim()};
+}
+function aiPayload(v){
+  const p={provider:v.provider,model:v.model,base_url:v.base_url,
+    ai_provider:v.provider,ai_model:v.model,ai_base_url:v.base_url};
+  if(v.api_key){p.api_key=v.api_key;p.ai_api_key=v.api_key}
+  return p;
+}
+function aiApplySaved(d,v,typedKey){
+  const s=(d&&(d.settings||d.ai))||null;
+  settings.ai_provider=v.provider;settings.ai_model=v.model;settings.ai_base_url=v.base_url;
+  if(s&&typeof s==="object"&&(s.has_api_key!==undefined||s.api_key_masked!==undefined)){
+    settings.ai_api_key_set=s.has_api_key?"1":"";
+    settings.ai_api_key_masked=s.api_key_masked||"";
+  }else if(typedKey)settings.ai_api_key_set="1";
+  if(v.provider==="local"){settings.ai_api_key_set="";settings.ai_api_key_masked=""}
+  delete settings.ai_api_key;
+  const key=$("#ai_api_key");
+  if(key){key.value="";key.type="password";
+    key.placeholder=settings.ai_api_key_set==="1"||settings.ai_api_key_masked
+      ?"•••••••• saved — leave empty to keep it":"Paste your API key (not needed for Local)"}
+}
+async function saveAiSettings(){
+  const msg=$("#ai_msg"),v=aiFormValues();
+  if(msg)msg.textContent="Saving…";
+  try{
+    let d;
+    try{d=await api("/api/ai/settings",{method:"POST",body:aiPayload(v)})}
+    catch(e){if(e.status!==404)throw e;
+      d=await api("/api/settings",{method:"POST",body:aiPayload(v)})}
+    aiApplySaved(d,v,!!v.api_key);
+    if(msg)msg.textContent="Saved ✓ Your key stays hidden on this device.";
+    toast("AI settings saved");
+  }catch(e){if(msg)msg.textContent="Could not save: "+e.message}
+}
+async function testAiSettings(){
+  const msg=$("#ai_msg"),v=aiFormValues();
+  if(msg)msg.textContent="Testing… (a local model can take a while to wake up)";
+  const paths=["/api/ai/test","/api/ai/settings/test","/api/settings/ai/test"];
+  let lastErr=null;
+  for(const path of paths){
+    try{
+      const d=await api(path,{method:"POST",body:aiPayload(v),timeoutMs:90000});
+      if(msg)msg.textContent="✅ "+(d.message||d.reply||"Connection works — the model answered.");
+      return;
+    }catch(e){lastErr=e;if(e.status!==404)break}
+  }
+  if(msg)msg.textContent="❌ Test failed: "+(lastErr?lastErr.message:"no answer")+
+    (v.provider==="local"?" — is Ollama / LM Studio running, with the model downloaded, and the address correct?":"");
+}
+async function removeAiKey(){
+  if(!confirm("Remove your saved API key from this device?\n\nAI online will stop working until you paste a key again. "+
+    "Offline summaries keep working."))return;
+  const msg=$("#ai_msg");
+  try{
+    let d;const v=aiFormValues();
+    try{d=await api("/api/ai/settings",{method:"POST",
+      body:{...aiPayload(v),clear_api_key:true}})}
+    catch(e){if(e.status!==404)throw e;
+      try{d=await api("/api/ai/settings/remove",{method:"POST",body:{}})}
+      catch(e2){if(e2.status!==404)throw e2;
+        d=await api("/api/settings",{method:"POST",
+          body:{ai_api_key:"",api_key:"",ai_remove_api_key:true,remove_ai_api_key:true}})}}
+    settings.ai_api_key_set="";settings.ai_api_key_masked="";delete settings.ai_api_key;
+    aiApplySaved(d,aiFormValues(),false);
+    settings.ai_api_key_set="";settings.ai_api_key_masked="";
+    const key=$("#ai_api_key");if(key)key.placeholder="Paste your API key (not needed for Local)";
+    if(msg)msg.textContent="API key removed ✓";
+  }catch(e){if(msg)msg.textContent="Could not remove: "+e.message}
+}
 
-/* ---------- Book Summary / Great Reader Notes (offline extractive) ---------- */
+/* ---------- Book Summary: AI online / Local AI / Offline extractive ----------
+   Long structured summary as a resumable chunk job, plus the existing
+   one-page Great Reader Notes (quick offline) kept working. */
 let summaryState=null;
+let summaryJobState={id:null,job:null,driving:false,stop:false,mode:"extractive",saved:null,msg:"",btnSig:""};
+const SUMMARY_MODES=[
+  ["ai","🤖 AI online","Best long summary. Needs internet + your API key in Settings. "+
+    "The book's text is sent in parts to your provider and can cost money."],
+  ["local","💻 Local AI (offline)","AI on your own computer (Ollama / LM Studio). No internet, no cost, "+
+    "book stays private — but needs RAM and can be slow. Set it up in Settings."],
+  ["extractive","📝 Offline extractive","No AI, no internet, no key. Built from the book's own "+
+    "important sentences on this device. Always works."]];
+const summaryModeLabel=m=>(SUMMARY_MODES.find(x=>x[0]===m)||[])[1]||m;
+function parseSummarySectionsJs(text){
+  const sections=[];let cur=null;
+  for(const raw of String(text||"").split(/\n/)){
+    const line=raw.trim();
+    const head=line.match(/^#{2,4}\s+(.+)$/);
+    if(head){cur={title:head[1].trim(),body:""};sections.push(cur);continue}
+    if(/^#\s+/.test(line))continue; /* book-title heading */
+    if(!cur){if(!line)continue;cur={title:"Overview",body:""};sections.push(cur)}
+    cur.body+=(cur.body?"\n":"")+raw;
+  }
+  return sections.map(s=>({title:s.title,body:s.body.trim()})).filter(s=>s.body);
+}
+function summaryNormSaved(d,bookId){
+  let s=d&&(d.summary||d.saved||(d.title||d.text?d:null));
+  if(!s||typeof s!=="object")return null;
+  const b=books.find(x=>x.id===bookId)||{};
+  if(!s.title&&s.text){
+    const sections=parseSummarySectionsJs(s.text);
+    const overview=(sections.find(x=>/overview|introduction/i.test(x.title))||sections[0]||{}).body||"";
+    s={title:b.title||"Book Summary",author:b.author||"",mode:s.mode||"",
+      short_summary:overview.split(/\n\s*\n/)[0].replace(/^[-*•]\s+/gm,"").slice(0,900),
+      long_summary:s.text,sections,key_ideas:[],important_lines:[],
+      difficult_words:[],questions:[],honest_note:"",created_at:s.created_at||s.updated_at||""};
+  }
+  return s.title?s:null;
+}
+function summarySections(s){
+  if(Array.isArray(s.sections)&&s.sections.length)
+    return s.sections.map(x=>({title:String(x.title||x.heading||""),
+      body:String(x.body||x.text||x.content||"")})).filter(x=>x.body||x.title);
+  if(Array.isArray(s.chapter_summaries)&&s.chapter_summaries.length)
+    return s.chapter_summaries.map((x,i)=>typeof x==="string"
+      ?{title:"Part "+(i+1),body:x}
+      :{title:String(x.title||x.heading||"Part "+(i+1)),body:String(x.body||x.text||x.summary||"")});
+  return [];
+}
+function summaryLongText(s){
+  return String(s.long_summary||s.full_summary||s.summary_text||s.text||"").trim();
+}
 function summaryText(s){
-  const L=[`📝 Great Reader Notes — ${s.title}`,s.author?`by ${s.author}`:"","",
-    "Short summary",s.short_summary||"","",
-    "Key ideas",...(s.key_ideas||[]).map(x=>"• "+x),"",
-    "Important lines",...(s.important_lines||[]).map(x=>`“${x.text}” ${x.location?"("+x.location+")":""}`),"",
-    "Difficult words",...(s.difficult_words||[]).map(x=>`${x.word} — ${x.en||""} · پښتو: ${x.ps||""} · اردو: ${x.ur||""}`),"",
-    "Questions to think",...(s.questions||[]).map((x,i)=>(i+1)+". "+x),"",s.honest_note||""];
+  const L=[`📝 Book Summary — ${s.title}`,s.author?`by ${s.author}`:"",
+    s.mode?`Made with: ${summaryModeLabel(s.mode)}`:"",""];
+  if(s.short_summary)L.push("Short summary",s.short_summary,"");
+  const secs=summarySections(s),long=summaryLongText(s);
+  if(secs.length){L.push("Long summary");
+    for(const sec of secs){if(sec.title)L.push("",sec.title);L.push(sec.body)}L.push("")}
+  else if(long&&long!==s.short_summary)L.push("Long summary",long,"");
+  if((s.key_ideas||[]).length)L.push("Key ideas",...s.key_ideas.map(x=>"• "+x),"");
+  if((s.important_lines||[]).length)L.push("Important lines",
+    ...s.important_lines.map(x=>`“${x.text}” ${x.location?"("+x.location+")":""}`),"");
+  if((s.difficult_words||[]).length)L.push("Difficult words",
+    ...s.difficult_words.map(x=>`${x.word} — ${x.en||""} · پښتو: ${x.ps||""} · اردو: ${x.ur||""}`),"");
+  if((s.questions||[]).length)L.push("Questions to think",
+    ...s.questions.map((x,i)=>(i+1)+". "+x),"");
+  if(s.honest_note)L.push(s.honest_note);
   return L.join("\n");
 }
+/* Plain-text / light-markdown summary -> safe structured HTML. */
+function summaryBodyHtml(text){
+  const out=[];let list=null;
+  const inline=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+  const closeList=()=>{if(list){out.push("</"+list+">");list=null}};
+  for(const raw of String(text||"").split(/\n/)){
+    const line=raw.trim();
+    if(!line){closeList();continue}
+    const head=line.match(/^#{1,4}\s+(.+)$/)||line.match(/^\*\*([^*]{3,80})\*\*:?$/);
+    if(head){closeList();out.push(`<h4>${inline(head[1])}</h4>`);continue}
+    const bullet=line.match(/^[-*•]\s+(.+)$/);
+    const numbered=line.match(/^\d{1,3}[.)]\s+(.+)$/);
+    if(bullet||numbered){
+      const kind=numbered?"ol":"ul";
+      if(list!==kind){closeList();out.push(`<${kind}>`);list=kind}
+      out.push(`<li>${inline((bullet||numbered)[1])}</li>`);continue}
+    closeList();out.push(`<p>${inline(line)}</p>`);
+  }
+  closeList();return out.join("");
+}
+function summaryDocHtml(s){
+  const secs=summarySections(s),long=summaryLongText(s);
+  return `<div class="summary-doc">
+    <div class="sd-title">${esc(s.title)}</div>
+    ${s.author?`<div class="sd-author">by ${esc(s.author)}</div>`:""}
+    <div class="sd-meta">${s.mode?esc(summaryModeLabel(s.mode)):""}${s.word_count?` · book: ${Number(s.word_count).toLocaleString()} words`:""}</div>
+    ${s.short_summary?`<h4>Short summary</h4>${summaryBodyHtml(s.short_summary)}`:""}
+    ${secs.length?`<h4>Long summary</h4>`+secs.map(sec=>
+      `${sec.title?`<h5>${esc(sec.title)}</h5>`:""}${summaryBodyHtml(sec.body)}`).join("")
+      :(long&&long!==s.short_summary?`<h4>Long summary</h4>${summaryBodyHtml(long)}`:"")}
+    ${(s.key_ideas||[]).length?`<h4>Key ideas</h4><ul>${s.key_ideas.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+    ${(s.important_lines||[]).length?`<h4>Important lines</h4>${s.important_lines.map(x=>
+      `<blockquote>“${esc(x.text)}”${x.location?` <span class="small muted">(${esc(x.location)})</span>`:""}</blockquote>`).join("")}`:""}
+    ${(s.difficult_words||[]).length?`<h4>Difficult words</h4>${s.difficult_words.map(x=>
+      `<p><b>${esc(x.word)}</b> — ${esc(x.en||"")} · <span dir="rtl">پښتو: ${esc(x.ps||"")} · اردو: ${esc(x.ur||"")}</span></p>`).join("")}`:""}
+    ${(s.questions||[]).length?`<h4>Questions to think</h4><ol>${s.questions.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}
+    ${s.honest_note?`<p class="small muted" style="margin-top:18px">${esc(s.honest_note)}</p>`:""}
+  </div>`;
+}
+function summaryActionsHtml(){
+  return `<div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+    <button class="btn" onclick="saveSummaryToNotebook(this)">📓 Save to Notebook</button>
+    <button class="btn ghost" onclick="downloadSummaryPdf('professional')">⬇ PDF — Professional</button>
+    <button class="btn ghost" onclick="downloadSummaryPdf('handwritten')">⬇ PDF — Handwritten style</button>
+    <button class="btn ghost" onclick="downloadSummaryPng()">⬇ PNG</button>
+    <button class="btn ghost" onclick="shareSummary()">↗ Share</button>
+  </div>`;
+}
 async function openBookSummary(id){
-  closeBookMenu&&closeBookMenu();
+  if(typeof closeBookMenu==="function")closeBookMenu();
+  const b=books.find(x=>x.id===id)||{};
+  if(summaryJobState.id!==id&&!summaryJobState.driving)
+    summaryJobState={id,job:null,driving:false,stop:false,mode:"extractive",saved:null,msg:"",btnSig:""};
+  summaryJobState.id=id;
+  modal(`<h3 style="margin-top:0;font-size:24px">📝 Book Summary</h3>
+    <p class="muted" style="line-height:1.65"><b>${esc(b.title||"")}</b>${b.author?` by ${esc(b.author)}`:""}<br>
+    Choose how to make a long summary. It is made in parts — you can pause, close this window,
+    or close the app, and <b>Resume</b> continues where it stopped.</p>
+    <div class="mode-cards" id="sumModes"></div>
+    <div id="sumJobStats"></div>
+    <p id="sumJobStatus" class="muted" style="line-height:1.6">Checking saved summary…</p>
+    <p id="sumJobMsg" class="small" style="line-height:1.6"></p>
+    <div id="sumJobBtns" style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap"></div>
+    <div id="sumResult" style="margin-top:18px"></div>`,true);
+  renderSummaryModes();
+  try{
+    refreshAiConfig();
+    const [jobRes,savedRes]=await Promise.allSettled([
+      api(`/api/books/${id}/summary/job`),
+      api(`/api/books/${id}/summary/saved`)]);
+    if(summaryJobState.id!==id)return;
+    if(jobRes.status==="fulfilled"){
+      const j=jobNorm(jobRes.value);
+      if(j||!summaryJobState.driving)summaryJobState.job=j;
+      if(j&&j.mode)summaryJobState.mode=j.mode;
+    }
+    if(savedRes.status==="fulfilled"){
+      const s=summaryNormSaved(savedRes.value,id);
+      if(s){summaryJobState.saved=s;summaryState={id,s}}
+    }
+    if(summaryJobState.job&&(summaryJobState.job.summary||summaryJobState.job.final_text)){
+      const s=summaryNormSaved(summaryJobState.job.summary||
+        {mode:summaryJobState.job.mode,text:summaryJobState.job.final_text},id);
+      if(s){summaryJobState.saved=s;summaryState={id,s}}
+    }
+  }catch(e){summaryJobState.msg=e.message}
+  renderSummaryModes();updateSummaryJobUi();renderSummaryResult();
+}
+function renderSummaryModes(){
+  const el=$("#sumModes");if(!el)return;
+  const driving=summaryJobState.driving;
+  el.innerHTML=SUMMARY_MODES.map(([v,label,desc])=>
+    `<label class="mode-card ${summaryJobState.mode===v?"on":""}">
+      <input type="radio" name="sumMode" value="${v}" ${summaryJobState.mode===v?"checked":""}
+        ${driving?"disabled":""} onchange="summaryJobState.mode=this.value;renderSummaryModes()">
+      <span><b>${label}</b><span class="small muted" style="display:block;line-height:1.55;margin-top:3px">${desc}</span></span>
+    </label>`).join("");
+}
+function renderSummaryResult(){
+  const el=$("#sumResult");if(!el)return;
+  const s=summaryJobState.saved;
+  el.innerHTML=s?summaryDocHtml(s)+summaryActionsHtml()
+    :`<p class="muted small">No saved summary for this book yet. Choose a way above and press Generate.
+       <button class="btn ghost small" style="margin-inline-start:8px" onclick="openQuickSummary(${summaryJobState.id})">
+       Quick one-page Great Reader Notes</button></p>`;
+}
+function updateSummaryJobUi(){
+  const st=$("#sumJobStatus"),stats=$("#sumJobStats"),btns=$("#sumJobBtns"),msg=$("#sumJobMsg");
+  if(!st||!stats||!btns)return;
+  const j=summaryJobState.job,driving=summaryJobState.driving;
+  stats.innerHTML=j?jobStatsHtml(j,"parts"):"";
+  st.textContent=j?jobStatusText(j,"parts")+
+      (j.mode?` · ${summaryModeLabel(j.mode)}`:"")
+    :(summaryJobState.saved?"A saved summary is below. Generate again any time to replace it."
+      :"Ready. A long book is read in parts, so this can take a while — progress is saved.");
+  if(msg)msg.textContent=summaryJobState.msg||"";
+  const sig=[j?j.status:"none",driving,jobUnfinished(j),summaryJobState.mode,!!summaryJobState.saved].join("|");
+  if(sig===summaryJobState.btnSig)return;
+  summaryJobState.btnSig=sig;
+  const B=[];
+  if(driving){
+    B.push(`<button class="btn ghost" onclick="pauseSummaryJob()">⏸ Pause</button>`);
+    B.push(`<button class="btn danger" onclick="cancelSummaryJob()">Cancel</button>`);
+  }else if(jobUnfinished(j)){
+    B.push(`<button class="btn" onclick="resumeSummaryJob()">▶ Resume (${j.remaining} parts left)</button>`);
+    if(j.status!=="cancelled")B.push(`<button class="btn danger" onclick="cancelSummaryJob()">Cancel</button>`);
+    B.push(`<button class="btn ghost" onclick="restartSummaryJob()">↺ Restart from beginning</button>`);
+  }else{
+    B.push(`<button class="btn" onclick="generateSummary()">✨ Generate summary</button>`);
+    if(j&&j.status==="done")B.push(`<button class="btn ghost" onclick="restartSummaryJob()">↺ Restart from beginning</button>`);
+  }
+  B.push(`<button class="btn ghost" onclick="closeModal()">Close${driving?" (keeps working)":""}</button>`);
+  btns.innerHTML=B.join("");
+  renderSummaryModes();
+}
+async function driveSummaryJob(){
+  if(summaryJobState.driving)return;
+  const id=summaryJobState.id;
+  summaryJobState.driving=true;summaryJobState.stop=false;summaryJobState.msg="";
+  summaryJobState.btnSig="";updateSummaryJobUi();
+  let stall=0,lastDone=-1;
+  try{
+    while(!summaryJobState.stop&&summaryJobState.id===id){
+      const before=summaryJobState.job;
+      const d=await api(`/api/books/${id}/summary/job/step`,{method:"POST",body:{limit:1}});
+      const j=jobNorm(d);
+      if(j){
+        if(summaryJobState.stop&&before&&(before.status==="paused"||before.status==="cancelled"))
+          j.status=before.status;
+        summaryJobState.job=j;
+        const s=summaryNormSaved(j.summary||d.summary||
+          (j.final_text?{mode:j.mode,text:j.final_text}:null),id);
+        if(s){summaryJobState.saved=s;summaryState={id,s};renderSummaryResult()}
+      }
+      updateSummaryJobUi();
+      const cur=summaryJobState.job;
+      if(!cur||cur.status!=="running")break;
+      stall=cur.done===lastDone?stall+1:0;lastDone=cur.done;
+      if(stall>=6){summaryJobState.msg="No progress in the last steps, so it stopped safely. Press Resume to try again.";
+        cur.status="paused";break}
+      await yieldUi();
+    }
+  }catch(e){
+    summaryJobState.msg="Stopped: "+e.message+" — progress is saved, press Resume to continue.";
+    try{const j=jobNorm(await api(`/api/books/${id}/summary/job`));if(j)summaryJobState.job=j}catch(_){}
+    if(summaryJobState.job&&summaryJobState.job.status==="running")summaryJobState.job.status="error";
+  }
+  summaryJobState.driving=false;summaryJobState.btnSig="";
+  const j=summaryJobState.job;
+  if(j&&j.status==="done"){
+    try{
+      const s=summaryNormSaved(await api(`/api/books/${id}/summary/saved`),id);
+      if(s){summaryJobState.saved=s;summaryState={id,s}}
+    }catch(_){}
+    toast("Book summary ready ✅");
+    renderSummaryResult();
+  }
+  updateSummaryJobUi();
+}
+async function generateSummary(){
+  const id=summaryJobState.id,mode=summaryJobState.mode;
+  const j=summaryJobState.job;
+  if(jobUnfinished(j)&&!confirm("An unfinished summary is saved for this book.\n\n"+
+    "Start again from the beginning with “"+summaryModeLabel(mode)+"”? The unfinished parts will be replaced."))
+    return;
+  if(!jobUnfinished(j)&&summaryJobState.saved&&!confirm(
+    "A saved summary already exists for this book.\n\nGenerate a new one with “"+
+    summaryModeLabel(mode)+"” and replace it?"))return;
+  if(mode!=="extractive"){
+    await refreshAiConfig();
+    const c=aiConfigFromSettings();
+    if(mode==="ai"&&c.provider==="local"){
+      summaryJobState.msg="Your Settings provider is Local. Choose “Local AI” here, or change the provider in Settings → AI for Book Summaries.";
+      updateSummaryJobUi();return}
+    if(mode==="local"&&c.provider!=="local"){
+      summaryJobState.msg="Local AI is not set up yet. Go to Settings → AI for Book Summaries, choose “Local — Ollama / LM Studio”, write the model and address, and Test it.";
+      updateSummaryJobUi();return}
+    if(mode==="ai"&&!c.keySet){
+      summaryJobState.msg="No API key saved yet. Go to Settings → AI for Book Summaries, paste your key, Save and Test — or use Offline extractive now.";
+      updateSummaryJobUi();return}
+  }
+  startSummaryJob(mode,!!(jobUnfinished(j)||summaryJobState.saved||(j&&j.status==="done")));
+}
+async function startSummaryJob(mode,restart){
+  const id=summaryJobState.id;
+  try{
+    const d=await api(`/api/books/${id}/summary/job/start`,
+      {method:"POST",body:{mode,restart:!!restart}});
+    summaryJobState.job=jobNorm(d);
+    if(summaryJobState.job&&!summaryJobState.job.mode)summaryJobState.job.mode=mode;
+    summaryJobState.msg="";summaryJobState.btnSig="";updateSummaryJobUi();
+    driveSummaryJob();
+  }catch(e){summaryJobState.msg="Could not start: "+e.message;updateSummaryJobUi()}
+}
+async function restartSummaryJob(){
+  if(summaryJobState.driving)return;
+  if(!confirm("Restart this summary from the beginning?\n\nThe book will be read again from part 1 "+
+    "with “"+summaryModeLabel(summaryJobState.mode)+"”. A saved summary stays until the new one is ready."))
+    return;
+  startSummaryJob(summaryJobState.mode,true);
+}
+async function resumeSummaryJob(){
+  const id=summaryJobState.id;
+  try{
+    const j=jobNorm(await api(`/api/books/${id}/summary/job/resume`,{method:"POST",body:{}}));
+    if(j)summaryJobState.job=j;
+    summaryJobState.msg="";summaryJobState.btnSig="";updateSummaryJobUi();
+    driveSummaryJob();
+  }catch(e){summaryJobState.msg="Could not resume: "+e.message;updateSummaryJobUi()}
+}
+async function pauseSummaryJob(){
+  summaryJobState.stop=true;
+  const id=summaryJobState.id;
+  try{
+    const j=jobNorm(await api(`/api/books/${id}/summary/job/pause`,{method:"POST",body:{}}));
+    if(j)summaryJobState.job=j;
+    else if(summaryJobState.job)summaryJobState.job.status="paused";
+  }catch(e){summaryJobState.msg="Pause: "+e.message}
+  summaryJobState.btnSig="";updateSummaryJobUi();
+}
+async function cancelSummaryJob(){
+  if(!confirm("Cancel this summary?\n\nFinished parts are saved — you can Resume later or Restart from the beginning."))
+    return;
+  summaryJobState.stop=true;
+  const id=summaryJobState.id;
+  try{
+    const j=jobNorm(await api(`/api/books/${id}/summary/job/cancel`,{method:"POST",body:{}}));
+    if(j)summaryJobState.job=j;
+    else if(summaryJobState.job)summaryJobState.job.status="cancelled";
+  }catch(e){summaryJobState.msg="Cancel: "+e.message}
+  summaryJobState.btnSig="";updateSummaryJobUi();
+}
+/* Existing one-page offline Great Reader Notes, kept working. */
+async function openQuickSummary(id){
   modal(`<h3 style="margin-top:0">📝 Great Reader Notes</h3><p class="muted">Reading the book text and making your notebook page…</p>`,true);
   try{
     const d=await api(`/api/books/${id}/summary`,{method:"POST",body:{}});
@@ -2387,24 +3040,66 @@ async function openBookSummary(id){
       ${s.honest_note?`<div style="margin-top:16px;font-size:13px;opacity:.75">${esc(s.honest_note)}</div>`:""}
     </div>
     <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
-      <button class="btn" onclick="saveSummaryToNotebook()">Save to Notebook</button>
+      <button class="btn" onclick="saveSummaryToNotebook(this)">Save to Notebook</button>
+      <button class="btn ghost" onclick="downloadSummaryPdf('professional')">⬇ PDF — Professional</button>
+      <button class="btn ghost" onclick="downloadSummaryPdf('handwritten')">⬇ PDF — Handwritten style</button>
       <button class="btn ghost" onclick="downloadSummaryPng()">⬇ PNG</button>
-      <button class="btn ghost" onclick="printSummary()">🖨 Print / PDF</button>
+      <button class="btn ghost" onclick="printSummary()">🖨 Print</button>
       <button class="btn ghost" onclick="shareSummary()">↗ Share</button>
+      <button class="btn ghost" onclick="openBookSummary(${id})">← Long summary</button>
       <button class="btn ghost" onclick="closeModal()">Close</button>
     </div>`,true);
-  }catch(e){toast("Summary failed: "+e.message)}
+  }catch(e){toast("Summary failed: "+e.message);openBookSummary(id)}
 }
-async function saveSummaryToNotebook(){
+async function saveSummaryToNotebook(btn){
   if(!summaryState)return;
-  await api(`/api/books/${summaryState.id}/notes`,{method:"POST",
-    body:{kind:"summary",quote:"Great Reader Notes — "+summaryState.s.title,text:summaryText(summaryState.s)}});
-  toast("Saved to Notebook ✓");await loadAll();
+  if(btn){btn.disabled=true;btn.textContent="Saving…"}
+  try{
+    await api(`/api/books/${summaryState.id}/notes`,{method:"POST",
+      body:{kind:"summary",quote:"Book Summary — "+summaryState.s.title,text:summaryText(summaryState.s)}});
+    toast("Saved to Notebook ✓");await loadAll();
+    if(btn)btn.textContent="Saved to Notebook ✓";
+  }catch(e){
+    toast("Could not save: "+e.message);
+    if(btn){btn.disabled=false;btn.textContent="📓 Save to Notebook"}
+  }
+}
+async function downloadSummaryPdf(style){
+  if(!summaryState)return;
+  const s=summaryState.s;
+  const name=(s.title||"book").replace(/[\\/:*?"<>|]+/g," ").trim()+
+    "-summary-"+style+".pdf";
+  try{
+    toast("Making PDF…");
+    const blob=await apiBlob(`/api/books/${summaryState.id}/summary.pdf?style=${encodeURIComponent(style)}`);
+    /* On Android, offer the share sheet (WhatsApp / Bluetooth / Files);
+       on the computer this is a plain download. */
+    if(window.__afghanAndroid){
+      const share=window.Capacitor?.Plugins?.Share,fs=window.Capacitor?.Plugins?.Filesystem;
+      if(share?.share&&fs?.writeFile){
+        const buf=new Uint8Array(await blob.arrayBuffer());let bin="";
+        for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));
+        const written=await fs.writeFile({path:name,data:btoa(bin),directory:"CACHE"});
+        await share.share({title:s.title+" — Summary",files:[written.uri],
+          dialogTitle:"Share summary PDF"});
+        return;
+      }
+      const file=new File([blob],name,{type:"application/pdf"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({title:s.title+" — Summary",files:[file]});return;
+      }
+    }
+    downloadBlob(blob,name);
+    toast("PDF downloaded ✓");
+  }catch(e){
+    if(e&&e.name==="AbortError")return;
+    toast("PDF failed: "+e.message+" — generate/save the summary first, then try again.");
+  }
 }
 function printSummary(){
   if(!summaryState)return;
   const w=window.open("","_blank");if(!w){toast("Allow popups to print.");return}
-  w.document.write(`<html><head><title>${esc(summaryState.s.title)} — Great Reader Notes</title></head>
+  w.document.write(`<html><head><title>${esc(summaryState.s.title)} — Book Summary</title></head>
    <body style="font-family:'Segoe Script','Comic Sans MS',cursive;line-height:32px;padding:40px 40px 40px 70px;
    background-image:repeating-linear-gradient(transparent,transparent 31px,rgba(90,140,220,.35) 32px)">
    <pre style="font:inherit;white-space:pre-wrap">${esc(summaryText(summaryState.s))}</pre>
@@ -2416,7 +3111,7 @@ async function shareSummary(){
   const text=summaryText(summaryState.s);
   if(navigator.share){try{await navigator.share({title:summaryState.s.title,text});return}catch(e){}}
   try{await navigator.clipboard.writeText(text);toast("Summary copied — paste it anywhere to share ✓")}
-  catch(e){toast("Sharing is not available here. Use PNG or Print.")}
+  catch(e){toast("Sharing is not available here. Use PDF or PNG.")}
 }
 function downloadSummaryPng(){
   if(!summaryState)return;
@@ -2434,7 +3129,7 @@ function downloadSummaryPng(){
   x.beginPath();x.moveTo(76,0);x.lineTo(76,c.height);x.stroke();
   x.fillStyle="#2b2118";x.font="24px 'Segoe Script','Comic Sans MS',cursive";
   lines.forEach((l,i)=>x.fillText(l,96,72+i*36));
-  c.toBlob(b=>{if(b)downloadBlob(b,summaryState.s.title+"-Great-Reader-Notes.png")},"image/png");
+  c.toBlob(b=>{if(b)downloadBlob(b,summaryState.s.title+"-summary.png")},"image/png");
 }
 
 function vSettings(){
@@ -2477,6 +3172,7 @@ function vSettings(){
     language, section and shelf. You see a <b>preview report first</b>, a backup is made before applying,
     your correct fields stay, and nothing is deleted.</p>
     <button class="btn" onclick="openAutoOrganize()">✨ Auto-Organize All Books</button></div>
+  ${aiSettingsCardHtml()}
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
     <p class="muted" style="line-height:1.65">Tap any word while reading — English, پښتو or اردو: meaning in <b>English, پښتو and اردو</b>,
     with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.
@@ -2505,6 +3201,7 @@ function vSettings(){
     MOBI/AZW3 files are stored safely with metadata, but cannot be rendered yet — convert to EPUB/PDF (for example with Calibre) and import that copy.
     Google Drive: download books from your Drive <b>Books</b> folder, then import them here. No Drive login inside the app, so your account stays private.</p></div>
   `,"Settings");
+  refreshAiConfig().then(changed=>{if(changed&&view==="settings")render()});
 }
 async function saveUpdateAuto(){
   const d=await api("/api/settings",{method:"POST",body:{update_auto_check:$("#s_update_auto").checked?"1":"0"}});
