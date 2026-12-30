@@ -50,6 +50,7 @@ def main():
     port = 18777
     proc = subprocess.Popen([sys.executable, os.path.join(app, "server", "app.py"),
                              "--port", str(port), "--no-browser"],
+                            env=dict(os.environ, LUMEN_METADATA_OFFLINE="1"),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{port}"
     token = ""
@@ -628,6 +629,193 @@ def main():
             try: proc3.wait(timeout=5)
             except Exception: proc3.kill()
             shutil.rmtree(tmp3, ignore_errors=True)
+        # --- Auto-Organize: preview (no writes) -> apply (revalidated) ---
+        token = req("/api/login", {"username": "admin", "password": "test1234"})["token"]
+        def _book(bid): return req(f"/api/books/{bid}")["book"]
+        # language detection: script decides, Latin is English, Dutch words Dutch
+        check("language Hindi Devanagari", mod.detect_language("यह किताब है") == "Hindi")
+        check("language Pashto chars", mod.detect_language("پښتو کتاب") == "Pashto")
+        check("language Urdu chars", mod.detect_language("یہ کتاب ہے") == "Urdu")
+        check("language Latin English", mod.detect_language("Atomic Habits") == "English")
+        check("language Dutch words", mod.detect_language("Het boek van de man") == "Dutch")
+        check("language Pashto meaning marker", mod.detect_language("Atomic Habits Pashto Meaning") == "Pashto")
+        check("known audio mapping count", len(mod.KNOWN_AUDIO_BOOKS) >= 46)
+        check("known audio alias 7 habits",
+              mod.match_known_audio("7 Habits Hindi Summary")["title"].startswith("The 7 Habits"))
+        check("known audio longest match wins",
+              mod.match_known_audio("How to Win Friends and Influence People")["author"] == "Dale Carnegie")
+        check("known audio mans search shorthand",
+              mod.match_known_audio("Man's Search Meaning")["author"] == "Viktor E. Frankl")
+        # Hindi Voxelyraa audio with ID3 APIC cover
+        _png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=")
+        def _frame(fid, payload):
+            return fid.encode() + len(payload).to_bytes(4, "big") + b"\x00\x00" + payload
+        _hindi_title = "013 आप सबका ख़याल रखते हैं, अपना क्यों नहीं The Power of Self-Love"
+        _frames = (_frame("TIT2", b"\x03" + _hindi_title.encode())
+                   + _frame("TPE1", b"\x03Voxelyraa")
+                   + _frame("APIC", b"\x03image/png\x00\x03\x00" + _png))
+        _sz = len(_frames)
+        _mp3 = (b"ID3\x03\x00\x00" + bytes([(_sz >> 21) & 127, (_sz >> 14) & 127,
+                (_sz >> 7) & 127, _sz & 127]) + _frames + b"\xff\xfb\x90\x00" + b"\x00" * 2000)
+        check("id3 apic cover parser", (mod.id3_apic_cover(_mp3) or (b"", ""))[1] == ".png")
+        check("id3 hindi title parser", "आप सबका" in mod.id3_meta(_mp3).get("title", ""))
+        _imp = req("/api/books/import", {"files": [{"name": _hindi_title + ".mp3",
+            "data": base64.b64encode(_mp3).decode()}]})
+        _hid = _imp["imported"][0]
+        _before = _book(_hid)
+        _bk_before = len(req("/api/backup/list")["backups"])
+        _plan = req("/api/organize/preview", {"id": _hid})["plan"]
+        _after_preview = _book(_hid)
+        check("organize preview shape", set(_plan) >= {"id", "current_title", "changes", "cover",
+              "shelves_add", "notes", "skip_reason"} and set(_plan["cover"]) == {"kind", "url", "book_id"},
+              str(_plan)[:300])
+        check("organize preview writes nothing",
+              _after_preview["title"] == _before["title"] and not _after_preview["cover_name"]
+              and _after_preview["shelves"] == _before["shelves"]
+              and len(req("/api/backup/list")["backups"]) == _bk_before)
+        check("hindi audio canonical title", _plan["changes"].get("title") == "The Power of Self-Love",
+              str(_plan["changes"]))
+        check("hindi audio language+genre", _plan["changes"].get("language") == "Hindi"
+              and _plan["changes"].get("genre") == "Personal Development", str(_plan["changes"]))
+        check("hindi original preserved in plan description",
+              "आप सबका" in _plan["changes"].get("description", ""), str(_plan["changes"]))
+        check("hindi audio embedded cover+shelves", _plan["cover"]["kind"] == "embedded"
+              and "Personal Development" in _plan["shelves_add"]
+              and ("Audiobooks" in _plan["shelves_add"] or "Audiobooks" in _before["shelves"])
+              and _plan["skip_reason"] == "", str(_plan)[:300])
+        _applied = req("/api/organize/apply", {"id": _hid, "plan": _plan})
+        _hb = _applied["book"]
+        check("hindi audio applied", _hb["title"] == "The Power of Self-Love"
+              and _hb["language"] == "Hindi" and "आप सबका" in _hb["description"]
+              and bool(_hb["cover_name"]) and _hb["cover_source"] == "id3"
+              and {"Personal Development", "Audiobooks"} <= set(_hb["shelves"]), str(_hb)[:400])
+        check("hindi audio changed list", {"title", "language", "genre", "description", "cover"}
+              <= set(_applied["changed"]), str(_applied["changed"]))
+        _plan2 = req("/api/organize/preview", {"id": _hid})["plan"]
+        check("organized hindi audio preview keeps cover/title",
+              _plan2["cover"]["kind"] == "none" and "title" not in _plan2["changes"], str(_plan2)[:300])
+        # Thinking with Type -> Design genre + shelf, Dutch fixed to English
+        _imp = req("/api/books/import", {"files": [{"name": "Thinking with Type.txt",
+            "data": base64.b64encode(b"Typography and letterforms. A unique organize test chapter about type.").decode()}]})
+        _tid = _imp["imported"][0]
+        req(f"/api/books/{_tid}/update", {"author": "", "genre": "", "language": "Dutch",
+            "publisher": "My Own Publisher", "description": "My own notes.", "shelves": []})
+        _plan = req("/api/organize/preview", {"id": _tid})["plan"]
+        check("thinking with type design plan", _plan["changes"].get("genre") == "Design"
+              and "Design" in _plan["shelves_add"]
+              and _plan["changes"].get("author") == "Ellen Lupton", str(_plan)[:300])
+        check("thinking dutch fixed, good fields kept in plan",
+              _plan["changes"].get("language") == "English"
+              and "publisher" not in _plan["changes"] and "description" not in _plan["changes"]
+              and "title" not in _plan["changes"], str(_plan["changes"]))
+        _applied = req("/api/organize/apply", {"id": _tid, "plan": _plan})
+        _tb2 = _applied["book"]
+        check("thinking with type applied", _tb2["genre"] == "Design" and _tb2["language"] == "English"
+              and _tb2["author"] == "Ellen Lupton" and "Design" in _tb2["shelves"]
+              and _tb2["publisher"] == "My Own Publisher", str(_tb2)[:400])
+        # apply revalidates: a tampered plan cannot overwrite good fields
+        _tamper = {"id": _tid, "current_title": _tb2["title"],
+                   "changes": {"publisher": "Evil Publisher", "title": "Other Title", "genre": "Business"},
+                   "cover": {"kind": "url", "url": "https://evil.example.com/x.jpg", "book_id": None},
+                   "shelves_add": ["Fiction", "No Such Shelf XYZ"], "notes": [], "skip_reason": ""}
+        _applied = req("/api/organize/apply", {"id": _tid, "plan": _tamper})
+        _tb3 = _applied["book"]
+        check("apply revalidation keeps good fields", _tb3["publisher"] == "My Own Publisher"
+              and _tb3["title"] == _tb2["title"] and _tb3["genre"] == "Design"
+              and not _tb3["cover_name"], str(_tb3)[:300])
+        check("apply revalidation skipped reported",
+              any(s.startswith("publisher") for s in _applied["skipped"])
+              and any(s.startswith("title") for s in _applied["skipped"])
+              and any("No Such Shelf" in s for s in _applied["skipped"]), str(_applied["skipped"]))
+        check("apply shelves add-only", "Design" in _tb3["shelves"] and "Fiction" in _tb3["shelves"])
+        # epub metadata fills weak author, Dutch fixed
+        _eid = by_fmt["epub"]["id"]
+        req(f"/api/books/{_eid}/update", {"author": "Unknown Author", "genre": "", "language": "Dutch"})
+        _plan = req("/api/organize/preview", {"id": _eid})["plan"]
+        check("epub organize author+language plan", _plan["changes"].get("author") == "Jane Tester"
+              and _plan["changes"].get("language") == "English", str(_plan["changes"]))
+        _applied = req("/api/organize/apply", {"id": _eid, "plan": _plan})
+        check("epub organize applied", _applied["book"]["author"] == "Jane Tester"
+              and _applied["book"]["language"] == "English")
+        # pdf without embedded/online cover -> pdf-page for the client to render
+        _pdf2 = mod.text_to_pdf("Organize cover page unique text for the first page.",
+                                "Organize Cover Test")
+        _imp = req("/api/books/import", {"files": [{"name": "organize-cover.pdf",
+            "data": base64.b64encode(_pdf2).decode()}]})
+        _pid = _imp["imported"][0]
+        check("organize pdf starts coverless", not _book(_pid)["cover_name"])
+        _plan = req("/api/organize/preview", {"id": _pid})["plan"]
+        check("pdf organize cover is pdf-page", _plan["cover"]["kind"] == "pdf-page", str(_plan["cover"]))
+        _applied = req("/api/organize/apply", {"id": _pid, "plan": _plan})
+        check("pdf-page apply leaves rendering to client", "cover" not in _applied["changed"]
+              and any("pdf" in s.lower() for s in _applied["skipped"])
+              and not _applied["book"]["cover_name"], str(_applied)[:300])
+        # --- backup dedupe / labels / summary ---
+        _b1 = req("/api/backup/create", {"label": "before-organize"})
+        _b2 = req("/api/backup/create", {"label": "before-organize"})
+        check("before-organize backup deduped same day", _b1["name"] == _b2["name"]
+              and _b2.get("reused") is True, str((_b1["name"], _b2)))
+        _a1 = req("/api/backup/create", {"label": "auto"})
+        _a2 = req("/api/backup/create", {"label": "auto"})
+        check("auto backup deduped same day", _a1["name"] == _a2["name"] and _a2.get("reused") is True)
+        try:
+            req("/api/backup/create", {"label": "evil-label"}); _ok = False
+        except AssertionError:
+            _ok = True
+        check("backup label whitelist", _ok)
+        _lst = req("/api/backup/list")
+        check("backup list total_size+warning", _lst["total_size"] == sum(b["size"] for b in _lst["backups"])
+              and "warning" in _lst and "duplicate_count" in _lst, str(_lst)[:200])
+        _m1 = req("/api/backup/create", {"label": "manual"})
+        _m2 = req("/api/backup/create", {})
+        check("manual backups always fresh", _m1["name"] != _m2["name"]
+              and _m1.get("reused") is False and _m2.get("reused") is False)
+        _sum = mod.backup_summary([
+            {"name": "afghan-reader-backup-auto-20260101-010000.zip", "size": 3 * 1024 ** 3},
+            {"name": "afghan-reader-backup-auto-20260101-020000.zip", "size": 10}])
+        check("backup summary 2GB+duplicate warning", _sum["total_size"] > 2 * 1024 ** 3
+              and "GB" in _sum["warning"] and "duplicate" in _sum["warning"]
+              and _sum["duplicate_count"] == 1, str(_sum))
+        # unit: make_backup reuse + maybe_auto_backup pruning (temp dirs)
+        import sqlite3 as _sq3
+        _orig = (mod.BACKUP_DIR, mod.DB_PATH, mod.FILES_DIR)
+        _btmp = tempfile.mkdtemp(prefix="lumen-backup-unit-")
+        try:
+            mod.BACKUP_DIR = os.path.join(_btmp, "backups")
+            mod.FILES_DIR = os.path.join(_btmp, "files")
+            mod.DB_PATH = os.path.join(_btmp, "lumen.db")
+            os.makedirs(mod.BACKUP_DIR); os.makedirs(mod.FILES_DIR)
+            open(os.path.join(mod.FILES_DIR, "book.txt"), "w").write("hello")
+            _conn = _sq3.connect(mod.DB_PATH); _conn.row_factory = _sq3.Row
+            _conn.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)")
+            _conn.execute("CREATE TABLE activity(id INTEGER PRIMARY KEY, text TEXT, created_at TEXT)")
+            _conn.executemany("INSERT INTO settings VALUES(?,?)",
+                              [("auto_backup_enabled", "1"),
+                               ("auto_backup_last_date", mod.kabul_today())])
+            _conn.commit()
+            _n1, _r1 = mod.make_backup_result(_conn, None, "before-organize")
+            _n2, _r2 = mod.make_backup_result(_conn, None, "before-organize")
+            check("unit before-organize reuse", _n1 == _n2 and _r1 is False and _r2 is True
+                  and len([f for f in os.listdir(mod.BACKUP_DIR) if "before-organize" in f]) == 1)
+            _today = mod.datetime.now().date()
+            for _i in range(10):
+                _day = _today - mod.timedelta(days=0 if _i < 3 else _i - 2)
+                _fn = f"afghan-reader-backup-auto-{_day.strftime('%Y%m%d')}-0{_i}0000.zip"
+                _fp = os.path.join(mod.BACKUP_DIR, _fn)
+                open(_fp, "wb").write(b"zip")
+                os.utime(_fp, (1000000 + _i * 100, 1000000 + _i * 100))
+            open(os.path.join(mod.BACKUP_DIR,
+                 f"afghan-reader-backup-manual-{_today.strftime('%Y%m%d')}-010000.zip"), "wb").write(b"zip")
+            check("unit maybe_auto_backup prunes", mod.maybe_auto_backup(_conn) is None)
+            _autos = [f for f in os.listdir(mod.BACKUP_DIR) if "-auto-" in f]
+            _same_day = [f for f in _autos if _today.strftime("%Y%m%d") in f]
+            check("unit auto prune keep 7, one per day", len(_autos) == 7 and len(_same_day) == 1
+                  and any("-manual-" in f for f in os.listdir(mod.BACKUP_DIR)),
+                  str(sorted(os.listdir(mod.BACKUP_DIR))))
+            _conn.close()
+        finally:
+            mod.BACKUP_DIR, mod.DB_PATH, mod.FILES_DIR = _orig
+            shutil.rmtree(_btmp, ignore_errors=True)
     finally:
         proc.terminate()
         try: proc.wait(timeout=5)

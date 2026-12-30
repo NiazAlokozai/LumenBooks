@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.2.6", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.2.7", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm"];
 const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm","wma"];
 const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
@@ -604,7 +604,30 @@ async function dictionaryLookup(wordIn){
   const entry={id:word,word,en,ps,ur,phonetic,example,source:"online"};
   await put("dict_cache",entry);return entry}
 /* ---------- backup (JSON export inside the phone) ---------- */
-async function makeBackup(label){
+const BACKUP_LABELS=["manual","auto","before-organize","before-restore"];
+function backupWarning(totalSize){
+  return totalSize>500*1024*1024
+    ?"Backups use "+Math.round(totalSize/1024/1024)+" MB of phone storage. "+
+     "Download the newest backup to your computer to keep it safe."
+    :""}
+async function backupTotals(){
+  const backups=await all("backups");
+  const total_size=backups.reduce((a,b)=>a+(b.size||(b.bytes?b.bytes.length:0)||0),0);
+  return {backups,total_size,warning:backupWarning(total_size)}}
+async function makeBackupDetailed(label){
+  label=BACKUP_LABELS.includes(label)?label:"manual";
+  /* Same-day dedupe: an auto / before-organize backup made today is reused
+     instead of writing another full copy of the library. */
+  if(label==="auto"||label==="before-organize"){
+    const today=nowIso().slice(0,10);
+    const existing=(await all("backups"))
+      .filter(b=>String(b.name||"").includes("-backup-"+label+"-")&&
+                 String(b.created_at||"").slice(0,10)===today)
+      .sort((a,b)=>b.id-a.id)[0];
+    if(existing){
+      const t=await backupTotals();
+      return {name:existing.name,reused:true,size:existing.size||0,
+        total_size:t.total_size,warning:t.warning}}}
   const books=await all("books"),files=await all("files"),covers=await all("covers");
   const data={app:"afghan-reader-android",version:VERSION,created_at:nowIso(),
     books,shelves:await all("shelves"),notes:await all("notes"),
@@ -613,9 +636,12 @@ async function makeBackup(label){
     covers:covers.map(c=>({id:c.id,mime:c.mime,data:bytesToB64(c.bytes instanceof Uint8Array?c.bytes:new Uint8Array(c.bytes))}))};
   const raw=new TextEncoder().encode(JSON.stringify(data));
   const stamp=nowIso().replace(/[-: ]/g,"").slice(0,14);
-  const name=`afghan-reader-backup-${label||"manual"}-${stamp}.json`;
+  const name=`afghan-reader-backup-${label}-${stamp}.json`;
   await put("backups",{name,bytes:raw,size:raw.length,created_at:nowIso()});
-  return name}
+  const t=await backupTotals();
+  return {name,reused:false,size:raw.length,total_size:t.total_size,warning:t.warning}}
+/* Existing signature kept for internal callers (restore safety backup). */
+async function makeBackup(label){return (await makeBackupDetailed(label)).name}
 async function restoreBackup(name){
   const backups=await all("backups"),b=backups.find(x=>x.name===name);
   if(!b)throw new ApiError(404,"Backup not found.");
@@ -893,6 +919,462 @@ async function downloadCoverUrl(url){
     throw new ApiError(400,"Cover image could not be downloaded. The other fields are still saved.");
   return {raw,mime}}
 
+/* ---------- Auto-Organize: preview (no writes) -> apply (revalidated) ----------
+   Preview only reads: book row, covers/files stores, offlineCandidates /
+   metadataSearch, EPUB cover reparse and ID3 APIC extraction. It never puts,
+   deletes, creates shelves or logs activity.
+   Apply trusts nothing in the plan blindly: a field is written only when the
+   current value is still empty / garbled / Unknown (or a generic placeholder
+   such as genre "Audiobook", a language code, or a wrong "Dutch"), except
+   (a) a known Voxelyraa-style audio summary may take its canonical
+   title/author, and (b) its original Hindi title may be preserved in the
+   description. Shelves are add-only; nothing is ever removed. */
+const ORG_FIELDS=["title","author","publisher","year","isbn","language","genre","description"];
+/* Known audio summaries (Voxelyraa set): [canonical title, author, genre, aliases].
+   Matched only for audio files, against title and file name. */
+const ORG_KNOWN_AUDIO=[
+ ["Stolen Focus","Johann Hari","Personal Development"],
+ ["Rich Dad Poor Dad","Robert T. Kiyosaki","Business"],
+ ["Think and Grow Rich","Napoleon Hill","Business"],
+ ["The Art of Thinking Clearly","Rolf Dobelli","Psychology"],
+ ["Meditations","Marcus Aurelius","Philosophy"],
+ ["The Status Game","Will Storr","Psychology",["Status Game"]],
+ ["Essentialism","Greg McKeon","Personal Development"],
+ ["Ikigai","Héctor García, Francesc Miralles","Personal Development"],
+ ["Discipline Is Destiny","Ryan Holiday","Personal Development"],
+ ["The Wealth Money Can't Buy","Robin Sharma","Personal Development"],
+ ["Never Split the Difference","Chris Voss","Business"],
+ ["The Richest Man in Babylon","George S. Clason","Business"],
+ ["The Power of Self-Love","","Personal Development",["Power of Self Love","Power of Self-Love"]],
+ ["Deep Work","Cal Newport","Personal Development"],
+ ["Zero to One","Peter Thiel","Business"],
+ ["Sapiens","Yuval Noah Harari","History"],
+ ["The Anxious Generation","Jonathan Haidt","Psychology"],
+ ["Thinking, Fast and Slow","Daniel Kahneman","Psychology"],
+ ["Mastery","Robert Greene","Personal Development"],
+ ["The 7 Habits of Highly Effective People","Stephen R. Covey","Personal Development",
+  ["7 Habits of Highly Effective People","Seven Habits of Highly Effective People"]],
+ ["The Laws of Human Nature","Robert Greene","Psychology"],
+ ["Die with Zero","Bill Perkins","Business"],
+ ["Can't Hurt Me","David Goggins","Biography",["Cant Hurt Me"]],
+ ["The Mountain Is You","Brianna Wiest","Personal Development"],
+ ["Indistractable","Nir Eyal","Personal Development"],
+ ["Man's Search for Meaning","Viktor E. Frankl","Psychology"],
+ ["Dopamine Nation","Anna Lembke","Psychology"],
+ ["Ego Is the Enemy","Ryan Holiday","Philosophy"],
+ ["Chanakya Neeti","Chanakya","Philosophy"],
+ ["How to Win Friends and Influence People","Dale Carnegie","Personal Development"],
+ ["The Subtle Art of Not Giving a F*ck","Mark Manson","Personal Development",
+  ["Subtle Art of Not Giving a Fuck","Subtle Art of Not Giving"]],
+ ["The Secret","Rhonda Byrne","Personal Development"],
+ ["Atomic Habits","James Clear","Personal Development"],
+ ["The Power of Your Subconscious Mind","Joseph Murphy","Psychology"],
+ ["Same as Ever","Morgan Housel","Business"],
+ ["The Psychology of Money","Morgan Housel","Business",["Psychology of Money"]],
+ ["Predictably Irrational","Dan Ariely","Psychology"],
+ ["The Millionaire Fastlane","MJ DeMarco","Business"],
+ ["Smartphone Addiction","","Psychology"],
+ ["Surrounded by Idiots","Thomas Erikson","Psychology"],
+ ["The 48 Laws of Power","Robert Greene","Psychology",["48 Laws of Power"]],
+ ["Influence","Robert B. Cialdini","Psychology"],
+ ["Slow Productivity","Cal Newport","Personal Development"],
+ ["The Let Them Theory","Mel Robbins","Personal Development",["Let Them Theory"]],
+ ["The Alchemist","Paulo Coelho","Fiction"],
+ ["Think Like a Monk","Jay Shetty","Personal Development"],
+ ["The Monk Who Sold His Ferrari","Robin Sharma","Personal Development"],
+ ["The 5 AM Club","Robin Sharma","Personal Development",["5 AM Club"]],
+ ["The Compound Effect","Darren Hardy","Personal Development"],
+ ["The Power of Habit","Charles Duhigg","Psychology"],
+ ["Mindset","Carol S. Dweck","Psychology"],
+ ["Grit","Angela Duckworth","Psychology"],
+ ["The Four Agreements","Don Miguel Ruiz","Philosophy"],
+ ["The Art of War","Sun Tzu","Philosophy"],
+ ["Eat That Frog!","Brian Tracy","Personal Development"],
+ ["The One Thing","Gary Keller","Personal Development"],
+ ["The Miracle Morning","Hal Elrod","Personal Development"]];
+function orgNormKey(s){
+  return cleanMetaText(s).toLowerCase()
+    .replace(/\.[a-z0-9]{2,4}$/,"")
+    .replace(/^\s*\d{1,4}\s*[-._)]?\s*/,"")
+    .replace(/\bvoxelyraa\b/g," ")
+    .replace(/\b(hindi|urdu|pashto|dari|english)?\s*(book\s*)?(summary|summaries|audiobook|audio book|meaning|translation|explained|review)\b/g," ")
+    .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim()
+    .replace(/^the /,"")}
+function orgKnownAudio(book){
+  const ext=String(book.format||"").toLowerCase()||
+    String(book.file_name||"").split(".").pop().toLowerCase();
+  if(!AUDIO_EXTS.includes(ext))return null;
+  const hays=[orgNormKey(book.title),orgNormKey(book.file_name)].filter(Boolean);
+  if(!hays.length)return null;
+  let best=null;
+  for(const [title,author,genre,aliases] of ORG_KNOWN_AUDIO){
+    for(const key of [title,...(aliases||[])].map(orgNormKey).filter(Boolean)){
+      for(const hay of hays){
+        const hit=hay===key||hay.startsWith(key+" ")||
+          (key.includes(" ")&&(" "+hay+" ").includes(" "+key+" "));
+        if(hit&&(!best||key.length>best.key.length))
+          best={title,author,genre,key}}}}
+  return best?{title:best.title,author:best.author,genre:best.genre}:null}
+function orgIsUnknown(v){
+  return /^(unknown( author| title)?|untitled|no title|n\/a|none|null|anonymous author)$/i
+    .test(cleanMetaText(v))}
+function orgIsGarbled(v,field){
+  const s=cleanMetaText(v);
+  if(!s||orgIsUnknown(s))return true;
+  if(/�|Ã[\u0080-\u00bf]|â€|Ð[\u0080-\u00bf]|Ñ[\u0080-\u00bf]/.test(s))return true;
+  if(/^(microsoft word|untitled document|document\d*|scan\d*|img[_-]?\d+|dsc[_-]?\d+|new document)/i.test(s))return true;
+  if(field==="author"&&/^(voxelyraa|audiobook|narrator|unknown)\b/i.test(s))return true;
+  if(field==="title"&&(/\.(pdf|epub|mp3|m4a|m4b|docx|txt)$/i.test(s)||(s.match(/_/g)||[]).length>=2))return true;
+  const letters=(s.match(/\p{L}/gu)||[]).length;
+  if(letters<2)return true;
+  const symbols=(s.match(/[^\p{L}\p{N}\s.,'’\-:;()&/]/gu)||[]).length;
+  return symbols>Math.max(3,letters)}
+const ORG_LANG_CODES={en:"English",eng:"English",hi:"Hindi",hin:"Hindi",ur:"Urdu",urd:"Urdu",
+  ps:"Pashto",pus:"Pashto",fa:"Dari",per:"Dari",fas:"Dari",ar:"Arabic",ara:"Arabic",
+  nl:"Dutch",dut:"Dutch",nld:"Dutch",es:"Spanish",spa:"Spanish",fr:"French",fre:"French",
+  de:"German",ger:"German",ru:"Russian",rus:"Russian",tr:"Turkish",tur:"Turkish",
+  it:"Italian",ita:"Italian",pt:"Portuguese",por:"Portuguese",ja:"Japanese",jpn:"Japanese",
+  zh:"Chinese",chi:"Chinese",ko:"Korean",kor:"Korean",la:"Latin",lat:"Latin"};
+function orgLanguageName(v){
+  const s=cleanMetaText(v);if(!s)return "";
+  return ORG_LANG_CODES[s.toLowerCase()]||LANG_NAMES[s.toLowerCase()]||
+    (s.length<=3?s.toUpperCase():s[0].toUpperCase()+s.slice(1))}
+function orgIsDutch(v){return orgLanguageName(v)==="Dutch"}
+/* Language from the book itself, not from a foreign edition's metadata:
+   Devanagari / "Hindi" audio -> Hindi; Pashto-only letters -> Pashto;
+   Urdu-only letters -> Urdu; mostly Latin -> English. Plain Arabic script
+   with no Pashto/Urdu markers is ambiguous (could be Dari) -> "". */
+function orgDetectLanguage(book,known){
+  const head=[book.title,book.file_name].map(x=>String(x||"")).join(" ");
+  const sample=head+" "+String(book.description||"")+" "+
+    String(book.content_text||"").slice(0,2000);
+  const count=re=>(sample.match(re)||[]).length;
+  const devanagari=count(/[\u0900-\u097F]/g);
+  const isAudio=AUDIO_EXTS.includes(String(book.format||"").toLowerCase());
+  if(devanagari>=2||((known||isAudio)&&/\bhindi\b/i.test(head)))return "Hindi";
+  const pashto=count(/[\u067C\u0681\u0685\u0689\u0693\u0696\u069A\u06AB\u06BC\u06CD\u06D0]/g);
+  const urdu=count(/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/g);
+  if(pashto&&pashto>=urdu)return "Pashto";
+  if(urdu)return "Urdu";
+  const latin=count(/[A-Za-z]/g),arabic=count(/[\u0600-\u06FF]/g);
+  if(latin>=10&&latin>arabic*2)return "English";
+  return ""}
+function orgFieldNeedsFill(book,field){
+  const v=book[field];
+  if(field==="year")return !/^(1[0-9]{3}|20[0-9]{2})$/.test(cleanMetaText(v));
+  if(field==="isbn"){
+    const d=String(v||"").replace(/[^0-9Xx]/g,"");
+    return !(d.length===10||d.length===13)}
+  if(field==="genre"){
+    const s=cleanMetaText(v);
+    return orgIsGarbled(s,field)||/^audiobooks?$/i.test(s)||
+      s.toLowerCase()===cleanMetaText(book.title).toLowerCase()}
+  if(field==="language"){
+    const s=cleanMetaText(v);
+    return !s||orgIsUnknown(s)||!!ORG_LANG_CODES[s.toLowerCase()]||orgIsDutch(s)}
+  if(field==="description")
+    return orgIsGarbled(v,field)||cleanMetaText(v).length<12;
+  return orgIsGarbled(v,field)}
+function orgHindiOriginal(book,known){
+  if(!known)return "";
+  const title=cleanMetaText(book.title),file=cleanMetaText(book.file_name);
+  if(/[\u0900-\u097F]/.test(title))return title;
+  if(/\bhindi\b/i.test(title)&&orgNormKey(title)!==orgNormKey(known.title))return title;
+  if(/[\u0900-\u097F]/.test(file))return cleanTitle(file);
+  return ""}
+function orgCleanValue(field,v){
+  if(field==="description")
+    return String(v||"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g," ")
+      .replace(/\r\n?/g,"\n").trim().slice(0,2000);
+  let s=cleanMetaText(v);
+  if(field==="year")s=(s.match(/(1[0-9]{3}|20[0-9]{2})/)||[""])[0];
+  if(field==="isbn")s=s.replace(/[^0-9Xx]/g,"").slice(0,13);
+  if(field==="language")s=orgLanguageName(s);
+  return s.slice(0,field==="title"?300:200)}
+function orgPickCandidate(candidates,searchTitle,author,book){
+  let best=null,bestScore=0;
+  const q=new Set(normTitle(searchTitle));
+  for(const cand of candidates||[]){
+    if(!cand||!cleanMetaText(cand.title))continue;
+    const ct=new Set(normTitle(cand.title));
+    const overlap=q.size?[...q].filter(w=>ct.has(w)).length/q.size:0;
+    let score=metaScore(searchTitle,author,cand);
+    if(book.isbn&&cand.isbn&&
+       String(cand.isbn).replace(/[^0-9Xx]/g,"")===String(book.isbn).replace(/[^0-9Xx]/g,""))
+      score+=100;
+    if(score>bestScore&&(overlap>=0.5||score>=160)){best=cand;bestScore=score}}
+  return bestScore>=45?best:null}
+async function orgFileBytes(book){
+  const f=await getOne("files",book.id);
+  if(!f||!f.bytes)return null;
+  return f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes)}
+function orgImageMime(bytes,declared){
+  if(!bytes||bytes.length<500||bytes.length>6*1024*1024)return "";
+  if(bytes[0]===0xff&&bytes[1]===0xd8)return "image/jpeg";
+  if(bytes[0]===0x89&&bytes[1]===0x50)return "image/png";
+  if(bytes[0]===0x52&&bytes[1]===0x49)return "image/webp";
+  if(bytes[0]===0x47&&bytes[1]===0x49)return "image/gif";
+  return /^image\/(jpeg|png|webp|gif)$/.test(declared||"")?declared:""}
+/* EPUB cover only (no chapter parse): container -> OPF -> cover item. */
+async function orgEpubCover(raw){
+  const zip=await unzip(raw);
+  const container=xmlText(await zip.read("META-INF/container.xml"));
+  const opfPath=(container.match(/full-path="([^"]+)"/)||[])[1]||"content.opf";
+  const opf=xmlText(await zip.read(opfPath));
+  const manifest={};
+  for(const m of opf.matchAll(/<item\s+[^>]*>/gi)){
+    const tag=m[0],id=(tag.match(/\bid="([^"]+)"/)||[])[1],
+      href=(tag.match(/\bhref="([^"]+)"/)||[])[1],
+      type=(tag.match(/\bmedia-type="([^"]+)"/)||[])[1]||"",
+      props=(tag.match(/\bproperties="([^"]+)"/)||[])[1]||"";
+    if(id&&href)manifest[id]={href:resolvePath(opfPath,href),type,props}}
+  const coverId=(opf.match(/<meta[^>]+name="cover"[^>]+content="([^"]+)"/i)||[])[1];
+  const item=(coverId&&manifest[coverId])||
+    Object.values(manifest).find(i=>i.props.includes("cover-image"))||
+    Object.values(manifest).find(i=>/cover/i.test(i.href)&&i.type.startsWith("image/"));
+  if(!item)return null;
+  const bytes=await zip.read(item.href);
+  const mime=orgImageMime(bytes,item.type);
+  return mime?{bytes,mime}:null}
+/* ID3v2 APIC (v2.3/v2.4) and PIC (v2.2) embedded picture extraction. */
+function orgId3Cover(raw){
+  if(!raw||raw.length<20||raw[0]!==0x49||raw[1]!==0x44||raw[2]!==0x33)return null;
+  const major=raw[3],flags=raw[5];
+  let tagSize=((raw[6]&0x7f)<<21)|((raw[7]&0x7f)<<14)|((raw[8]&0x7f)<<7)|(raw[9]&0x7f);
+  let tag=raw.subarray(10,Math.min(raw.length,10+tagSize));
+  if(flags&0x80){ /* unsynchronisation: FF 00 -> FF */
+    const out=[];for(let i=0;i<tag.length;i++){
+      out.push(tag[i]);if(tag[i]===0xff&&tag[i+1]===0x00)i++}
+    tag=new Uint8Array(out)}
+  let off=0;
+  if((flags&0x40)&&major===3&&tag.length>4) /* extended header v2.3 */
+    off=4+((tag[0]<<24)|(tag[1]<<16)|(tag[2]<<8)|tag[3]);
+  else if((flags&0x40)&&major===4&&tag.length>4) /* extended header v2.4 (synchsafe) */
+    off=((tag[0]&0x7f)<<21)|((tag[1]&0x7f)<<14)|((tag[2]&0x7f)<<7)|(tag[3]&0x7f);
+  const latin=(a,b)=>String.fromCharCode(...tag.subarray(a,b));
+  while(off+ (major===2?6:10)<=tag.length){
+    let id,size,head;
+    if(major===2){id=latin(off,off+3);
+      size=(tag[off+3]<<16)|(tag[off+4]<<8)|tag[off+5];head=6}
+    else{id=latin(off,off+4);
+      size=major===4?((tag[off+4]&0x7f)<<21)|((tag[off+5]&0x7f)<<14)|
+                      ((tag[off+6]&0x7f)<<7)|(tag[off+7]&0x7f)
+                    :((tag[off+4]<<24)|(tag[off+5]<<16)|(tag[off+6]<<8)|tag[off+7])>>>0;
+      head=10}
+    if(!/^[A-Z0-9]+$/.test(id)||size<=0||off+head+size>tag.length)break;
+    const body=tag.subarray(off+head,off+head+size);
+    if(id==="APIC"||id==="PIC"){
+      const enc=body[0];let p=1,mime="";
+      if(id==="PIC"){const fmt=latin(off+head+1,off+head+4).toUpperCase();
+        mime=fmt==="PNG"?"image/png":"image/jpeg";p=4}
+      else{let end=p;while(end<body.length&&body[end]!==0)end++;
+        mime=latin(off+head+p,off+head+end).toLowerCase();p=end+1}
+      p++; /* picture type */
+      if(enc===1||enc===2){while(p+1<body.length&&!(body[p]===0&&body[p+1]===0))p+=2;p+=2}
+      else{while(p<body.length&&body[p]!==0)p++;p++}
+      if(p<body.length){
+        const bytes=body.slice(p),realMime=orgImageMime(bytes,mime);
+        if(realMime)return {bytes,mime:realMime}}
+      return null}
+    off+=head+size}
+  return null}
+async function orgEmbeddedCover(book){
+  const fmt=String(book.format||"").toLowerCase();
+  const isAudio=AUDIO_EXTS.includes(fmt);
+  if(fmt!=="epub"&&!isAudio)return null;
+  const raw=await orgFileBytes(book);
+  if(!raw||!raw.length)return null;
+  try{
+    if(fmt==="epub")return await orgEpubCover(raw);
+    if(raw[0]===0x49&&raw[1]===0x44&&raw[2]===0x33)return orgId3Cover(raw);
+  }catch(e){}
+  return null}
+function orgCoverUrlAllowed(url){
+  let host="";try{host=new URL(url).hostname.toLowerCase()}catch(e){return false}
+  return String(url||"").startsWith("https://")&&(
+    host==="covers.openlibrary.org"||host==="books.google.com"||
+    host==="books.googleapis.com"||host.endsWith(".googleusercontent.com"))}
+async function organizePreview(id){
+  const book=await getOne("books",+id);
+  if(!book)throw new ApiError(404,"Book not found.");
+  const plan={id:book.id,current_title:book.title||"",changes:{},
+    cover:{kind:"none",url:"",book_id:null},shelves_add:[],notes:[],skip_reason:""};
+  if(book.demo){plan.skip_reason="Demonstration book — skipped";return {plan}}
+  const known=orgKnownAudio(book);
+  const detected=orgDetectLanguage(book,known);
+  const hindiOriginal=orgHindiOriginal(book,known);
+  const searchTitle=(known&&known.title)||normalizeSearchTitle(book.title)||
+    normalizeSearchTitle(cleanTitle(book.file_name||""))||cleanMetaText(book.title);
+  const searchAuthor=(known&&known.author)||
+    (orgIsGarbled(book.author,"author")?"":cleanMetaText(book.author));
+  let candidate=null;
+  if(searchTitle&&!orgIsGarbled(searchTitle,"title")){
+    try{
+      const found=await metadataSearch(searchTitle,searchAuthor,
+        orgFieldNeedsFill(book,"isbn")?"":book.isbn);
+      candidate=orgPickCandidate(found.candidates,searchTitle,searchAuthor,book);
+      if(candidate)plan.notes.push("Metadata: "+(candidate.source||"match"));
+      else plan.notes.push(found.online?"No confident metadata match":
+        "Offline: no confident metadata match");
+    }catch(e){plan.notes.push("Metadata search failed: "+e.message)}}
+  else plan.notes.push("No usable title to search");
+  if(known)plan.notes.push("Known audio summary: "+known.title);
+  /* Field changes: only empty / garbled / Unknown, plus canonical audio. */
+  const wanted={};
+  if(known){wanted.title=known.title;if(known.author)wanted.author=known.author;
+    wanted.genre=known.genre}
+  if(candidate)for(const f of ORG_FIELDS)
+    if(!(f in wanted)&&candidate[f])wanted[f]=candidate[f];
+  for(const f of ORG_FIELDS){
+    if(f==="language"||f==="description")continue;
+    if(!(f in wanted))continue;
+    const value=orgCleanValue(f,wanted[f]);
+    if(!value||value===cleanMetaText(book[f]))continue;
+    if(f==="genre"&&value.toLowerCase()===cleanMetaText(book.title).toLowerCase())continue;
+    const canonical=known&&(f==="title"||f==="author")&&value===known[f];
+    if(canonical||orgFieldNeedsFill(book,f))plan.changes[f]=value}
+  /* Language: detected from the book wins over an edition's language;
+     a wrong "Dutch" (or a bare code) is corrected, a good language is kept. */
+  const languageValue=detected||
+    (candidate?orgLanguageName(candidate.language):"");
+  if(languageValue&&languageValue!==orgLanguageName(book.language)){
+    const cur=cleanMetaText(book.language);
+    if(!cur||orgIsUnknown(cur)||ORG_LANG_CODES[cur.toLowerCase()]||
+       (orgIsDutch(cur)&&languageValue!=="Dutch"))
+      plan.changes.language=languageValue}
+  if(detected)plan.notes.push("Language detected: "+detected);
+  /* Description, preserving an original Hindi title. */
+  const candDesc=candidate?orgCleanValue("description",candidate.description):"";
+  if(hindiOriginal&&!String(book.description||"").includes(hindiOriginal)){
+    const base=orgFieldNeedsFill(book,"description")?candDesc:
+      orgCleanValue("description",book.description);
+    plan.changes.description=(orgFieldNeedsFill(book,"description")
+      ?"Original Hindi title: "+hindiOriginal+(base?"\n\n"+base:"")
+      :base+"\n\nOriginal Hindi title: "+hindiOriginal).slice(0,2000);
+    plan.notes.push("Original Hindi title kept in description");
+  }else if(candDesc&&orgFieldNeedsFill(book,"description")&&
+           candDesc!==orgCleanValue("description",book.description))
+    plan.changes.description=candDesc;
+  /* Cover: embedded (EPUB / ID3 APIC) -> library copy -> online -> PDF page. */
+  const existingCover=await getOne("covers",book.id);
+  const hasCover=!!(book.cover_name&&existingCover&&existingCover.bytes&&
+    existingCover.bytes.length);
+  if(hasCover)plan.notes.push("Cover already present");
+  else{
+    if(book.cover_name)plan.notes.push("Cover record missing — looking for a real cover");
+    const embedded=await orgEmbeddedCover(book);
+    if(embedded){plan.cover={kind:"embedded",url:"",book_id:null};
+      plan.notes.push(String(book.format).toLowerCase()==="epub"
+        ?"Cover inside the EPUB file":"Cover embedded in the audio file (ID3)")}
+    else if(candidate&&candidate.cover_book_id&&+candidate.cover_book_id!==book.id){
+      plan.cover={kind:"library",url:"",book_id:+candidate.cover_book_id};
+      plan.notes.push("Cover from another copy in your library")}
+    else if(candidate&&orgCoverUrlAllowed(candidate.cover_url)){
+      plan.cover={kind:"url",url:candidate.cover_url,book_id:null};
+      plan.notes.push("Cover found online")}
+    else if(String(book.format||"").toLowerCase()==="pdf"){
+      plan.cover={kind:"pdf-page",url:"",book_id:null};
+      plan.notes.push("Cover will be made from the first PDF page")}
+    else plan.notes.push("No cover found")}
+  /* Shelves: add-only suggestions, never removals. */
+  const shelves=await all("shelves");
+  const currentNames=(book.shelf_ids||[])
+    .map(sid=>(shelves.find(s=>s.id===sid)||{}).name).filter(Boolean);
+  const finalTitle=plan.changes.title||book.title;
+  const finalGenre=plan.changes.genre||book.genre;
+  const suggested=suggestShelfName(finalGenre,
+    candidate?(candidate.subjects||[]).join(" "):"",finalTitle,
+    plan.changes.author||book.author);
+  const add=[];
+  if(suggested)add.push(suggested);
+  if(candidate&&/Your library/.test(candidate.source||""))
+    for(const name of candidate.shelves||[])add.push(name);
+  plan.shelves_add=[...new Set(add.map(n=>cleanMetaText(n)).filter(Boolean))]
+    .filter(n=>!currentNames.includes(n)).slice(0,3);
+  return {plan}}
+async function organizeApply(id,plan){
+  const book=await getOne("books",+id||+(plan&&plan.id));
+  if(!book)throw new ApiError(404,"Book not found.");
+  plan=plan&&typeof plan==="object"?plan:{};
+  const changed=[],skipped=[];
+  if(book.demo)return {book:await bookDict(book),changed,skipped:["demo"]};
+  const known=orgKnownAudio(book);
+  const detected=orgDetectLanguage(book,known);
+  const hindiOriginal=orgHindiOriginal(book,known);
+  const changes=plan.changes&&typeof plan.changes==="object"?plan.changes:{};
+  for(const f of ORG_FIELDS){
+    if(!(f in changes))continue;
+    const value=orgCleanValue(f,changes[f]);
+    const current=f==="description"?orgCleanValue(f,book[f]):cleanMetaText(book[f]);
+    if(!value||value===current){skipped.push(f);continue}
+    let allowed=false;
+    if(known&&(f==="title"||f==="author")&&value===known[f])allowed=true;
+    else if(f==="language"){
+      const cur=cleanMetaText(book.language);
+      allowed=!cur||orgIsUnknown(cur)||!!ORG_LANG_CODES[cur.toLowerCase()]||
+        (orgIsDutch(cur)&&value!=="Dutch"&&
+         (!detected||value===detected||value==="English"||value==="Hindi"))}
+    else if(f==="description"&&hindiOriginal&&
+            value.includes("Original Hindi title: "+hindiOriginal)&&
+            (orgFieldNeedsFill(book,f)||value.startsWith(current)||
+             value.endsWith(current)))allowed=true;
+    else allowed=orgFieldNeedsFill(book,f);
+    if(f==="genre"&&value.toLowerCase()===cleanMetaText(book.title).toLowerCase())
+      allowed=false;
+    if(allowed){book[f]=value;changed.push(f)}else skipped.push(f)}
+  /* Cover, only when the book still has no real cover stored. */
+  const coverPlan=plan.cover&&typeof plan.cover==="object"?plan.cover:{};
+  if(coverPlan.kind&&coverPlan.kind!=="none"){
+    const existingCover=await getOne("covers",book.id);
+    const hasCover=!!(book.cover_name&&existingCover&&existingCover.bytes&&
+      existingCover.bytes.length);
+    if(hasCover)skipped.push("cover");
+    else{
+      try{
+        if(coverPlan.kind==="embedded"){
+          const embedded=await orgEmbeddedCover(book);
+          if(!embedded)throw new Error("no embedded cover");
+          await put("covers",{id:book.id,bytes:embedded.bytes,mime:embedded.mime});
+          book.cover_name="cover";
+          book.cover_source=String(book.format).toLowerCase()==="epub"?"epub":"embedded";
+          changed.push("cover")}
+        else if(coverPlan.kind==="library"){
+          const srcId=+coverPlan.book_id;
+          const src=srcId&&srcId!==book.id?await getOne("covers",srcId):null;
+          if(!src||!src.bytes||!src.bytes.length)throw new Error("library cover missing");
+          await put("covers",{id:book.id,bytes:src.bytes,mime:src.mime||"image/jpeg"});
+          book.cover_name="cover";book.cover_source="library";changed.push("cover")}
+        else if(coverPlan.kind==="url"){
+          const got=await downloadCoverUrl(coverPlan.url);
+          await put("covers",{id:book.id,bytes:got.raw,mime:got.mime});
+          book.cover_name="cover";book.cover_source="online";changed.push("cover")}
+        else if(coverPlan.kind==="pdf-page"){
+          if(String(book.format||"").toLowerCase()!=="pdf")
+            throw new Error("not a PDF");
+          /* Rendering happens in the UI (pdf.js); clearing a previous
+             "failed" mark lets that backfill retry this book. */
+          if(book.cover_source==="failed")book.cover_source="";
+          changed.push("cover")}
+        else skipped.push("cover");
+      }catch(e){if(!skipped.includes("cover"))skipped.push("cover")}}}
+  /* Shelves: add-only, creating a suggested shelf when needed. */
+  const shelvesAdd=Array.isArray(plan.shelves_add)?plan.shelves_add.slice(0,5):[];
+  if(shelvesAdd.length){
+    let shelves=await all("shelves");
+    book.shelf_ids=Array.isArray(book.shelf_ids)?book.shelf_ids:[];
+    for(const rawName of shelvesAdd){
+      const name=cleanMetaText(rawName).slice(0,60);
+      if(!name){skipped.push("shelf");continue}
+      let shelf=shelves.find(s=>s.name===name);
+      if(!shelf){
+        const sid=await put("shelves",{name,
+          color:name==="Design"?"#e879f9":"#7c5cff",created_at:nowIso()});
+        shelf={id:sid,name};shelves.push(shelf)}
+      if(book.shelf_ids.includes(shelf.id))skipped.push("shelf:"+name);
+      else{book.shelf_ids.push(shelf.id);changed.push("shelf:"+name)}}}
+  if(changed.length)await put("books",book);
+  return {book:await bookDict(book),changed,skipped}}
+
 /* ---------- router ---------- */
 function jsonResponse(obj,code){return new Response(JSON.stringify(obj),
   {status:code||200,headers:{"Content-Type":"application/json"}})}
@@ -1022,6 +1504,10 @@ async function handleApi(path,method,body,headers,query){
   m=path.match(/^\/api\/notes\/(\d+)\/delete$/);
   if(m&&method==="POST"){await del("notes",+m[1]);return {ok:true}}
   if(path==="/api/metadata/search")return await metadataSearch(query.get("title")||"",query.get("author")||"",query.get("isbn")||"");
+  if(path==="/api/organize/preview"&&method==="POST")
+    return await organizePreview(body.id);
+  if(path==="/api/organize/apply"&&method==="POST")
+    return await organizeApply(body.id,body.plan);
   if(path==="/api/dictionary")return {entry:await dictionaryLookup(query.get("word")||"")};
   if(path==="/api/notes/vocabulary"&&method==="POST"){
     const quote=(body.quote||"").trim();
@@ -1068,12 +1554,18 @@ async function handleApi(path,method,body,headers,query){
   if(path==="/api/transfer/import"&&method==="POST")
     return await transferImport(body.transfer||body);
   if(path==="/api/backup/list"){
-    const s=await getSettings(),backups=(await all("backups")).sort((a,b)=>b.id-a.id)
+    const s=await getSettings(),t=await backupTotals();
+    const backups=t.backups.sort((a,b)=>b.id-a.id)
       .map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}));
-    return {backups,auto_enabled:s.auto_backup_enabled==="1",auto_last:s.auto_backup_last_file||""}}
+    return {backups,total_size:t.total_size,warning:t.warning,
+      auto_enabled:s.auto_backup_enabled==="1",auto_last:s.auto_backup_last_file||""}}
   if(path==="/api/backup/create"&&method==="POST"){
-    const name=await makeBackup("manual");
-    return {name,backups:(await all("backups")).map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}))}}
+    const label=BACKUP_LABELS.includes(body.label)?body.label:"manual";
+    const made=await makeBackupDetailed(label);
+    const backups=(await all("backups")).sort((a,b)=>b.id-a.id)
+      .map(b=>({name:b.name,size:b.size,created_at:b.created_at,modified:b.created_at}));
+    return {name:made.name,reused:made.reused,warning:made.warning,
+      total_size:made.total_size,backups}}
   if(path==="/api/backup/restore"&&method==="POST")
     return {ok:true,safety:await restoreBackup(body.name)};
   m=path.match(/^\/api\/backup\/download\/(.+)$/);

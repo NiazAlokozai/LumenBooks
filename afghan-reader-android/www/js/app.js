@@ -956,6 +956,7 @@ function shell(content,title){
         onkeydown="if(event.key==='Enter')doSearch(this.value)"></div>
       <button class="btn ghost desk-only" title="Import Folder" onclick="document.getElementById('folderPicker').click()">${ic("folder")}</button>
       <button class="m-icon-btn m-only" onclick="goSearch()" aria-label="Search">${ic("search")}</button>
+      <button class="btn ghost" title="Auto-Organize All Books" onclick="openAutoOrganize()">✨</button>
       <button class="btn import-btn" onclick="openImport()">${ic("upload")}<span>Import Books</span></button>
     </div>
     ${quickChipsHtml()}
@@ -1072,7 +1073,8 @@ function vDashboard(){
      <div class="empty-fmts"><button class="fmt-pick" onclick="pickFiles('.pdf')">${formatIcon("pdf")} PDF</button>
      <button class="fmt-pick" onclick="pickFiles('.epub')">${formatIcon("epub")} ePUB</button></div>
      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap">
-       <button class="btn" onclick="openImport()">Import Books</button>
+       <button class="btn ghost" title="Auto-Organize All Books" onclick="openAutoOrganize()">✨<span>Auto-Organize</span></button>
+      <button class="btn" onclick="openImport()">Import Books</button>
        <button class="btn ghost" onclick="loadDemo()">Load demonstration books</button></div></div>`}
   ${favs.length?`<div class="sec-title"><h3>Favorites</h3><div class="rule"></div>
     <button class="see" onclick="go('favorites')">See all</button></div>${coverRow(favs)}`:""}
@@ -2230,7 +2232,7 @@ async function vBackup(){
   const d=await api("/api/backup/list");const body=$("#viewBody");if(!body||view!=="backup")return;
   body.innerHTML=`<div class="card"><h3 style="margin-top:0;font-size:22px">Library backup</h3>
     <p class="muted" style="line-height:1.65">A backup contains your library database <b>and all book files</b>. Every backup is a new dated file — it never overwrites an older one.
-    Automatic daily backup is <b>${d.auto_enabled?"ON":"OFF"}</b>${d.auto_last?` · last: ${esc(d.auto_last)}`:""}.</p>
+    Automatic daily backup is <b>${d.auto_enabled?"ON":"OFF"}</b>${d.auto_last?` · last: ${esc(d.auto_last)}`:""}.${d.total_size?` Total backup size: <b>${fmtSize(d.total_size)}</b>.`:""}${d.warning?`<br>⚠ ${esc(d.warning)}`:""}</p>
     <button class="btn" onclick="createBackup()">Create Backup Now</button></div>
     <div class="card" style="margin-top:18px"><h3 style="margin-top:0;font-size:22px">📱 Phone ↔ Computer transfer</h3>
     <p class="muted" style="line-height:1.65">Move your whole library between phone and computer with <b>one file</b> — books, covers, notes and saved words.
@@ -2256,6 +2258,97 @@ async function restoreBackup(name){
   const d=await api("/api/backup/restore",{method:"POST",body:{name}});
   toast("Library restored. Safety backup: "+d.safety);await loadAll();render();
 }
+
+/* ---------- Auto-Organize All Books: preview -> backup -> apply ---------- */
+let organizeState=null;
+function organizePlanText(p){
+  const parts=[];
+  for(const [k,v] of Object.entries(p.changes||{}))parts.push(`${k}: ${String(v).slice(0,80)}`);
+  if(p.cover&&p.cover.kind&&p.cover.kind!=="none")parts.push("cover: "+p.cover.kind);
+  if((p.shelves_add||[]).length)parts.push("shelf: "+p.shelves_add.join(", "));
+  return parts.join(" · ")||"already organized";
+}
+async function openAutoOrganize(){
+  if(organizeState&&organizeState.running)return;
+  await loadBooks();
+  const list=[...books];
+  organizeState={running:true,cancel:false,plans:[],phase:"preview"};
+  modal(`<h3 style="margin-top:0;font-size:24px">✨ Auto-Organize All Books</h3>
+    <p class="muted" style="line-height:1.65">Checks every book: clean name and author, real cover,
+    language, section and shelf. <b>Nothing changes yet</b> — first you see a preview report.
+    Your correct fields are not overwritten, and nothing is deleted.</p>
+    <div id="orgProg" class="muted">Checking 0/${list.length}…</div>
+    <div style="height:10px;background:rgba(127,127,127,.25);border-radius:99px;margin:12px 0">
+      <div id="orgBar" style="height:100%;width:0%;background:var(--accent,#f5a623);border-radius:99px;transition:width .2s"></div></div>
+    <div id="orgBody" style="max-height:46vh;overflow:auto"></div>
+    <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn ghost" id="orgCancel" onclick="cancelAutoOrganize()">Cancel</button>
+      <button class="btn" id="orgApply" style="display:none" onclick="applyAutoOrganize()">Apply changes</button>
+      <button class="btn ghost" id="orgClose" style="display:none" onclick="closeModal()">Close</button>
+    </div>`,true);
+  let done=0,failed=0;
+  for(const b of list){
+    if(organizeState.cancel)break;
+    try{const d=await api("/api/organize/preview",{method:"POST",body:{id:b.id}});
+      if(d.plan)organizeState.plans.push(d.plan);
+    }catch(e){failed++}
+    done++;
+    const pr=$("#orgProg"),bar=$("#orgBar");
+    if(pr)pr.textContent=`Checking ${done}/${list.length}…`;
+    if(bar)bar.style.width=Math.round(done/Math.max(1,list.length)*100)+"%";
+  }
+  organizeState.running=false;
+  const changed=organizeState.plans.filter(p=>organizePlanText(p)!=="already organized");
+  const pr=$("#orgProg"),body=$("#orgBody");
+  if(!pr)return;
+  pr.innerHTML=organizeState.cancel
+    ?`Cancelled. Checked ${done}/${list.length}. Nothing was changed.`
+    :`Preview ready: <b>${changed.length}</b> of ${list.length} book(s) can be organized`+
+     `${failed?` · ${failed} could not be checked`:""}. A backup is made first when you apply.`;
+  if(body)body.innerHTML=changed.slice(0,300).map(p=>
+    `<div style="padding:8px 0;border-bottom:1px solid rgba(127,127,127,.2)">
+       <b>${esc(p.current_title||"")}</b><br><span class="small muted">${esc(organizePlanText(p))}</span></div>`).join("")
+    +(changed.length>300?`<p class="muted small">…and ${changed.length-300} more</p>`:"")
+    +(!changed.length?`<p class="muted">Every book already looks organized ✅</p>`:"");
+  const ap=$("#orgApply"),cl=$("#orgClose"),ca=$("#orgCancel");
+  if(ap&&changed.length&&!organizeState.cancel)ap.style.display="";
+  if(cl)cl.style.display=""; if(ca)ca.style.display="none";
+}
+function cancelAutoOrganize(){if(organizeState)organizeState.cancel=true}
+async function applyAutoOrganize(){
+  if(!organizeState||organizeState.running)return;
+  const plans=organizeState.plans.filter(p=>organizePlanText(p)!=="already organized");
+  organizeState.running=true;organizeState.cancel=false;organizeState.phase="apply";
+  const pr=$("#orgProg"),bar=$("#orgBar"),ap=$("#orgApply"),ca=$("#orgCancel"),cl=$("#orgClose");
+  if(ap)ap.style.display="none"; if(cl)cl.style.display="none"; if(ca)ca.style.display="";
+  try{
+    if(pr)pr.textContent="Making safety backup first… (large libraries can take a while)";
+    const bk=await api("/api/backup/create",{method:"POST",body:{label:"before-organize"}});
+    let done=0,changedBooks=0,skipped=0;
+    for(const p of plans){
+      if(organizeState.cancel)break;
+      try{const d=await api("/api/organize/apply",{method:"POST",body:{id:p.id,plan:p}});
+        if((d.changed||[]).length)changedBooks++; else skipped++;
+        if(p.cover&&p.cover.kind==="pdf-page")coverAttempted.delete(p.id);
+      }catch(e){skipped++}
+      done++;
+      if(pr)pr.textContent=`Organizing ${done}/${plans.length}…`;
+      if(bar)bar.style.width=Math.round(done/Math.max(1,plans.length)*100)+"%";
+    }
+    organizeState.running=false;
+    if(pr)pr.innerHTML=(organizeState.cancel?"Stopped. ":"Done ✅ ")+
+      `<b>${changedBooks}</b> book(s) organized, ${skipped} skipped. Backup: ${esc(bk.name||"")}`+
+      `${bk.reused?" (today's backup reused — no duplicate)":""}`+
+      `${bk.warning?`<br>⚠ ${esc(bk.warning)}`:""}`;
+    if(ca)ca.style.display="none"; if(cl)cl.style.display="";
+    await loadAll();render();backfillPdfCovers();
+  }catch(e){
+    organizeState.running=false;
+    if(pr)pr.textContent="Could not start: "+e.message+" — nothing was changed.";
+    if(ca)ca.style.display="none"; if(cl)cl.style.display="";
+  }
+}
+
 function vSettings(){
   shell(`<div class="card" style="max-width:740px"><h3 style="margin-top:0;font-size:22px">Settings</h3>
     <label class="f">Appearance</label>
@@ -2271,7 +2364,7 @@ function vSettings(){
     </div>
     <label class="f">Language / ژبه / زبان</label>${langSelectHtml()}
     <label style="display:block;margin-top:18px"><input type="checkbox" id="s_auto" ${settings.auto_backup_enabled==="1"?"checked":""}>
-      Automatic daily backup (keeps newest 30 automatic backups)</label>
+      Automatic daily backup (one per day, keeps newest 7)</label>
     <button class="btn" style="margin-top:22px" onclick="saveSettings()">Save settings</button></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">More</h3>
     <div class="more-links">
@@ -2291,6 +2384,11 @@ function vSettings(){
     <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap;align-items:center">
       <button class="btn" onclick="manualUpdateCheck()">Check for updates</button>
       <span class="small muted" id="updateMsg"></span></div></div>
+  <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">✨ Auto-Organize All Books</h3>
+    <p class="muted" style="line-height:1.65">One button checks every book: clean name and author, real cover,
+    language, section and shelf. You see a <b>preview report first</b>, a backup is made before applying,
+    your correct fields stay, and nothing is deleted.</p>
+    <button class="btn" onclick="openAutoOrganize()">✨ Auto-Organize All Books</button></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
     <p class="muted" style="line-height:1.65">Tap any word while reading: meaning in <b>English, پښتو and اردو</b>,
     with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.

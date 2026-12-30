@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.6"
+VERSION = "1.6.7"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -1424,27 +1424,102 @@ def read_book_content(c, r):
                 "mime": ("audio/mpeg" if sniff and sniff[0] in _TRANSCODE_EXTS and _ffmpeg_path() else sniff[1] if sniff else ""),
                 "detected": sniff[2] if sniff else ""}
     return {"kind": "unsupported", "message": "MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}
-def id3_meta(raw):
-    """Best-effort MP3 ID3v2 title/artist/album. Filename is the fallback."""
-    meta = {}
-    try:
-        if raw[:3] != b"ID3": return meta
-        size = ((raw[6] & 0x7f) << 21) | ((raw[7] & 0x7f) << 14) | ((raw[8] & 0x7f) << 7) | (raw[9] & 0x7f)
-        body, i = raw[10:10 + size], 0
-        frames = {"TIT2": "title", "TPE1": "author", "TALB": "description"}
-        while i + 10 <= len(body):
+def _id3_frames(raw):
+    """Yield (frame_id, payload) from an ID3v2.2/2.3/2.4 tag. Frame sizes
+    are synchsafe only in v2.4 — reading them as plain big-endian (the old
+    parser) silently lost every frame after the first in v2.4 tags."""
+    if not raw or raw[:3] != b"ID3" or len(raw) < 10: return
+    major, flags = raw[3], raw[5]
+    size = ((raw[6] & 0x7f) << 21) | ((raw[7] & 0x7f) << 14) | ((raw[8] & 0x7f) << 7) | (raw[9] & 0x7f)
+    body = raw[10:10 + size]
+    if flags & 0x80:  # unsynchronisation: encoder inserted 00 after FF
+        body = body.replace(b"\xff\x00", b"\xff")
+    i = 0
+    if flags & 0x40 and major >= 3 and len(body) >= 4:  # extended header
+        if major == 4:
+            i = ((body[0] & 0x7f) << 21) | ((body[1] & 0x7f) << 14) | ((body[2] & 0x7f) << 7) | (body[3] & 0x7f)
+        else:
+            i = 4 + int.from_bytes(body[0:4], "big")
+    while True:
+        if major == 2:
+            if i + 6 > len(body): break
+            fid = body[i:i+3].decode("ascii", "ignore")
+            fsize = int.from_bytes(body[i+3:i+6], "big"); head = 6
+        else:
+            if i + 10 > len(body): break
             fid = body[i:i+4].decode("ascii", "ignore")
-            fsize = int.from_bytes(body[i+4:i+8], "big")
-            if not fid.strip("\x00") or fsize <= 0 or i + 10 + fsize > len(body): break
-            if fid in frames:
-                data = body[i+10:i+10+fsize]
-                enc = data[0] if data else 0
-                codec = {0: "latin-1", 1: "utf-16", 2: "utf-16-be", 3: "utf-8"}.get(enc, "utf-8")
-                meta[frames[fid]] = data[1:].decode(codec, "ignore").strip("\x00 ").strip()
-            i += 10 + fsize
+            if major >= 4:
+                fsize = ((body[i+4] & 0x7f) << 21) | ((body[i+5] & 0x7f) << 14) | \
+                        ((body[i+6] & 0x7f) << 7) | (body[i+7] & 0x7f)
+            else:
+                fsize = int.from_bytes(body[i+4:i+8], "big")
+            head = 10
+        if not fid.strip("\x00") or fsize <= 0 or i + head + fsize > len(body): break
+        yield fid, body[i+head:i+head+fsize]
+        i += head + fsize
+def _id3_text(data):
+    if not data: return ""
+    codec = {0: "latin-1", 1: "utf-16", 2: "utf-16-be", 3: "utf-8"}.get(data[0], "utf-8")
+    return clean_meta_text(data[1:].decode(codec, "ignore").replace("\x00", " "))
+def id3_meta(raw):
+    """Best-effort MP3 ID3v2 title/artist/album/genre/year. Filename is the fallback."""
+    meta = {}
+    frames = {"TIT2": "title", "TT2": "title", "TPE1": "author", "TP1": "author",
+              "TALB": "description", "TAL": "description", "TCON": "genre", "TCO": "genre",
+              "TYER": "year", "TYE": "year", "TDRC": "year", "TPUB": "publisher",
+              "TLAN": "language"}
+    try:
+        for fid, data in _id3_frames(raw or b""):
+            if fid in frames and frames[fid] not in meta:
+                v = _id3_text(data)
+                if frames[fid] == "year": v = v[:4]
+                if frames[fid] == "genre": v = re.sub(r"^\(\d+\)", "", v).strip()
+                if v: meta[frames[fid]] = v
     except Exception:
         pass
-    return {k: v for k, v in meta.items() if v}
+    return meta
+def id3_apic_cover(raw):
+    """Embedded cover from an ID3 APIC (v2.3/2.4) or PIC (v2.2) frame.
+    Returns (image_bytes, ext) like epub/pdf cover extraction, or None."""
+    try:
+        for fid, data in _id3_frames(raw or b""):
+            img = None
+            if fid == "APIC" and len(data) > 4:
+                enc = data[0]
+                nul = data.find(b"\x00", 1)
+                if nul < 0: continue
+                # mime string, then 1 picture-type byte, then description
+                rest = data[nul+2:]
+                if enc in (1, 2):  # UTF-16 description ends with double NUL
+                    end = -1
+                    for j in range(0, len(rest) - 1, 2):
+                        if rest[j:j+2] == b"\x00\x00": end = j; break
+                    if end < 0: continue
+                    img = rest[end+2:]
+                else:
+                    end = rest.find(b"\x00")
+                    if end < 0: continue
+                    img = rest[end+1:]
+            elif fid == "PIC" and len(data) > 5:
+                enc = data[0]; rest = data[5:]  # enc + 3-char format + type
+                if enc in (1, 2):
+                    end = -1
+                    for j in range(0, len(rest) - 1, 2):
+                        if rest[j:j+2] == b"\x00\x00": end = j; break
+                    if end < 0: continue
+                    img = rest[end+2:]
+                else:
+                    end = rest.find(b"\x00")
+                    if end < 0: continue
+                    img = rest[end+1:]
+            if img and len(img) >= 50:
+                mime = detect_mime(img)
+                ext = {"image/png": ".png", "image/jpeg": ".jpg",
+                       "image/webp": ".webp", "image/gif": ".gif"}.get(mime)
+                if ext: return (img, ext)
+    except Exception:
+        pass
+    return None
 FALLBACK_QUOTES = [
   ("A reader lives a thousand lives before he dies. The man who never reads lives only one.", "George R.R. Martin"),
   ("Knowledge is power. Information is liberating.", "Kofi Annan"),
@@ -1556,7 +1631,8 @@ STARTER_META = {
 }
 _LANG_NAMES = {"eng":"English","en":"English","spa":"Spanish","fre":"French","ger":"German","ara":"Arabic",
   "urd":"Urdu","pus":"Pashto","per":"Persian","hin":"Hindi","rus":"Russian","tur":"Turkish","ita":"Italian",
-  "por":"Portuguese","jpn":"Japanese","chi":"Chinese","kor":"Korean","dut":"Dutch","lat":"Latin"}
+  "por":"Portuguese","jpn":"Japanese","chi":"Chinese","kor":"Korean","dut":"Dutch","nld":"Dutch","nl":"Dutch",
+  "lat":"Latin","prs":"Dari","ps":"Pashto","ur":"Urdu","hi":"Hindi","fa":"Persian","ar":"Arabic","de":"German","fr":"French","es":"Spanish"}
 def _norm_title(s):
     return re.sub(r"[^a-z0-9 ]", " ", clean_meta_text(s).lower()).split()
 def normalize_search_title(s):
@@ -1614,17 +1690,22 @@ def _offline_candidates(c, title, author, isbn):
         cand["score"] = _meta_score(title, author, cand)
         if cand["score"] >= 25: out.append(cand)
     try:
+        # One shelves query for the whole library: per-book queries made
+        # Auto-Organize preview O(n^2) on a 300-book library.
+        shelf_map = {}
+        for x in c.execute("SELECT bs.book_id bid, s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id"):
+            shelf_map.setdefault(x["bid"], []).append(x["name"])
         for r in c.execute("SELECT id,title,author,genre,language,publisher,year,isbn,description,cover_name FROM books").fetchall():
             cand = {k: clean_meta_text(r[k] or "") for k in ("title","author","genre","language","publisher","year","isbn","description")}
-            cand.update({"cover_url":"", "source":"Your library (offline)",
-                         "cover_book_id": r["id"] if r["cover_name"] else None,
-                         "shelves": [x["name"] for x in c.execute(
-                             "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?", (r["id"],))]})
             if isbn and cand["isbn"] and re.sub(r"[^0-9Xx]","",cand["isbn"]) == re.sub(r"[^0-9Xx]","",isbn):
                 cand["score"] = 120
             else:
                 cand["score"] = _meta_score(title, author, cand)
-            if cand["score"] >= 25: out.append(cand)
+            if cand["score"] >= 25:
+                cand.update({"cover_url":"", "source":"Your library (offline)",
+                             "cover_book_id": r["id"] if r["cover_name"] else None,
+                             "shelves": shelf_map.get(r["id"], [])})
+                out.append(cand)
     except Exception:
         pass
     return out
@@ -1712,6 +1793,9 @@ def metadata_search(c, title, author, isbn):
                     online_error = str(e)[:120]
     # Dedupe by ISBN or title+author, merging missing fields (e.g. a Google
     # Books description into the Open Library match with the better cover).
+    # Cap before the O(n^2) merge: a 300-book library of similar titles
+    # otherwise makes every Auto-Organize preview take seconds.
+    candidates = sorted(candidates, key=lambda x: -(x.get("score") or 0))[:24]
     merged = {}
     for cand in candidates:
         for f in ("title","author","genre","language","publisher","description"):
@@ -1771,6 +1855,619 @@ def download_cover_url(url):
     if len(raw) > 6 * 1024 * 1024 or detect_mime(raw) not in ("image/png", "image/jpeg", "image/webp"):
         raise ApiError(400, "Cover image could not be downloaded. The other fields are still saved.")
     return raw
+
+# ---------- Auto-Organize (server side: preview -> apply) ----------
+# Preview never writes. Apply revalidates every proposed change against the
+# book as it is NOW: only empty / garbled / Unknown (or generic) fields are
+# overwritten, shelves are add-only, and nothing is ever deleted. The two
+# deliberate exceptions are a recognised audiobook summary getting its real
+# book title (original Hindi title preserved in an empty description) and a
+# clearly wrong language (Dutch on an English book, English on a Hindi /
+# Pashto / Urdu-script title) being corrected.
+KNOWN_AUDIO_BOOKS = [
+    ("Stolen Focus", "Johann Hari", "Personal Development", (), ""),
+    ("Rich Dad Poor Dad", "Robert T. Kiyosaki", "Business", (), ""),
+    ("Think and Grow Rich", "Napoleon Hill", "Personal Development", (), ""),
+    ("The Art of Thinking Clearly", "Rolf Dobelli", "Psychology", (), ""),
+    ("The Status Game", "Will Storr", "Psychology", (), ""),
+    ("Essentialism", "Greg McKeon", "Personal Development", (), ""),
+    ("Ikigai", "Héctor García, Francesc Miralles", "Personal Development", (), ""),
+    ("Discipline Is Destiny", "Ryan Holiday", "Personal Development", (), ""),
+    ("The Wealth Money Can't Buy", "Robin Sharma", "Personal Development", (), ""),
+    ("Never Split the Difference", "Chris Voss, Tahl Raz", "Business", (), ""),
+    ("The Power of Self-Love", "", "Personal Development", (), ""),
+    ("The Richest Man in Babylon", "George S. Clason", "Business", (), ""),
+    ("Deep Work", "Cal Newport", "Personal Development", (), ""),
+    ("Zero to One", "Peter Thiel, Blake Masters", "Business", (), ""),
+    ("Sapiens", "Yuval Noah Harari", "History", (), ""),
+    ("The Anxious Generation", "Jonathan Haidt", "Psychology", (), ""),
+    ("Thinking, Fast and Slow", "Daniel Kahneman", "Psychology", (), ""),
+    ("Mastery", "Robert Greene", "Personal Development", (), ""),
+    ("The 7 Habits of Highly Effective People", "Stephen R. Covey", "Personal Development", ("7 habits",), ""),
+    ("The Laws of Human Nature", "Robert Greene", "Psychology", (), ""),
+    ("The Art of Letting Go", "", "Personal Development", (), ""),
+    ("Die with Zero", "Bill Perkins", "Business", (), ""),
+    ("The Courage to Be Disliked", "Ichiro Kishimi, Fumitake Koga", "Philosophy", (), ""),
+    ("Can't Hurt Me", "David Goggins", "Biography", (), ""),
+    ("The Mountain Is You", "Brianna Wiest", "Personal Development", (), ""),
+    ("Gunahon Ka Devta", "Dharamvir Bharati", "Fiction", (), "Hindi"),
+    ("Indistractable", "Nir Eyal", "Personal Development", (), ""),
+    ("Man's Search for Meaning", "Viktor E. Frankl", "Philosophy", (), ""),
+    ("Dopamine Nation", "Anna Lembke", "Psychology", (), ""),
+    ("Ego Is the Enemy", "Ryan Holiday", "Personal Development", (), ""),
+    ("Chanakya Neeti", "Chanakya", "Philosophy", (), "Hindi"),
+    ("How to Win Friends and Influence People", "Dale Carnegie", "Personal Development", ("how to win friends",), ""),
+    ("The Subtle Art of Not Giving a F*ck", "Mark Manson", "Personal Development", ("subtle art",), ""),
+    ("The Secret", "Rhonda Byrne", "Personal Development", (), ""),
+    ("Atomic Habits", "James Clear", "Personal Development", (), ""),
+    ("The Power of Your Subconscious Mind", "Joseph Murphy", "Personal Development", ("power of subconscious mind",), ""),
+    ("Same as Ever", "Morgan Housel", "Business", (), ""),
+    ("The Psychology of Money", "Morgan Housel", "Business", (), ""),
+    ("Predictably Irrational", "Dan Ariely", "Psychology", (), ""),
+    ("The Millionaire Fastlane", "MJ DeMarco", "Business", (), ""),
+    ("Smartphone Addiction", "", "Psychology", (), ""),
+    ("Influence", "Robert B. Cialdini", "Psychology", (), ""),
+    ("Surrounded by Idiots", "Thomas Erikson", "Psychology", (), ""),
+    ("The 48 Laws of Power", "Robert Greene", "Personal Development", (), ""),
+    ("Slow Productivity", "Cal Newport", "Personal Development", (), ""),
+    ("The Let Them Theory", "Mel Robbins", "Personal Development", ("let them",), ""),
+]
+_KNOWN_STOP = {"the", "a", "an", "of", "for", "and", "in", "on", "to", "your", "is", "with"}
+_KNOWN_NOISE = {"voxelyraa", "summary", "hindi", "urdu", "pashto", "dari", "meaning",
+                "translation", "audiobook", "ebook", "book", "full", "complete"}
+def _known_tokens(s):
+    t = clean_meta_text(s).lower().replace("’", "").replace("'", "").replace("&", " and ")
+    out = []
+    for tok in re.sub(r"[^a-z0-9 ]", " ", t).split():
+        if tok in _KNOWN_STOP or tok in _KNOWN_NOISE: continue
+        if tok.isdigit() and tok not in ("7", "48"): continue  # track numbers / years
+        out.append(tok)
+    return out
+def _contains_tokens(hay, needle):
+    if not needle or len(needle) > len(hay): return False
+    return any(hay[i:i+len(needle)] == needle for i in range(len(hay) - len(needle) + 1))
+def match_known_audio(*texts):
+    """Recognise a known (Voxelyraa-style) audiobook summary from its title /
+    filename / ID3 tags, even with a Hindi title or track number in front.
+    Longest alias wins, so 'How to Win Friends and Influence People' is not
+    mistaken for 'Influence'."""
+    hay = _known_tokens(" ".join(str(t or "") for t in texts))
+    if not hay: return None
+    joined = " ".join(str(t or "") for t in texts).lower()
+    marked = any(w in joined for w in ("voxelyraa", "summary", "hindi", "urdu", "pashto"))
+    best, best_len = None, 0
+    for title, author, genre, aliases, language in KNOWN_AUDIO_BOOKS:
+        for alias in (title,) + tuple(aliases):
+            toks = _known_tokens(alias)
+            if not toks or len(toks) <= best_len: continue
+            if len(toks) == 1 and len(hay) > 8 and not marked: continue
+            if _contains_tokens(hay, toks):
+                best = {"title": title, "author": author, "genre": genre, "language": language}
+                best_len = len(toks)
+    return best
+
+_PASHTO_CHARS = set("ټډړږښڼېۍګڅځ")
+_URDU_CHARS = set("ٹڈڑےھہ")
+_EN_STOP = {"the", "and", "of", "to", "in", "is", "for", "with", "how", "your", "you",
+            "that", "this", "from", "are", "was", "will", "can", "not", "but", "have"}
+_NL_STOP = {"het", "een", "van", "de", "ik", "te", "dat", "die", "op", "aan", "met",
+            "voor", "zijn", "niet", "bij", "ook", "als", "maar", "om", "door"}
+def _normalize_language(v):
+    t = clean_meta_text(v).lower().strip(" .")
+    if not t: return ""
+    if t in _LANG_NAMES: return _LANG_NAMES[t]
+    names = {"english": "English", "dutch": "Dutch", "nederlands": "Dutch",
+             "pashto": "Pashto", "pushto": "Pashto", "urdu": "Urdu", "hindi": "Hindi",
+             "dari": "Dari", "persian": "Persian", "farsi": "Persian", "arabic": "Arabic",
+             "german": "German", "french": "French", "spanish": "Spanish"}
+    return names.get(t, t.title() if len(t) <= 30 and t.isalpha() else "")
+def detect_language(*texts):
+    """Language from explicit markers, then script, then Latin words.
+    Devanagari=Hindi, Pashto-specific letters=Pashto, Urdu-specific
+    letters=Urdu, Latin=English (Dutch stopwords=Dutch). Generic Arabic
+    script with no Pashto/Urdu-specific letter returns '' — no guessing."""
+    joined = " ".join(str(t or "") for t in texts)
+    low = joined.lower()
+    for pat, lang in [(r"\bpashto\s+(meaning|translation|summary|audiobook)\b|\bin\s+pashto\b", "Pashto"),
+                      (r"\burdu\s+(meaning|translation|summary|audiobook)\b|\bin\s+urdu\b", "Urdu"),
+                      (r"\bdari\s+(meaning|translation|summary|audiobook)\b|\bin\s+dari\b", "Dari"),
+                      (r"\bhindi\s+(meaning|translation|summary|audiobook)\b|\bin\s+hindi\b", "Hindi"),
+                      (r"\bvoxelyraa\b", "Hindi")]:
+        if re.search(pat, low): return lang
+    deva = sum(1 for ch in joined if "\u0900" <= ch <= "\u097f")
+    arabic = sum(1 for ch in joined if "\u0600" <= ch <= "\u06ff" or "\u0750" <= ch <= "\u077f")
+    latin = sum(1 for ch in joined if ("a" <= ch.lower() <= "z") or "\u00c0" <= ch <= "\u024f")
+    total = deva + arabic + latin
+    if not total: return ""
+    if deva >= 2 and deva >= 0.2 * total: return "Hindi"
+    if arabic >= 3 and arabic >= 0.2 * total:
+        pashto = sum(1 for ch in joined if ch in _PASHTO_CHARS)
+        urdu = sum(1 for ch in joined if ch in _URDU_CHARS)
+        if pashto and pashto >= urdu: return "Pashto"
+        if urdu: return "Urdu"
+        if arabic >= 0.5 * total: return ""  # Arabic script, language unsure
+    if latin >= 3 and latin >= 0.4 * total:
+        toks = re.findall(r"[a-z]+", low)
+        en = sum(1 for t in toks if t in _EN_STOP)
+        nl = sum(1 for t in toks if t in _NL_STOP)
+        if nl and nl > en and (nl >= 2 or len(toks) <= 6): return "Dutch"
+        return "English"
+    return ""
+def _english_evidence(*texts):
+    toks = re.findall(r"[a-z]+", " ".join(str(t or "") for t in texts).lower())
+    return sum(1 for t in toks if t in _EN_STOP) >= 1
+
+def _smart_title_case(t):
+    small = {"a", "an", "the", "and", "of", "for", "in", "on", "to", "with", "is"}
+    words = t.split()
+    return " ".join(w if (i and w.lower() in small) else w[:1].upper() + w[1:].lower()
+                    for i, w in enumerate(words))
+def _clean_book_title(s):
+    t = clean_meta_text(s).replace("_", " ")
+    t = re.sub(r"(?i)\.(pdf|epub|mp3|m4a|m4b|ogg|wav|aac|flac|docx|txt|mobi|azw3)$", "", t).strip()
+    toks = t.split()
+    if len(toks) >= 5 and sum(1 for w in toks if len(w) == 1) >= 0.6 * len(toks):
+        t = "".join(toks)  # "T h e" spaced-letter garble
+    t = re.sub(r"^\s*0\d{2}\s+", "", t)                    # 013 track number
+    t = re.sub(r"^\s*\d{1,3}\s*[-._)]\s+", "", t)          # 01 - / 1. track number
+    t = re.sub(r"(?i)\bvoxelyraa\b", " ", t)
+    t = re.sub(r"(?i)[\[(][^\])]*(pdf|epub|summary|audiobook|hindi|urdu|pashto|ebook)[^\])]*[\])]", " ", t)
+    for _ in range(3):
+        t2 = re.sub(r"(?i)[\s\-–—:|]+(hindi|urdu|pashto|dari|english)?\s*"
+                    r"(summary|meaning|translation|audiobook|ebook|free download|download)\s*$", "", t)
+        if t2 == t: break
+        t = t2
+    t = re.sub(r"\s+", " ", t).strip(" -–—:|.,")
+    if t and re.search(r"[A-Za-z]", t) and not re.search(r"[\u0900-\u097f\u0600-\u06ff]", t) \
+            and (t.isupper() or t.islower()):
+        t = _smart_title_case(t)
+    return t
+def _clean_author(s):
+    t = clean_meta_text(s)
+    t = re.sub(r"(?i)^by\s+", "", t)
+    t = re.sub(r"(?i)\bvoxelyraa\b.*$", "", t).strip(" -–—:|.,")
+    if t.lower() in ("unknown", "unknown author", "author", "narrator", "audiobook", ""):
+        return ""
+    if t.count(",") == 1:
+        last, first = [p.strip() for p in t.split(",")]
+        if len(last.split()) == 1 and 1 <= len(first.split()) <= 2 and last.isalpha():
+            t = f"{first} {last}"  # "Kahneman, Daniel" -> "Daniel Kahneman"
+    if t and re.search(r"[A-Za-z]", t) and (t.isupper() or t.islower()):
+        t = _smart_title_case(t)
+    return t
+def _filename_title_author(fn):
+    base = os.path.splitext(os.path.basename(fn or ""))[0].replace("_", " ")
+    m = re.match(r"^(.+?)\s+by\s+([A-Za-z][\w.'’ -]{2,60})$", clean_meta_text(base))
+    if m and not re.search(r"(?i)summary|audiobook|voxelyraa", m.group(2)):
+        return _clean_book_title(m.group(1)), _clean_author(m.group(2))
+    return _clean_book_title(base), ""
+def _is_garbled(s):
+    t = str(s or "")
+    if "\ufffd" in t or re.search(r"Ã[\x80-\xbf]|â€|Ð.|Ñ.", t): return True
+    letters = sum(1 for ch in t if ch.isalpha())
+    if t.strip() and not letters: return True
+    symbols = sum(1 for ch in t if not ch.isalnum() and not ch.isspace()
+                  and unicodedata.category(ch)[0] != "M")
+    if letters and symbols > max(4, letters * 0.6): return True
+    toks = t.split()
+    if len(toks) >= 5 and sum(1 for w in toks if len(w) == 1) >= 0.6 * len(toks): return True
+    return False
+_UNKNOWN_VALUES = {"unknown", "unknown author", "unknown title", "untitled", "untitled book",
+                   "no title", "book", "ebook", "audiobook", "document", "scan", "other",
+                   "general", "misc", "miscellaneous", "n/a", "na", "none", "null"}
+def _is_weak_value(field, value):
+    v = clean_meta_text(value)
+    if not v: return True
+    low = v.lower().strip(" ._-")
+    if low in _UNKNOWN_VALUES or _is_garbled(v): return True
+    if "voxelyraa" in low: return True
+    if field == "title":
+        if re.search(r"(?i)\.(pdf|epub|mp3|m4a|docx|txt)$", v): return True
+        if "_" in v and " " not in v: return True
+        if re.match(r"^\s*(0\d{2}\s+|\d{1,3}\s*[-._)]\s+)", v): return True
+        if re.search(r"(?i)\b(hindi|urdu|pashto|dari)\s+(summary|meaning|translation)\b", v): return True
+    if field == "author" and low in ("narrator", "various", "various authors"): return True
+    if field == "year":
+        return not (re.fullmatch(r"\d{4}", v) and 1000 <= int(v) <= 2100)
+    if field == "isbn":
+        d = re.sub(r"[^0-9Xx]", "", v)
+        return len(d) not in (10, 13)
+    return False
+def _normalize_genre(s):
+    t = clean_meta_text(s)
+    if not t or _is_weak_value("genre", t): return ""
+    shelf = suggest_shelf(t)
+    if shelf: return shelf
+    if re.search(r"(?i)self[ -]?help", t): return "Personal Development"
+    if len(t) <= 40 and not re.search(r"\d{4}", t):
+        return t.title() if t.islower() or t.isupper() else t
+    return ""
+
+def _organize_context(c, r):
+    """Read-only facts about one book: file metadata, embedded cover,
+    recognised known audiobook, detected language. Used by preview (to
+    propose) and apply (to revalidate) so both judge by the same rules."""
+    fmt = (r["format"] or "").lower()
+    path = book_file_path(r)
+    exists = bool(r["stored_name"]) and os.path.isfile(path)
+    size = os.path.getsize(path) if exists else 0
+    raw, meta, embedded, embedded_source = b"", {}, None, ""
+    content_sample = (r["content_text"] or "")[:20000]
+    notes = []
+    if exists:
+        try:
+            cap = 20 * 1024 * 1024 if fmt in AUDIO_EXTS else \
+                  3 * 1024 * 1024 if (fmt == "pdf" and size > 60 * 1024 * 1024) else \
+                  0 if (fmt == "epub" and size > 80 * 1024 * 1024) else size
+            if cap:
+                with open(path, "rb") as fh: raw = fh.read(cap)
+            if fmt == "epub" and raw:
+                meta, chapters, embedded = epub_parse(raw)
+                embedded_source = "epub" if embedded else ""
+                if not content_sample:
+                    content_sample = " ".join(strip_tags(ch["html"]) for ch in chapters)[:20000]
+            elif fmt == "pdf" and raw:
+                meta, text = pdf_info_text(raw)
+                if not content_sample: content_sample = text[:20000]
+                if size <= 60 * 1024 * 1024:
+                    embedded = pdf_embedded_cover(raw)
+                    embedded_source = "pdf-image" if embedded else ""
+            elif fmt == "docx" and raw:
+                meta, paras = docx_parse(raw)
+                if not content_sample: content_sample = "\n".join(paras)[:20000]
+            elif fmt == "txt" and raw:
+                if not content_sample: content_sample = raw.decode("utf-8", "ignore")[:20000]
+            elif fmt in AUDIO_EXTS and raw:
+                meta = id3_meta(raw)
+                embedded = id3_apic_cover(raw)
+                embedded_source = "id3" if embedded else ""
+            elif fmt in ("mobi", "azw3") and raw:
+                t = mobi_title(raw)
+                if t: meta = {"title": t}
+        except Exception:
+            meta, embedded = {}, None
+            notes.append("The book file could not be read for details; only library information was used.")
+    elif r["stored_name"]:
+        notes.append("The book file is missing from the library folder; only library information was used.")
+    meta = {k: clean_meta_text(v) for k, v in (meta or {}).items() if clean_meta_text(v)}
+    filename_title, filename_author = _filename_title_author(r["file_name"] or "")
+    is_audio = fmt in AUDIO_EXTS
+    known = match_known_audio(r["title"], r["file_name"], meta.get("title"),
+                              meta.get("description")) if is_audio else None
+    thinking = _contains_tokens(
+        _known_tokens(" ".join([r["title"] or "", r["file_name"] or "", meta.get("title") or ""])),
+        _known_tokens("Thinking with Type"))
+    strong_language = detect_language(r["title"], r["file_name"], meta.get("title"),
+                                      meta.get("description") if is_audio else "")
+    content_language = detect_language(content_sample) if content_sample else ""
+    detected = strong_language or content_language
+    if known and known.get("language") and detected in ("", "English"):
+        detected = known["language"]
+    if not detected:
+        detected = _normalize_language(meta.get("language"))
+    return {"format": fmt, "is_audio": is_audio, "file_exists": exists, "meta": meta,
+            "meta_title": _clean_book_title(meta.get("title")),
+            "meta_author": _clean_author(meta.get("author")),
+            "filename_title": filename_title, "filename_author": filename_author,
+            "embedded_cover": embedded, "embedded_source": embedded_source,
+            "known": known, "thinking_with_type": thinking,
+            "strong_language": strong_language, "detected_language": detected,
+            "english_evidence": bool(known or thinking or strong_language == "English"
+                                     or _english_evidence(r["title"], meta.get("title"),
+                                                          content_sample[:4000])),
+            "notes": notes}
+def _organize_change_allowed(field, current, proposed, ctx):
+    if not proposed or clean_meta_text(proposed) == clean_meta_text(current):
+        return False
+    if _is_weak_value(field, current):
+        return True
+    known = ctx.get("known")
+    if field == "title" and known and \
+            _known_tokens(proposed) == _known_tokens(known["title"]):
+        return True  # known-audio canonical title exception
+    if field == "genre" and ctx.get("thinking_with_type") and proposed == "Design" and \
+            clean_meta_text(current).lower() in ("art", "typography", "graphic design", "graphic arts"):
+        return True
+    if field == "language":
+        cur, prop = _normalize_language(current), _normalize_language(proposed)
+        if cur == "Dutch" and prop == "English" and ctx.get("english_evidence"):
+            return True  # Dutch was wrong: English title/content
+        if known and known.get("language") == prop and cur in ("English", "Dutch"):
+            return True
+        script_langs = ("Hindi", "Pashto", "Urdu", "Dari")
+        if prop in script_langs and cur in ("English", "Dutch"):
+            return prop in (ctx.get("detected_language"), ctx.get("strong_language"))
+        if prop in script_langs and cur in script_langs:
+            return prop == ctx.get("strong_language")
+    return False
+def _cover_url_allowed(url):
+    host = (urlparse(url or "").hostname or "").lower()
+    return (url or "").startswith("https://") and (
+        host == "covers.openlibrary.org" or host == "books.google.com" or
+        host == "books.googleapis.com" or host.endswith(".googleusercontent.com"))
+
+def organize_preview(c, book_id):
+    """Plan for one book. Reads only — no DB writes, no files, no backup."""
+    r = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
+    if not r: raise ApiError(404, "Book not found.")
+    ctx = _organize_context(c, r)
+    meta, known, notes = ctx["meta"], ctx["known"], list(ctx["notes"])
+    cur = {f: clean_meta_text(r[f]) for f in
+           ("title", "author", "publisher", "year", "isbn", "language", "genre", "description")}
+    if known:
+        notes.append(f"Known audiobook recognised: {known['title']}.")
+    # --- metadata candidate: top match only, and only when the score is strong
+    search_title = (known["title"] if known else
+                    cur["title"] if not _is_weak_value("title", cur["title"]) else
+                    ctx["meta_title"] if not _is_weak_value("title", ctx["meta_title"]) else
+                    ctx["filename_title"])
+    search_author = (known["author"] if known and known["author"] else
+                     cur["author"] if not _is_weak_value("author", cur["author"]) else
+                     ctx["meta_author"] or ctx["filename_author"])
+    search_isbn = cur["isbn"] if not _is_weak_value("isbn", cur["isbn"]) else meta.get("isbn", "")
+    candidate = None
+    # Already-complete books need no online search (bulk organize stays fast
+    # offline): every field decent, cover present, no known-title rename, no
+    # wrong-language fix and no Thinking-with-Type section change pending.
+    _complete = ((not known or cur["title"] == known["title"])
+                 and (not ctx["thinking_with_type"] or cur["genre"] == "Design")
+                 and all(not _is_weak_value(f, cur[f]) for f in cur)
+                 and bool(r["cover_name"])
+                 and os.path.isfile(os.path.join(FILES_DIR, r["cover_name"]))
+                 and not (_normalize_language(cur["language"]) == "Dutch"
+                          and ctx["detected_language"] == "English")
+                 and ctx["detected_language"] in ("", _normalize_language(cur["language"])))
+    if _complete:
+        pass
+    elif search_title and not _is_weak_value("title", search_title):
+        try:
+            result = metadata_search(c, search_title, search_author, search_isbn)
+            top = (result.get("candidates") or [None])[0]
+            if top:
+                score = _meta_score(normalize_search_title(search_title), search_author, top)
+                if search_isbn and top.get("isbn") and \
+                        re.sub(r"[^0-9Xx]", "", top["isbn"]) == re.sub(r"[^0-9Xx]", "", search_isbn):
+                    score = max(score, 120)
+                if re.search(r"(?i)summary|workbook|study guide|analysis of", top.get("title") or "") \
+                        and not re.search(r"(?i)summary|workbook", search_title):
+                    score = 0  # a summary edition is not the book itself
+                if score >= 60:
+                    candidate = top
+                    notes.append(f"Metadata match: {clean_meta_text(top.get('title'))}"
+                                 f" ({top.get('source') or 'metadata'}).")
+            if not candidate:
+                notes.append("No strong metadata match found; only file information was used.")
+        except Exception:
+            notes.append("Metadata search was not available; only file information was used.")
+    cand = candidate or {}
+    proposed = {}
+    # title / author: known canonical, then strong candidate, then file
+    # metadata, then the cleaned filename
+    proposed["title"] = (known["title"] if known else
+                         _clean_book_title(cand.get("title")) or ctx["meta_title"]
+                         or ctx["filename_title"])
+    proposed["author"] = ((known["author"] if known and known["author"] else "") or
+                          ("Ellen Lupton" if ctx["thinking_with_type"] else "") or
+                          _clean_author(cand.get("author")) or ctx["meta_author"]
+                          or ctx["filename_author"])
+    proposed["publisher"] = clean_meta_text(cand.get("publisher")) or clean_meta_text(meta.get("publisher"))
+    year = clean_meta_text(cand.get("year")) or clean_meta_text(meta.get("year"))
+    proposed["year"] = year[:4] if re.match(r"\d{4}", year or "") else ""
+    isbn = re.sub(r"[^0-9Xx]", "", clean_meta_text(cand.get("isbn")) or clean_meta_text(meta.get("isbn")))
+    proposed["isbn"] = isbn if len(isbn) in (10, 13) else ""
+    # description: original Hindi title wins over a candidate description
+    hindi_original = bool(known and re.search(r"[\u0900-\u097f]", cur["title"] or "")
+                          and clean_meta_text(cur["title"]) != known["title"])
+    if hindi_original and _is_weak_value("description", cur["description"]):
+        proposed["description"] = f"Original title: {cur['title']}"
+        notes.append("Original Hindi title will be kept in the description.")
+    elif hindi_original and not _is_weak_value("description", cur["description"]):
+        proposed["description"] = ""
+        notes.append("Description already written, so the original Hindi title stays only in the filename.")
+    else:
+        desc = clean_meta_text(cand.get("description"))
+        if not desc and not ctx["is_audio"]:
+            desc = clean_meta_text(meta.get("description"))
+        proposed["description"] = desc[:1500] if not _is_weak_value("description", desc) else ""
+    # genre / section
+    genre = (known["genre"] if known else
+             "Design" if ctx["thinking_with_type"] else
+             _normalize_genre(cand.get("genre")) or _normalize_genre(meta.get("genre")))
+    if not genre:
+        genre = suggest_shelf(cur["genre"], proposed["title"] or cur["title"],
+                              proposed["author"] or cur["author"],
+                              " ".join(cand.get("subjects") or []), r["file_name"]) or ""
+    proposed["genre"] = genre
+    # language: script/marker detection first; candidate language only as a
+    # fallback, and never Dutch over an English book
+    language = ctx["detected_language"]
+    if not language:
+        language = _normalize_language(cand.get("language"))
+    if language == "Dutch" and ctx["english_evidence"]:
+        language = "English"
+    proposed["language"] = language
+    if _normalize_language(cur["language"]) == "Dutch" and language == "English":
+        notes.append("Language was Dutch, but the title/content is English — fixing to English.")
+    changes = {}
+    for field in ("title", "author", "publisher", "year", "isbn", "language", "genre", "description"):
+        val = clean_meta_text(proposed.get(field))
+        if val and _organize_change_allowed(field, cur[field], val, ctx):
+            changes[field] = val
+    # --- shelves (add-only)
+    book_shelves = [x["name"] for x in c.execute(
+        "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?",
+        (book_id,))]
+    shelf_names = {x["name"] for x in c.execute("SELECT name FROM shelves")}
+    topic = suggest_shelf(changes.get("genre") or cur["genre"],
+                          changes.get("title") or cur["title"],
+                          changes.get("author") or cur["author"],
+                          " ".join(cand.get("subjects") or []), r["file_name"])
+    shelves_add = []
+    for name in [topic, changes.get("genre"), *(cand.get("shelves") or []),
+                 "Audiobooks" if ctx["is_audio"] else None]:
+        name = clean_meta_text(name)
+        if not name or name in book_shelves or name in shelves_add: continue
+        if name in shelf_names or name in {n for n, _ in SHELF_RULES} or name == "Audiobooks" \
+                or name == changes.get("genre"):
+            shelves_add.append(name)
+    # --- cover: existing kept, then embedded, library copy, online, pdf page
+    cover = {"kind": "none", "url": "", "book_id": None}
+    existing_cover = bool(r["cover_name"]) and os.path.isfile(os.path.join(FILES_DIR, r["cover_name"]))
+    if existing_cover:
+        notes.append("Existing cover kept.")
+    elif ctx["embedded_cover"]:
+        cover["kind"] = "embedded"
+        notes.append("Cover found inside the book file.")
+    elif cand.get("cover_book_id") and int(cand["cover_book_id"]) != int(book_id) and \
+            (lambda src: bool(src and src["cover_name"] and
+                              os.path.isfile(os.path.join(FILES_DIR, src["cover_name"]))))(
+                c.execute("SELECT cover_name FROM books WHERE id=?",
+                          (int(cand["cover_book_id"]),)).fetchone()):
+        cover = {"kind": "library", "url": "", "book_id": int(cand["cover_book_id"])}
+        notes.append("Cover will be copied from another copy in your library.")
+    elif cand.get("cover_url") and _cover_url_allowed(cand["cover_url"]):
+        cover = {"kind": "url", "url": cand["cover_url"], "book_id": None}
+        notes.append("Real book cover found online.")
+    elif ctx["format"] == "pdf":
+        cover["kind"] = "pdf-page"
+        notes.append("Cover will be made from the first PDF page by the app.")
+    else:
+        notes.append("No cover found for this book.")
+    skip_reason = ""
+    if not changes and not shelves_add and cover["kind"] == "none":
+        skip_reason = "Already organized — nothing to change."
+    return {"id": int(book_id), "current_title": cur["title"], "changes": changes,
+            "cover": cover, "shelves_add": shelves_add, "notes": notes,
+            "skip_reason": skip_reason}
+
+def organize_apply(c, book_id, plan):
+    """Apply an approved preview plan, revalidating every item against the
+    book as it is now. Add-only shelves, existing cover kept, never deletes."""
+    r = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
+    if not r: raise ApiError(404, "Book not found.")
+    if not isinstance(plan, dict):
+        raise ApiError(400, "Preview plan is missing. Run Auto-Organize preview first.")
+    if plan.get("id") is not None and int(plan["id"]) != int(book_id):
+        raise ApiError(400, "Preview plan does not match this book.")
+    ctx = _organize_context(c, r)
+    cur = {f: clean_meta_text(r[f]) for f in
+           ("title", "author", "publisher", "year", "isbn", "language", "genre", "description")}
+    original_title = cur["title"]
+    changed, skipped = [], []
+    plan_changes = plan.get("changes") if isinstance(plan.get("changes"), dict) else {}
+    title_became_canonical = False
+    for field in ("title", "author", "publisher", "year", "isbn", "language", "genre", "description"):
+        if field not in plan_changes: continue
+        raw_val = plan_changes.get(field)
+        if field == "title": val = _clean_book_title(raw_val)
+        elif field == "author": val = _clean_author(raw_val)
+        elif field == "language": val = _normalize_language(raw_val)
+        elif field == "genre": val = _normalize_genre(raw_val)
+        elif field == "year":
+            val = clean_meta_text(raw_val)[:4]
+            if not re.fullmatch(r"\d{4}", val or ""): val = ""
+        elif field == "isbn":
+            val = re.sub(r"[^0-9Xx]", "", clean_meta_text(raw_val))
+            if len(val) not in (10, 13): val = ""
+        elif field == "description": val = clean_meta_text(raw_val)[:2000]
+        else: val = clean_meta_text(raw_val)[:200]
+        if not val or _is_weak_value(field, val):
+            skipped.append(f"{field}: proposed value was not usable"); continue
+        if clean_meta_text(val) == cur[field]:
+            skipped.append(f"{field}: already set"); continue
+        if not _organize_change_allowed(field, cur[field], val, ctx):
+            skipped.append(f"{field}: kept existing value"); continue
+        c.execute(f"UPDATE books SET {field}=? WHERE id=?", (val, book_id))
+        cur[field] = val; changed.append(field)
+        if field == "title" and ctx["known"] and \
+                _known_tokens(val) == _known_tokens(ctx["known"]["title"]):
+            title_became_canonical = True
+    # Original Hindi title must survive a canonical rename even if the plan
+    # (or an older preview) forgot the description change.
+    if title_became_canonical and re.search(r"[\u0900-\u097f]", original_title or "") \
+            and _is_weak_value("description", cur["description"]):
+        val = f"Original title: {original_title}"
+        c.execute("UPDATE books SET description=? WHERE id=?", (val, book_id))
+        cur["description"] = val
+        if "description" not in changed: changed.append("description")
+    # shelves: add-only, known shelf names / this book's genre only
+    shelf_names = {x["name"] for x in c.execute("SELECT name FROM shelves")}
+    allowed_shelves = shelf_names | {n for n, _ in SHELF_RULES} | {"Audiobooks", cur["genre"]}
+    book_shelves = {x["name"] for x in c.execute(
+        "SELECT s.name FROM shelves s JOIN book_shelves bs ON bs.shelf_id=s.id WHERE bs.book_id=?",
+        (book_id,))}
+    for name in plan.get("shelves_add") or []:
+        name = clean_meta_text(name)[:60]
+        if not name or name not in allowed_shelves:
+            skipped.append(f"shelf {name or '?'}: not a known shelf"); continue
+        if name in book_shelves:
+            skipped.append(f"shelf:{name}: already there"); continue
+        color = "#e879f9" if name == "Design" else "#14b8a6" if name == "Audiobooks" else "#7c5cff"
+        c.execute("INSERT OR IGNORE INTO shelves(name,color,created_at) VALUES(?,?,?)",
+                  (name, color, now_iso()))
+        s = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()
+        if s:
+            c.execute("INSERT OR IGNORE INTO book_shelves VALUES(?,?)", (book_id, s["id"]))
+            book_shelves.add(name); changed.append(f"shelf:{name}")
+    # cover: never overwrite an existing cover file, never delete one
+    cover = plan.get("cover") if isinstance(plan.get("cover"), dict) else {}
+    kind = cover.get("kind") or "none"
+    fresh = c.execute("SELECT cover_name FROM books WHERE id=?", (book_id,)).fetchone()
+    has_cover = bool(fresh["cover_name"]) and os.path.isfile(os.path.join(FILES_DIR, fresh["cover_name"]))
+    if kind != "none" and has_cover:
+        skipped.append("cover: existing cover kept")
+    elif kind == "embedded":
+        emb = ctx["embedded_cover"]
+        if emb:
+            cn = f"cover_{secrets.token_hex(6)}{emb[1]}"
+            with open(os.path.join(FILES_DIR, cn), "wb") as fh: fh.write(emb[0])
+            c.execute("UPDATE books SET cover_name=?, cover_source=? WHERE id=?",
+                      (cn, ctx["embedded_source"] or "embedded", book_id))
+            changed.append("cover")
+        else:
+            skipped.append("cover: no embedded cover found in the file")
+    elif kind == "library":
+        src = None
+        try:
+            src_id = int(cover.get("book_id") or 0)
+            if src_id and src_id != int(book_id):
+                src = c.execute("SELECT cover_name FROM books WHERE id=?", (src_id,)).fetchone()
+        except Exception:
+            src = None
+        if src and src["cover_name"] and os.path.isfile(os.path.join(FILES_DIR, src["cover_name"])):
+            sp = os.path.join(FILES_DIR, src["cover_name"])
+            cn = f"cover_{secrets.token_hex(6)}{os.path.splitext(sp)[1] or '.jpg'}"
+            with open(sp, "rb") as fh: raw = fh.read()
+            with open(os.path.join(FILES_DIR, cn), "wb") as fh: fh.write(raw)
+            c.execute("UPDATE books SET cover_name=?, cover_source='library' WHERE id=?", (cn, book_id))
+            changed.append("cover")
+        else:
+            skipped.append("cover: library cover copy not available")
+    elif kind == "url":
+        try:
+            raw = download_cover_url(cover.get("url") or "")
+            ext = ".png" if raw[:4] == b"\x89PNG" else ".webp" if raw[:4] == b"RIFF" else ".jpg"
+            cn = f"cover_{secrets.token_hex(6)}{ext}"
+            with open(os.path.join(FILES_DIR, cn), "wb") as fh: fh.write(raw)
+            c.execute("UPDATE books SET cover_name=?, cover_source='online' WHERE id=?", (cn, book_id))
+            changed.append("cover")
+        except Exception as e:
+            skipped.append(f"cover: online cover could not be downloaded ({getattr(e, 'msg', e)})")
+    elif kind == "pdf-page":
+        # Explicit organize = retry a previously failed page render: clear
+        # the 'failed' marker so the client's pdf.js backfill tries again.
+        src_row = c.execute("SELECT cover_source FROM books WHERE id=?", (book_id,)).fetchone()
+        if src_row and src_row["cover_source"] == "failed":
+            c.execute("UPDATE books SET cover_source='' WHERE id=?", (book_id,))
+            changed.append("cover")
+        skipped.append("cover: first PDF page will be rendered by the app")
+    elif kind != "none":
+        skipped.append(f"cover: unknown cover kind {kind}")
+    if changed:
+        log_activity(c, f"Auto-organized “{cur['title']}”")
+    c.commit()
+    r2 = c.execute("SELECT * FROM books WHERE id=?", (book_id,)).fetchone()
+    return {"book": book_dict(c, r2), "changed": changed, "skipped": skipped}
 
 def load_free_books(c):
     """Add the 8 bundled free public-domain books (dedupe by title). Not demo."""
@@ -1920,37 +2617,146 @@ def update_action(c, action, version):
         return {"ok": True, "skip_version": str(version or "")}
     raise ApiError(400, "Unknown update action.")
 # ---------- backup ----------
-def make_backup(c, user, label="manual"):
+BACKUP_LABELS = ("manual", "auto", "before-organize", "before-restore")
+# Labels that must not pile up duplicates: one per day is enough. Manual and
+# before-restore backups are always made fresh (the user / a restore asked).
+BACKUP_DEDUPE_LABELS = ("auto", "before-organize")
+_BACKUP_RE = re.compile(r"^afghan-reader-backup-(manual|auto|before-organize|before-restore)-(\d{8})-(\d{6})(?:-\d+)?\.zip$")
+def _backup_label_date(name):
+    m = _BACKUP_RE.match(name or "")
+    return (m.group(1), m.group(2)) if m else ("", "")
+def _valid_backup_file(path):
+    try:
+        if os.path.getsize(path) <= 0: return False
+        with zipfile.ZipFile(path) as z:
+            return "lumen.db" in z.namelist()
+    except Exception:
+        return False
+def _same_day_backup(label):
+    """Newest valid backup with this label from today, or None. Today is
+    checked in both server-local and Kabul dates (filenames use local time,
+    the auto-backup day uses Kabul time)."""
+    days = {datetime.now().strftime("%Y%m%d"), kabul_today().replace("-", "")}
+    best = None
+    try:
+        names = os.listdir(BACKUP_DIR)
+    except OSError:
+        return None
+    for fn in names:
+        lab, day = _backup_label_date(fn)
+        if lab != label or day not in days: continue
+        p = os.path.join(BACKUP_DIR, fn)
+        if os.path.isfile(p) and _valid_backup_file(p):
+            key = (os.path.getmtime(p), fn)
+            if best is None or key > best[0]: best = (key, fn)
+    return best[1] if best else None
+def make_backup_result(c, user, label="manual"):
+    """(name, reused). auto / before-organize reuse today's existing backup
+    instead of writing another multi-GB duplicate."""
+    label = str(label or "manual").strip().lower()
+    if label not in BACKUP_LABELS:
+        raise ApiError(400, "Unknown backup type.")
+    os.makedirs(BACKUP_DIR, exist_ok=True); os.makedirs(FILES_DIR, exist_ok=True)
+    if label in BACKUP_DEDUPE_LABELS:
+        existing = _same_day_backup(label)
+        if existing: return existing, True
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     name = f"afghan-reader-backup-{label}-{stamp}.zip"
+    n = 2
+    while os.path.exists(os.path.join(BACKUP_DIR, name)):
+        name = f"afghan-reader-backup-{label}-{stamp}-{n}.zip"; n += 1
     path = os.path.join(BACKUP_DIR, name)
     c.commit()
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(DB_PATH, "lumen.db")
-        for fn in sorted(os.listdir(FILES_DIR)):
-            z.write(os.path.join(FILES_DIR, fn), "files/" + fn)
+    tmp = path + ".tmp"
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(DB_PATH, "lumen.db")
+            for fn in sorted(os.listdir(FILES_DIR)):
+                fp = os.path.join(FILES_DIR, fn)
+                if os.path.isfile(fp):
+                    z.write(fp, "files/" + fn)
+        os.replace(tmp, path)  # a half-written backup never looks valid
+    except Exception:
+        try: os.remove(tmp)
+        except OSError: pass
+        raise
     log_activity(c, f"Created backup {name}")
-    return name
+    return name, False
+def make_backup(c, user, label="manual"):
+    return make_backup_result(c, user, label)[0]
 def list_backups():
     out = []
-    for fn in sorted(os.listdir(BACKUP_DIR), reverse=True):
+    try:
+        names = os.listdir(BACKUP_DIR)
+    except OSError:
+        names = []
+    for fn in sorted(names, reverse=True):
         if fn.endswith(".zip"):
             p = os.path.join(BACKUP_DIR, fn)
-            out.append({"name": fn, "size": os.path.getsize(p),
+            if not os.path.isfile(p): continue
+            label, day = _backup_label_date(fn)
+            out.append({"name": fn, "size": os.path.getsize(p), "label": label,
+                        "date": f"{day[:4]}-{day[4:6]}-{day[6:]}" if day else "",
                         "modified": datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M")})
     return out
+def backup_summary(backups=None):
+    """Total size + a plain warning when backups pass 2 GB or same-day
+    auto/before-organize duplicates are wasting space."""
+    backups = list_backups() if backups is None else backups
+    total = sum(int(b.get("size") or 0) for b in backups)
+    groups = {}
+    for b in backups:
+        label, day = _backup_label_date(b.get("name") or "")
+        if label in BACKUP_DEDUPE_LABELS and day:
+            groups[(label, day)] = groups.get((label, day), 0) + 1
+    duplicates = sum(n - 1 for n in groups.values() if n > 1)
+    warnings = []
+    if total > 2 * 1024 ** 3:
+        warnings.append(f"Backups are using {total / 1024 ** 3:.1f} GB. "
+                        "Delete old backups you do not need.")
+    if duplicates:
+        warnings.append(f"{duplicates} duplicate same-day backup(s) found. "
+                        "One backup per day is enough; old duplicates can be deleted.")
+    return {"total_size": total, "warning": " ".join(warnings),
+            "duplicate_count": duplicates}
+def _prune_auto_backups(keep=7):
+    """Auto backups only: keep the newest per day, then the newest 7 total.
+    Manual / before-organize / before-restore backups are never pruned."""
+    autos = []
+    try:
+        names = os.listdir(BACKUP_DIR)
+    except OSError:
+        return []
+    for fn in names:
+        label, day = _backup_label_date(fn)
+        if label != "auto": continue
+        p = os.path.join(BACKUP_DIR, fn)
+        if os.path.isfile(p):
+            autos.append((day, os.path.getmtime(p), fn))
+    autos.sort(reverse=True)  # newest day first, then newest file that day
+    seen_days, keep_names = set(), []
+    for day, _mtime, fn in autos:
+        if day in seen_days: continue
+        seen_days.add(day); keep_names.append(fn)
+    keep_names = set(keep_names[:keep])
+    removed = []
+    for _day, _mtime, fn in autos:
+        if fn not in keep_names:
+            try:
+                os.remove(os.path.join(BACKUP_DIR, fn)); removed.append(fn)
+            except OSError:
+                pass
+    return removed
 def maybe_auto_backup(c, user=None):
     s = get_settings(c)
     if s.get("auto_backup_enabled") != "1": return None
     today = kabul_today()
-    if s.get("auto_backup_last_date") == today: return None
     try:
+        _prune_auto_backups()  # clean same-day duplicates even if today's exists
+        if s.get("auto_backup_last_date") == today: return None
         name = make_backup(c, user, "auto")
         set_setting(c, "auto_backup_last_date", today); set_setting(c, "auto_backup_last_file", name)
-        autos = [b for b in list_backups() if "-auto-" in b["name"]]
-        for old in autos[30:]:
-            try: os.remove(os.path.join(BACKUP_DIR, old["name"]))
-            except OSError: pass
+        _prune_auto_backups()
         c.commit(); return name
     except Exception:
         return None
@@ -2403,6 +3209,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/metadata/search":
             return self.send_json(metadata_search(c, (q.get("title") or [""])[0],
                 (q.get("author") or [""])[0], (q.get("isbn") or [""])[0]))
+        if path == "/api/organize/preview" and method == "POST":
+            try: bid = int(data.get("id"))
+            except Exception: raise ApiError(400, "Choose a book to organize.")
+            return self.send_json({"plan": organize_preview(c, bid)})
+        if path == "/api/organize/apply" and method == "POST":
+            plan = data.get("plan") or {}
+            try: bid = int(data.get("id") or plan.get("id"))
+            except Exception: raise ApiError(400, "Choose a book to organize.")
+            return self.send_json(organize_apply(c, bid, plan))
         if path == "/api/dictionary":
             return self.send_json({"entry": dictionary_lookup(c, (q.get("word") or [""])[0])})
         if path == "/api/notes/vocabulary" and method == "POST":
@@ -2456,11 +3271,19 @@ class Handler(BaseHTTPRequestHandler):
             payload = data.get("transfer") or data
             return self.send_json(transfer_import(c, payload))
         if path == "/api/backup/create" and method == "POST":
-            return self.send_json({"name": make_backup(c, user), "backups": list_backups()})
+            label = str(data.get("label") or "manual").strip().lower()
+            if label not in BACKUP_LABELS:
+                raise ApiError(400, "Unknown backup type.")
+            name, reused = make_backup_result(c, user, label)
+            backups = list_backups()
+            return self.send_json({"name": name, "reused": reused, "backups": backups,
+                                   **backup_summary(backups)})
         if path == "/api/backup/list":
             s = get_settings(c)
-            return self.send_json({"backups": list_backups(), "auto_enabled": s.get("auto_backup_enabled")=="1",
-                                   "auto_last": s.get("auto_backup_last_file","")})
+            backups = list_backups()
+            return self.send_json({"backups": backups, "auto_enabled": s.get("auto_backup_enabled")=="1",
+                                   "auto_last": s.get("auto_backup_last_file",""),
+                                   **backup_summary(backups)})
         if path == "/api/backup/restore" and method == "POST":
             safety = restore_backup(c, user, data.get("name"))
             return self.send_json({"ok": True, "safety": safety})

@@ -125,5 +125,5 @@
     "start": "electron .",
     "sync-app": "node scripts/sync-app.js"
   },
-  "version": "1.6.6"
+  "version": "1.6.7"
 }
