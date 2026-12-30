@@ -2390,7 +2390,7 @@ function vSettings(){
     your correct fields stay, and nothing is deleted.</p>
     <button class="btn" onclick="openAutoOrganize()">✨ Auto-Organize All Books</button></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
-    <p class="muted" style="line-height:1.65">Tap any word while reading: meaning in <b>English, پښتو and اردو</b>,
+    <p class="muted" style="line-height:1.65">Tap any word while reading — English, پښتو or اردو: meaning in <b>English, پښتو and اردو</b>,
     with <b>150,000 words</b> and all word forms inside the app — <b>no internet and no API key needed</b>.
     Use <b>🔊 Speak</b> to hear the word.</p></div>
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Sign-in</h3>
@@ -2606,7 +2606,7 @@ async function shareBook(id){
    Touch-first: one tap works in PDF (text layer), ePUB and TXT (chapter text),
    including 1-2 letter words (a, I, is, am, of, to...). Double-click / double-tap
    with a selected short phrase still looks the phrase up. */
-const WORD_CHAR=/[A-Za-z'’-]/;
+const WORD_CHAR=/[A-Za-z'’\u0600-\u06FF\u200c-]/;
 function wordFromText(text,i){
   if(!text)return "";
   i=Math.max(0,Math.min(i,text.length));
@@ -2658,7 +2658,7 @@ function captureSentence(word){
   return dictSentence;
 }
 function speakWord(){
-  const word=(dictEntry&&dictEntry.word)||"";
+  const word=(dictEntry&&(dictEntry.english_word||dictEntry.word))||"";
   if(!word)return;
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
     toast("Voice is not available on this device.");return;
@@ -2694,7 +2694,7 @@ function wireDictSwipe(pop){
 let dictEntry=null, dictSeq=0;
 async function lookupWord(word){
   word=(word||"").replace(/[’]/g,"'").trim();
-  if(!/^[A-Za-z](?:[A-Za-z0-9' ,.!?/-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
+  if(!/^[A-Za-z\u0600-\u06FF](?:[A-Za-z0-9\u0600-\u06FF' ,.!?/\u200c-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
   closeDict();
   const seq=++dictSeq;
   const backdrop=document.createElement("div");

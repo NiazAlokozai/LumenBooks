@@ -569,8 +569,80 @@ async function offlineEntry(word){
     for(const cand of [word+suf,word.endsWith("e")?word.slice(0,-1)+suf:null])
       if(cand&&g[cand])return formEntry(word,cand,"family",null,g);
   return fallbackEntry(word,g,forms)}
+/* ---------- reverse dictionary: Pashto/Urdu -> English ----------
+   Built lazily on the first Arabic-script lookup, then kept in memory.
+   Whole glosses and their ،,;/ segments rank as exact matches; single
+   tokens inside a gloss rank lower. Within a rank the shorter English
+   word wins (then the shorter definition, then Pashto before Urdu). */
+let reverseIndexCache=null;
+const AR_SPECIAL=/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u064A\u0643]/,
+  AR_SPECIAL_G=/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u064A\u0643]/g,
+  AR_EDGE=".,;:!?؟۔،؛\"'«»()[]{}<>\\/\\|_-";
+function stripArabicEdges(t){
+  let a=0,b=t.length;
+  while(a<b&&(t[a]===" "||AR_EDGE.includes(t[a])))a++;
+  while(b>a&&(t[b-1]===" "||AR_EDGE.includes(t[b-1])))b--;
+  return a||b<t.length?t.slice(a,b):t}
+function normalizeArabic(s){
+  let t=String(s||"");
+  if(AR_SPECIAL.test(t))
+    t=t.replace(AR_SPECIAL_G,c=>c==="\u064A"?"\u06CC":c==="\u0643"?"\u06A9":"");
+  if(/[\t\n\r]| {2}/.test(t))t=t.replace(/\s+/g," ");
+  return stripArabicEdges(t)}
+function reverseIndex(g){
+  if(reverseIndexCache)return reverseIndexCache;
+  const idx=new Map();
+  const add=(key,english,lang,pri,entry)=>{
+    if(!key||key.length>60||!/[\u0600-\u06FF]/.test(key))return;
+    const old=idx.get(key);
+    if(old){
+      if(pri>old.pri)return;
+      if(pri===old.pri){
+        if(english.length>old.english.length)return;
+        if(english.length===old.english.length){
+          const ad=(entry.en||"").length||1e9,bd=(old.entry.en||"").length||1e9;
+          if(ad>bd)return;
+          if(ad===bd){
+            if(lang!==old.lang){if(lang!=="ps")return}
+            else if(english>=old.english)return}}}}
+    idx.set(key,{english,lang,pri,entry})};
+  for(const english in g){
+    const entry=g[english];if(!entry)continue;
+    for(const lang of ["ps","ur"]){
+      const gloss=entry[lang];if(!gloss)continue;
+      const norm=normalizeArabic(gloss);if(!norm)continue;
+      add(norm,english,lang,0,entry);
+      if(/[،,;\/]/.test(norm))
+        for(const seg of norm.split(/[،,;\/]/))
+          add(stripArabicEdges(seg),english,lang,0,entry);
+      if(norm.includes(" "))
+        for(const tok of norm.split(" ")){
+          const key=stripArabicEdges(tok);
+          if(key.length>=2)add(key,english,lang,1,entry)}}}
+  reverseIndexCache=idx;return idx}
+async function reverseEntry(tapped){
+  const g=await glossary();
+  const hit=reverseIndex(g).get(normalizeArabic(tapped));
+  if(!hit)return {word:tapped,english_word:"",
+    en:`No English meaning found for “${tapped}” in the offline dictionary yet.`,
+    ps:"په آفلاین قاموس کې یې انګلیسي مانا ونه موندل شوه.",
+    ur:"آف لائن لغت میں اس کا انگریزی مطلب نہیں ملا۔",
+    phonetic:"",form_label:"Pashto / Urdu → English",example:"",
+    source:"glossary",reverse:true};
+  const e=hit.entry,gloss=(e.en||"").trim();
+  return {word:tapped,english_word:hit.english,
+    en:gloss?`${hit.english} — ${gloss}`:hit.english,
+    ps:e.ps||"",ur:e.ur||"",phonetic:e.phonetic||"",
+    form_label:hit.lang==="ps"?"Pashto → English":"Urdu → English",
+    example:e.ex||"",source:"glossary",reverse:true}}
 async function dictionaryLookup(wordIn){
   const rawIn=String(wordIn||"").trim(),proper=/^[A-Z][a-z]+$/.test(rawIn);
+  if(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(rawIn)){
+    const tapped=rawIn.replace(/\s+/g," ")
+      .replace(/^[\s.,;:!?؟۔،؛"'«»()\[\]{}<>\/\\|_-]+|[\s.,;:!?؟۔،؛"'«»()\[\]{}<>\/\\|_-]+$/g,"").trim();
+    if(!tapped||tapped.length>60||tapped.split(" ").length>6)
+      throw new ApiError(400,"Select one word or a short phrase first.");
+    return reverseEntry(tapped)}
   let word=rawIn.replace(/\s+/g," ").trim().toLowerCase().replace(/^['\- ]+|['\- ]+$/g,"");
   if(!word||word.length>60||word.split(" ").length>6)
     throw new ApiError(400,"Select one English word or a short phrase first.");

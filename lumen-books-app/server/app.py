@@ -1192,9 +1192,204 @@ def _offline_entry(word):
             if cand and cand in g:
                 return _form_entry(word, cand, "family")
     return _fallback_entry(word)
+# ---------- reverse dictionary: Pashto/Urdu -> English (offline) ----------
+# Built lazily on the first Pashto/Urdu tap, from the same offline glossary:
+# every ps/ur field is indexed whole, by segment (split on ،,;/ etc.) and by
+# token (lower priority), so tapping کتاب/اوبه/پانی finds book/water without
+# any internet. Verb glosses like مینه کول / محبت کرنا also index their noun
+# part (مینه / محبت). Ranking prefers exact matches over tokens, curated
+# core vocabulary over auto-generated/proper-name junk entries, the tapped
+# language's field, then the shorter English key.
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]")
+_PRESENTATION_RE = re.compile(r"[\ufb50-\ufdff\ufe70-\ufeff]")
+_REVERSE_INDEX = None
+_REVERSE_LOCK = threading.Lock()
+# One translate table: drop harakat, tatweel and ZWNJ/ZWJ; unify the Arabic
+# ي/ك/ه spellings with the Pashto/Urdu ی/ک/ہ used in the glossary.
+_REVERSE_TRANSLATE = {c: None for c in
+    list(range(0x064b, 0x0660)) + list(range(0x06d6, 0x06ee)) +
+    [0x0640, 0x0670, 0x200c, 0x200d]}
+_REVERSE_TRANSLATE.update({0x064a: 0x06cc, 0x0643: 0x06a9, 0x0647: 0x06c1,
+    0x0629: 0x06c1, 0x0649: 0x06cc, 0x0622: 0x0627, 0x0623: 0x0627,
+    0x0625: 0x0627, 0x0624: 0x0648, 0x0626: 0x06cc})
+_REVERSE_PUNCT = ".,،;؛:!?؟«»()[]{}<>\"'“”‘’|•·-–—/\\*_=+@#$%^&~`"
+_REVERSE_SEG_SPLIT = re.compile(r"[،,;؛/|•·\n]+")
+def _reverse_norm(s):
+    s = s or ""
+    if _PRESENTATION_RE.search(s):
+        s = unicodedata.normalize("NFKC", s)
+    s = s.translate(_REVERSE_TRANSLATE)
+    s = " ".join(s.split())
+    if s and (s[0] in _REVERSE_PUNCT or s[-1] in _REVERSE_PUNCT):
+        s = s.strip(_REVERSE_PUNCT + " ")
+    return s
+# Verb auxiliaries stripped from a gloss segment: مینه کول -> مینه (love),
+# محبت کرنا -> محبت (love). Function words are never indexed as tokens
+# (د/په/کا/کی inside a longer gloss must not hijack a tap), though they
+# still match when a whole gloss/segment is exactly that word.
+_REVERSE_AUX = {_reverse_norm(w) for w in
+    "کول کېدل شول کړل کوي کرنا کرے کرتا کرتی ہونا ہوتا دینا لینا".split()}
+_REVERSE_STOP = {_reverse_norm(w) for w in
+    "د په له او دی ده چې نه به هم کې تر پر لپاره سره کا کی کے ہے ہیں اور میں سے کو نے بھی یہ وہ تو یا ایک".split()}
+_PASHTO_CHARS = set("ښږړډټڼېځڅګۍ")
+_URDU_CHARS = set("ٹڈڑھےہ")
+def _reverse_core_tier(key, entry):
+    """0 = curated core vocabulary (templated learner examples), 1 = short
+    hand-written example, 2 = long real example, 3 = auto-generated /
+    proper-name / foreign-word junk entry (amor -> محبت, fauve -> پانی)
+    that must not outrank the real word."""
+    ex = entry.get("ex", "") or ""
+    if ex.startswith(("We learned about ", "Please ", "It was a ",
+                      "We need to ", "She did it ", "She spoke ",
+                      "We talked about the ", "I learned about the ")) \
+            or (ex.startswith("They ") and ex.endswith(" every day.")) \
+            or ex.endswith(" was easy to see."):
+        return 0
+    cap = key[:1].upper() + key[1:]
+    if ex in (f"The {key} is important.", f"It is {key}.", f"{cap} is here.") \
+            or ex.startswith(("The phrase ", f"{cap} means ")) \
+            or f"'{key}' means" in ex or f'"{key}" means' in ex \
+            or re.match(re.escape(cap) + r" is .+ in (Hindi|Spanish|French|German|Latin|Italian)\b", ex) \
+            or " is a name" in ex or " person's name" in ex \
+            or " woman's name" in ex or " man's name" in ex \
+            or " is a place mentioned" in ex or len(ex) > 110:
+        return 3
+    return 1 if len(ex) <= 30 else 2
+_REVERSE_JUNK_RE = re.compile(
+    r"\(born|\(died|Old Testament|astronomer"
+    r"|in (?:Spanish|French|German|Latin|Italian|Portuguese|Hindi)\b"
+    r"|\((?:1[0-9]{3}|20[0-9]{2})\)")
+def _reverse_junk(key, entry):
+    return 1 if (_REVERSE_JUNK_RE.search(entry.get("en", "") or "")
+                 or any(ch.isdigit() for ch in key)) else 0
+def _reverse_index():
+    global _REVERSE_INDEX
+    if _REVERSE_INDEX is not None:
+        return _REVERSE_INDEX
+    with _REVERSE_LOCK:
+        if _REVERSE_INDEX is not None:
+            return _REVERSE_INDEX
+        index = {}
+        def add(key, eng, lang_bit, sub):
+            # sub: 0 whole field, 1 auxiliary-stripped, 2 segment, 3 token
+            if key and not key.isascii():
+                index.setdefault(key, []).append((eng, sub * 2 + lang_bit))
+        for eng, entry in glossary().items():
+            if not isinstance(entry, dict):
+                continue
+            for lang_bit, lang in ((0, "ps"), (1, "ur")):
+                field = entry.get(lang) or ""
+                whole = _reverse_norm(field)
+                if whole:
+                    add(whole, eng, lang_bit, 0)
+                segs = _REVERSE_SEG_SPLIT.split(field)
+                for seg in segs:
+                    seg_n = whole if len(segs) == 1 else _reverse_norm(seg)
+                    if not seg_n:
+                        continue
+                    if seg_n != whole:
+                        add(seg_n, eng, lang_bit, 2)
+                    toks = [t.strip(_REVERSE_PUNCT) if t[0] in _REVERSE_PUNCT
+                            or t[-1] in _REVERSE_PUNCT else t
+                            for t in seg_n.split(" ")]
+                    toks = [t for t in toks if t]
+                    if len(toks) >= 2 and toks[-1] in _REVERSE_AUX:
+                        add(" ".join(toks[:-1]), eng, lang_bit, 1)
+                    if 2 <= len(toks) <= 6:
+                        for t in toks:
+                            if len(t) >= 2 and t not in _REVERSE_STOP and t != seg_n:
+                                add(t, eng, lang_bit, 3)
+        _REVERSE_INDEX = index
+        return index
+def _reverse_lookup(tapped):
+    g = glossary(); index = _reverse_index()
+    ps_chars = sum(ch in _PASHTO_CHARS for ch in tapped)
+    ur_chars = sum(ch in _URDU_CHARS for ch in tapped)
+    # Ambiguous script (کتاب، محبت) prefers the Pashto field: Afghan readers
+    # first, unless the matched entry only exists on the Urdu side.
+    pref_bit = 1 if ur_chars > ps_chars else 0
+    def candidates(query):
+        best = {}
+        for eng, code in index.get(query, []):
+            sub, lang_bit = divmod(code, 2)
+            cur = best.get(eng)
+            if cur is None or sub < cur[0]:
+                best[eng] = [sub, 1 << lang_bit]
+            elif sub == cur[0]:
+                cur[1] |= 1 << lang_bit
+        return best
+    query = _reverse_norm(tapped)
+    best = candidates(query)
+    if not best and " " in query:
+        # A selected phrase with no exact entry: fall back to its longest
+        # real word (زما کتاب -> کتاب -> book) rather than nothing.
+        for tok in sorted(query.split(" "), key=len, reverse=True):
+            tok = tok.strip(_REVERSE_PUNCT)
+            if len(tok) >= 2 and tok not in _REVERSE_STOP:
+                best = candidates(tok)
+                if best:
+                    break
+    if not best:
+        label = "Urdu → English" if pref_bit else "Pashto → English"
+        return {"word": tapped, "english_word": "", "base": "",
+                "en": "Not in offline dictionary yet. Check the spelling, "
+                      "or try the word in its basic form.",
+                "ps": "دا کلمه لا په افلاین قاموس کې نشته. املا وګورئ، یا کلمه په بنسټیز شکل کې وازمویئ.",
+                "ur": "یہ لفظ ابھی آف لائن لغت میں نہیں ہے۔ املا دیکھیں، یا لفظ کو بنیادی شکل میں آزمائیں۔",
+                "phonetic": "", "example": "", "form_label": label,
+                "source": "offline", "reverse": True}
+    if any(sub <= 2 for sub, _mask in best.values()):
+        best = {e: v for e, v in best.items() if v[0] <= 2}  # exact > token
+    tier_weight = (0, 0.5, 2.5, 3)
+    def rank(item):
+        eng, (sub, mask) = item
+        entry = g.get(eng) or {}
+        tier = _reverse_core_tier(eng, entry)
+        # Weighted exactness: whole(0) > auxiliary-stripped(1) > segment(2),
+        # but a core word's stripped form (مینه کول -> love) still beats a
+        # whole-field obscure entry (enamour/adored), and the tapped
+        # language's field beats the other language's (کلی village, not bud).
+        score = sub + tier_weight[tier] + (0 if mask & (1 << pref_bit) else 1)
+        ex = entry.get("ex", "") or ""
+        if sub == 0 and not query.endswith(("ل", "نا")) \
+                and (ex.startswith(("Please ", "We need to ", "She did it ",
+                                    "She spoke "))
+                     or (ex.startswith("They ") and ex.endswith(" every day."))):
+            # Verb entry with a bare noun gloss (wive -> ښځه). A tapped
+            # infinitive (خوړل، کھانا) is a real verb gloss: no penalty.
+            score += 1.5
+        if " " in eng:
+            score += 2    # phrase key (ground out -> ځمکه) below single words
+        return (1 if tier == 3 else 0,          # junk entries last
+                _reverse_junk(eng, entry),      # proper-name junk last
+                score, tier, len(eng), len(eng.split()), eng)
+    eng, (sub, mask) = min(best.items(), key=rank)
+    entry = g.get(eng) or {}
+    if ps_chars > ur_chars:
+        lang = "ps"
+    elif ur_chars > ps_chars:
+        lang = "ur"
+    elif mask == 0b10:
+        lang = "ur"
+    else:
+        lang = "ps"
+    gloss = entry.get("en", "")
+    return {"word": tapped, "english_word": eng, "base": eng,
+            "en": f"{eng} — {gloss}" if gloss else eng,
+            "ps": entry.get("ps", ""), "ur": entry.get("ur", ""),
+            "phonetic": entry.get("phonetic", ""),
+            "example": entry.get("ex", ""),
+            "form_label": "Pashto → English" if lang == "ps" else "Urdu → English",
+            "source": "glossary", "reverse": True}
 def dictionary_lookup(c, word):
     # One word by click, or a short phrase by selecting text in the reader.
     _raw = (word or "").strip()
+    if _ARABIC_RE.search(_raw):
+        # Pashto/Urdu tap: reverse lookup in the offline glossary.
+        tapped = re.sub(r"\s+", " ", _raw).strip(_REVERSE_PUNCT + " ").strip()
+        if not tapped or len(tapped) > 60 or len(tapped.split()) > 6:
+            raise ApiError(400, "Select one Pashto or Urdu word or a short phrase first.")
+        return _reverse_lookup(tapped)
     _proper = bool(re.match(r"^[A-Z][a-z]+$", _raw))
     word = re.sub(r"\s+", " ", _raw.lower()).strip("'- ")
     if not word or len(word) > 60 or len(word.split()) > 6:

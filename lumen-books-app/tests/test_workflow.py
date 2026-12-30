@@ -272,6 +272,30 @@ def main():
             check("dictionary unknown honest", False)
         except Exception:
             check("dictionary unknown honest", True)
+        # reverse dictionary: Pashto/Urdu tap -> English, offline glossary
+        def rev(_w):
+            return req("/api/dictionary?word=" + urllib.parse.quote(_w))["entry"]
+        for _w, _eng, _label in [("کتاب", "book", "Pashto → English"),
+                                 ("اوبه", "water", "Pashto → English"),
+                                 ("پانی", "water", "Urdu → English"),
+                                 ("ښوونځی", "school", "Pashto → English"),
+                                 ("محبت", "love", "Urdu → English"),
+                                 ("مینه", "love", "Pashto → English"),
+                                 ("كتاب", "book", "Pashto → English"),
+                                 ("کِتاب", "book", "Pashto → English")]:
+            _e = rev(_w)
+            check(f"reverse {_w}->{_eng}",
+                  _e.get("english_word") == _eng and _e.get("reverse") is True
+                  and _e.get("source") == "glossary"
+                  and _e.get("form_label") == _label
+                  and _e["en"].startswith(_eng + " — ")
+                  and bool(_e["ps"]) and bool(_e["ur"]) and bool(_e["example"]),
+                  str(_e))
+        _e = rev("ښښښ")
+        check("reverse unknown honest",
+              _e.get("english_word") == "" and _e.get("reverse") is True
+              and _e["en"].startswith("Not in offline dictionary yet")
+              and bool(_e["ps"]) and bool(_e["ur"]), str(_e))
         # --- backup really contains data + size display ---
         bk3 = req("/api/backup/create", {})
         zpath = os.path.join(app, "backups", bk3["name"])
