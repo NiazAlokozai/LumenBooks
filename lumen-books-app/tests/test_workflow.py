@@ -556,6 +556,14 @@ def main():
             check("sniff aac-as-mp3", mod.sniff_audio(b"\xff\xf1\x50\x80")[0] == "aac")
             check("sniff amr", mod.sniff_audio(b"#!AMR\n")[0] == "amr")
             check("sniff mp3 frame", mod.sniff_audio(b"\xff\xfb\x90\x00")[0] == "mp3")
+            # renamed files: bytes win over extension, ID3 can hide MP4
+            _id3mp4 = b"ID3\x03\x00\x00\x00\x00\x00\x0a" + b"\x00"*10 + b"\x00\x00\x00\x18ftypM4A "
+            check("sniff id3+mp4 not mp3", mod.sniff_audio(_id3mp4)[0] == "m4a", str(mod.sniff_audio(_id3mp4)))
+            _hindi = "013 आप सबका ख़याल रखते हैं, अपना क्यों नहीं The Power of Self-Love"
+            check("hindi title marks preserved", mod.safe_name(_hindi + ".mp3").startswith(_hindi.replace(",", "_")),
+                  mod.safe_name(_hindi + ".mp3"))
+            check("hindi clean title exact", mod.clean_title_from_filename(_hindi + ".m4a") == _hindi.replace("Self-Love","Self Love"),
+                  mod.clean_title_from_filename(_hindi + ".m4a"))
             # offline library candidate merges with online, fills + cover/shelf
             _mc.execute("INSERT INTO books(title,author,format,file_name,stored_name,cover_name) VALUES(?,?,?,?,?,?)",
                         ("The Psychology of Money", "", "pdf", "pom.pdf", "x.pdf", "cover_x.jpg"))

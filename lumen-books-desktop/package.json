@@ -16,6 +16,14 @@
         ],
         "from": "app-payload",
         "to": "app"
+      },
+      {
+        "from": "ffmpeg",
+        "to": "ffmpeg",
+        "filter": [
+          "ffmpeg.exe",
+          "LICENSE*"
+        ]
       }
     ],
     "files": [
@@ -117,5 +125,5 @@
     "start": "electron .",
     "sync-app": "node scripts/sync-app.js"
   },
-  "version": "1.6.5"
+  "version": "1.6.6"
 }

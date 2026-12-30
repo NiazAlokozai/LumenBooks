@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.2.4", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.2.6", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm"];
 const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm","wma"];
 const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
@@ -22,7 +22,11 @@ function normalizeSearchTitle(s){let t=cleanMetaText(s);
 function sniffAudio(raw){
   if(!raw||!raw.length)return null;
   const ascii=(a,b)=>String.fromCharCode(...raw.slice(a,b));
-  if(ascii(0,3)==="ID3")return {ext:"mp3",mime:"audio/mpeg",label:"MP3"};
+  if(ascii(0,3)==="ID3"&&raw.length>10){
+    const sz=((raw[6]&0x7f)<<21)|((raw[7]&0x7f)<<14)|((raw[8]&0x7f)<<7)|(raw[9]&0x7f);
+    const off=10+sz+((raw[5]&0x10)?10:0);
+    if(off>10&&off<raw.length){const inner=sniffAudio(raw.slice(off,off+128));if(inner)return inner}
+    return {ext:"mp3",mime:"audio/mpeg",label:"MP3"}}
   if(ascii(0,4)==="RIFF"&&ascii(8,12)==="WAVE")return {ext:"wav",mime:"audio/wav",label:"WAV"};
   if(ascii(4,8)==="ftyp")return {ext:ascii(8,11)==="M4B"?"m4b":"m4a",mime:"audio/mp4",label:"M4A/M4B (AAC in MP4)"};
   if(ascii(0,4)==="OggS")return {ext:"ogg",mime:"audio/ogg",label:"OGG"};
@@ -309,7 +313,7 @@ async function importBookResult(item,fast){
       meta=pdfMeta(raw);pages=pdfPageCount(raw)}
   }catch(e){if(e instanceof ApiError)throw e;meta=meta||{}}
   let realExt=ext;
-  if(AUDIO_EXTS.includes(ext)){const sn=sniffAudio(raw.slice(0,128));if(sn)realExt=sn.ext}
+  if(AUDIO_EXTS.includes(ext)){const sn=sniffAudio(raw.slice(0,262144));if(sn)realExt=sn.ext}
   meta=Object.fromEntries(Object.entries(meta||{}).map(([k,v])=>[k,cleanMetaText(v)]));
   const title=(meta.title||"").trim()||cleanTitle(name);
   const book={title,author:meta.author||"",publisher:meta.publisher||"",year:meta.year||"",
@@ -324,7 +328,7 @@ async function importBookResult(item,fast){
     book.shelf_ids=[_sh.id];
   }
   const id=await put("books",book);
-  await put("files",{id,bytes:raw,mime:(sniffAudio(raw.slice(0,128))||{}).mime||mimeFor(realExt)});
+  await put("files",{id,bytes:raw,mime:(sniffAudio(raw.slice(0,262144))||{}).mime||mimeFor(realExt)});
   if(cover)await put("covers",{id,bytes:cover.bytes,mime:cover.mime});
   await logActivity(`Imported “${title}”`);
   return {id,duplicate:false}}
@@ -339,7 +343,7 @@ async function readContent(book){
   if(book.format==="txt")return {kind:"chapters",
     chapters:chaptersFromText(new TextDecoder().decode(raw))};
   if(book.format==="pdf")return {kind:"pdf",pages:book.pages,text:(book.content_text||"").slice(0,200000)};
-  if(AUDIO_EXTS.includes(book.format)){const sn=sniffAudio(raw.slice(0,128));
+  if(AUDIO_EXTS.includes(book.format)){const sn=sniffAudio(raw.slice(0,262144));
     return {kind:"audio",format:sn?sn.ext:book.format,mime:sn?sn.mime:"",detected:sn?sn.label:""}}
   return {kind:"unsupported",message:"MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}}
 const FREE_QUOTE_TITLES=new Set(["Aesop's Fables","The Wonderful Wizard of Oz","Alice's Adventures in Wonderland","A Christmas Carol","The Time Machine","Treasure Island","The Adventures of Sherlock Holmes","Pride and Prejudice"]);
@@ -954,7 +958,7 @@ async function handleApi(path,method,body,headers,query){
     if(!action&&method==="GET")return {book:await bookDict(book)};
     if(action==="file"||action==="download"){
       const f=await getOne("files",bid);if(!f)throw new ApiError(404,"Book file is missing.");
-      const _sn=sniffAudio((f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes)).slice(0,128));
+      const _sn=sniffAudio((f.bytes instanceof Uint8Array?f.bytes:new Uint8Array(f.bytes)).slice(0,262144));
       if(_sn&&AUDIO_EXTS.includes(book.format)&&_sn.ext!==book.format){book.format=_sn.ext;await put("books",book)}
       return new Response(f.bytes,{headers:{"Content-Type":(_sn&&_sn.mime)||mimeFor(book.format,f.mime),
         "Accept-Ranges":"bytes"}})}

@@ -41,6 +41,18 @@ jobs:
         working-directory: ${{ env.DESKTOP_DIR }}
         run: node scripts/fetch-python.js
 
+      - name: Fetch ffmpeg (M4A/AAC -> MP3 transcoding; Electron has no AAC codec)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-extract
+          New-Item -ItemType Directory -Force -Path "$env:DESKTOP_DIR/ffmpeg" | Out-Null
+          $exe = Get-ChildItem -Recurse ffmpeg-extract -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $exe.FullName "$env:DESKTOP_DIR/ffmpeg/ffmpeg.exe"
+          $lic = Get-ChildItem -Recurse ffmpeg-extract -Filter LICENSE | Select-Object -First 1
+          if ($lic) { Copy-Item $lic.FullName "$env:DESKTOP_DIR/ffmpeg/LICENSE-ffmpeg.txt" }
+          & "$env:DESKTOP_DIR/ffmpeg/ffmpeg.exe" -version | Select-Object -First 1
+
       - name: Build NSIS installer
         working-directory: ${{ env.DESKTOP_DIR }}
         run: npx electron-builder --win nsis --publish never

@@ -4,7 +4,7 @@ Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
 import argparse, base64, hashlib, html, io, json, os, re, secrets, shutil, sqlite3
-import gzip, struct, sys, threading, webbrowser, zipfile, zlib
+import gzip, struct, subprocess, sys, threading, unicodedata, webbrowser, zipfile, zlib
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,7 +25,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.5"
+VERSION = "1.6.6"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -125,7 +125,12 @@ class ApiError(Exception):
     def __init__(self, code, msg): self.code, self.msg = code, msg
 def log_activity(c, text): c.execute("INSERT INTO activity(text,created_at) VALUES(?,?)", (text, now_iso()))
 def safe_name(name, fallback="book"):
-    name = re.sub(r"[^\w\-. ]+", "_", os.path.basename(name or ""), flags=re.UNICODE).strip(" .")
+    # Keep Unicode combining marks (Devanagari vowel signs/nukta, Arabic
+    # harakat): \\w alone strips them and breaks Hindi titles.
+    base = os.path.basename(name or "")
+    name = "".join(ch if (ch.isalnum() or ch in "-. _\u200c\u200d"
+                          or unicodedata.category(ch).startswith("M")) else "_"
+                   for ch in base).strip(" .")
     return name or fallback
 def clean_meta_text(s):
     """Repair garbled metadata: UTF-16 decoded as UTF-8 leaves \ufffd or
@@ -176,7 +181,16 @@ def sniff_audio(raw):
     Urdu audiobooks are often AAC/MP4 or AMR renamed .mp3 — serving those
     as audio/mpeg gives 'element has no supported sources'."""
     if not raw: return None
-    if raw[:3] == b"ID3": return ("mp3", "audio/mpeg", "MP3")
+    if raw[:3] == b"ID3" and len(raw) > 10:
+        # An ID3 tag can sit in front of MP4/AAC too (cover embedding tools
+        # do this). Skip the tag and sniff the real payload; only fall back
+        # to MP3 when the payload is not recognisable.
+        _sz = ((raw[6] & 0x7f) << 21) | ((raw[7] & 0x7f) << 14) | ((raw[8] & 0x7f) << 7) | (raw[9] & 0x7f)
+        _off = 10 + _sz + (10 if raw[5] & 0x10 else 0)
+        if 10 < _off < len(raw):
+            _inner = sniff_audio(raw[_off:_off + 128])
+            if _inner: return _inner
+        return ("mp3", "audio/mpeg", "MP3")
     if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE": return ("wav", "audio/wav", "WAV")
     if raw[4:8] == b"ftyp":
         brand = raw[8:12].decode("latin-1", "ignore")
@@ -207,6 +221,45 @@ def detect_mime(raw, file_name="", stored=""):
       ".gif":"image/gif",".webp":"image/webp",".epub":"application/epub+zip",".mp3":"audio/mpeg",".aac":"audio/aac",".flac":"audio/flac",".amr":"audio/amr",".webm":"audio/webm",".wma":"audio/x-ms-wma",".m4a":"audio/mp4",".m4b":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",
       ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ".mobi":"application/x-mobipocket-ebook",".azw3":"application/vnd.amazon.ebook"}.get(ext, stored or "application/octet-stream")
+
+
+# Electron/Chromium builds ship without the proprietary AAC codec, so a real
+# M4A/AAC file reports "no supported sources" on Windows even with the right
+# MIME type. When ffmpeg is bundled (Windows installer) or on PATH, transcode
+# AAC-family audio to MP3 once and cache it beside the original.
+_TRANSCODE_EXTS = ("m4a", "m4b", "aac", "wma", "amr")
+def _ffmpeg_path():
+    env = os.environ.get("AFGHAN_READER_FFMPEG")
+    if env and os.path.isfile(env): return env
+    for cand in (os.path.join(ROOT, "ffmpeg", "ffmpeg.exe"),
+                 os.path.join(ROOT, "ffmpeg", "ffmpeg"),
+                 os.path.join(os.path.dirname(ROOT), "ffmpeg", "ffmpeg.exe"),
+                 os.path.join(ROOT, "..", "ffmpeg", "ffmpeg.exe")):
+        cand = os.path.normpath(cand)
+        if os.path.isfile(cand): return cand
+    return shutil.which("ffmpeg")
+def playable_audio_path(fp, sniff):
+    """(path, mime) the player can actually decode. Original file unless it
+    is AAC-family and ffmpeg can make a cached MP3 copy."""
+    if not sniff or sniff[0] not in _TRANSCODE_EXTS:
+        return fp, (sniff[1] if sniff else "")
+    cache = fp + ".play.mp3"
+    if os.path.isfile(cache) and os.path.getsize(cache) > 1024:
+        return cache, "audio/mpeg"
+    ff = _ffmpeg_path()
+    if not ff: return fp, sniff[1]
+    tmp = cache + ".tmp.mp3"
+    try:
+        r = subprocess.run([ff, "-y", "-v", "error", "-i", fp, "-vn",
+                            "-codec:a", "libmp3lame", "-q:a", "4", tmp],
+                           timeout=600, capture_output=True)
+        if r.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 1024:
+            os.replace(tmp, cache); return cache, "audio/mpeg"
+    except Exception:
+        pass
+    try: os.remove(tmp)
+    except Exception: pass
+    return fp, sniff[1]
 
 # ---------- text / metadata extraction ----------
 def clean_title_from_filename(fn):
@@ -1319,7 +1372,7 @@ def import_book_result(c, user, item, fast=False):
                 meta, content = pdf_info_text(raw); pages = pdf_page_count(raw)
                 cover = pdf_embedded_cover(raw)
         elif ext in AUDIO_EXTS:
-            sniff = sniff_audio(raw[:128])
+            sniff = sniff_audio(raw[:262144])
             if sniff:
                 ext = sniff[0]  # real container wins over the filename
                 meta = id3_meta(raw) if sniff[0] == "mp3" else {}
@@ -1366,9 +1419,10 @@ def read_book_content(c, r):
     if r["format"] == "pdf":
         return {"kind": "pdf", "pages": r["pages"], "text": (r["content_text"] or "")[:200000]}
     if r["format"] in AUDIO_EXTS:
-        sniff = sniff_audio(raw[:128])
+        sniff = sniff_audio(raw[:262144])
         return {"kind": "audio", "format": sniff[0] if sniff else r["format"],
-                "mime": sniff[1] if sniff else "", "detected": sniff[2] if sniff else ""}
+                "mime": ("audio/mpeg" if sniff and sniff[0] in _TRANSCODE_EXTS and _ffmpeg_path() else sniff[1] if sniff else ""),
+                "detected": sniff[2] if sniff else ""}
     return {"kind": "unsupported", "message": "MOBI/AZW3 is stored safely in your library, but this app cannot render it yet. Convert it to EPUB or PDF (for example with Calibre) and import that copy to read here."}
 def id3_meta(raw):
     """Best-effort MP3 ID3v2 title/artist/album. Filename is the fallback."""
@@ -2020,6 +2074,14 @@ def parse_pages(spec, total):
     if not pages: raise ApiError(400, "Choose valid pages, for example 1-3,5.")
     return pages
 
+
+def content_disposition(disp, filename):
+    """ASCII fallback + RFC 5987 UTF-8 name: raw Hindi/Pashto in a header
+    breaks the response (headers are latin-1)."""
+    name = safe_name(filename or "file")
+    ascii_name = name.encode("ascii", "ignore").decode().strip(" .") or "file"
+    return f"{disp}; filename=\"{ascii_name}\"; filename*=UTF-8''{urlquote(name)}"
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -2032,7 +2094,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         if filename:
             disp = "inline" if inline else "attachment"
-            self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
+            self.send_header("Content-Disposition", content_disposition(disp, filename))
         self.end_headers(); self.wfile.write(raw)
     def send_file(self, fp, mime, filename=None, inline=True):
         """Stream a library file with HTTP Range support so audiobooks (and
@@ -2060,7 +2122,7 @@ class Handler(BaseHTTPRequestHandler):
         if code == 206: self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         if filename:
             disp = "inline" if inline else "attachment"
-            self.send_header("Content-Disposition", f'{disp}; filename="{safe_name(filename)}"')
+            self.send_header("Content-Disposition", content_disposition(disp, filename))
         self.end_headers()
         if getattr(self, "command", "") == "HEAD" or not length: return
         with open(fp, "rb") as fh:
@@ -2121,7 +2183,12 @@ class Handler(BaseHTTPRequestHandler):
             stream = getattr(self, "_pending_stream", None)
             if stream:
                 self._pending_stream = None
-                self.send_file(*stream)
+                fp, mime, fname, inline = stream[:4]
+                sniff = stream[4] if len(stream) > 4 else None
+                if sniff:
+                    fp, pmime = playable_audio_path(fp, sniff)
+                    if pmime: mime = pmime
+                self.send_file(fp, mime, fname, inline)
         except ApiError as e: self.send_json({"error": e.msg}, e.code)
         except BrokenPipeError: pass
         except Exception as e: self.send_json({"error": f"Something went wrong: {e}"}, 500)
@@ -2234,11 +2301,13 @@ class Handler(BaseHTTPRequestHandler):
             if action in ("file", "download"):
                 fp = book_file_path(r)
                 if not os.path.exists(fp): raise ApiError(404, "Book file is missing from the library folder.")
-                with open(fp, "rb") as fh: head = fh.read(128)
+                with open(fp, "rb") as fh: head = fh.read(262144)
                 sniff = sniff_audio(head)
                 if sniff and r["format"] in AUDIO_EXTS and sniff[0] != r["format"]:
                     c.execute("UPDATE books SET format=? WHERE id=?", (sniff[0], bid)); c.commit()
-                self._pending_stream = (fp, detect_mime(head, r["file_name"]), r["file_name"], action == "file")
+                # Transcode (if needed) happens after the DB lock is released.
+                self._pending_stream = (fp, detect_mime(head, r["file_name"]), r["file_name"], action == "file",
+                                        sniff if action == "file" else None)
                 return
             if action == "cover":
                 if not r["cover_name"]: raise ApiError(404, "No cover image.")
