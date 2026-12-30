@@ -62,6 +62,26 @@ function payloadDir() {
 
 function runtimeDir() { return path.join(app.getPath('userData'), 'app-runtime'); }
 
+function llamaServerExe() {
+  // Offline AI engine (llama.cpp), bundled as extraResources llama/.
+  // The Qwen3 model weights are not bundled; the backend downloads them
+  // only when the user taps Download in Settings.
+  if (process.env.LUMEN_LLAMA_SERVER) return process.env.LUMEN_LLAMA_SERVER;
+  const names = isWin ? ['llama-server.exe'] : ['llama-server', 'llama-server.exe'];
+  const dirs = [
+    app.isPackaged ? path.join(process.resourcesPath, 'llama') : null,
+    path.join(__dirname, '..', 'llama'),            // dev: scripts/fetch-llama.js
+    path.join(__dirname, '..', '..', 'llama')
+  ].filter(Boolean);
+  for (const dir of dirs) {
+    for (const name of names) {
+      const exe = path.join(dir, name);
+      if (fs.existsSync(exe)) return exe;
+    }
+  }
+  return '';
+}
+
 function pythonExe() {
   if (process.env.LUMEN_PYTHON) return process.env.LUMEN_PYTHON;
   const bundled = isWin ? [
@@ -170,7 +190,8 @@ async function startBackend() {
       // Harmless today; honoured if app.py gains env support (same paths).
       LUMEN_DATA_DIR: path.join(staged, 'data'),
       LUMEN_BACKUP_DIR: path.join(staged, 'backups'),
-      LUMEN_STATIC_DIR: path.join(staged, 'static')
+      LUMEN_STATIC_DIR: path.join(staged, 'static'),
+      ...(llamaServerExe() ? { LUMEN_LLAMA_SERVER: llamaServerExe() } : {})
     }
   });
   backend.stdout.pipe(log, { end: false });

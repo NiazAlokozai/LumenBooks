@@ -5,7 +5,7 @@
    same premium UI runs fully offline inside the Android app. Books, notes,
    settings and the 20,007-word glossary + 81,390 word forms live on the phone only. */
 (function(){
-const VERSION="1.2.7", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
+const VERSION="1.2.9", APP_NAME="Afghan Reader", DEVELOPER="Niaz Ur Rehman Alokozai";
 const FORMATS=["pdf","epub","txt","docx","mobi","azw3","mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm"];
 const AUDIO_EXTS=["mp3","m4a","m4b","ogg","wav","aac","flac","amr","webm","wma"];
 const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
@@ -1921,6 +1921,7 @@ function summaryNormMode(m){
   m=String(m||"extractive").toLowerCase().replace(/[\s-]+/g,"_");
   if(["ai","ai_online","online","gemini","openai"].includes(m))return "ai";
   if(["local","local_ai","ollama","lm_studio","lmstudio"].includes(m))return "local";
+  if(["offline_ai","offline","on_device","ondevice","qwen","llama"].includes(m))return "offline-ai";
   return "extractive";
 }
 let summaryTextCache={id:0,text:"",segments:[],wordCount:0};
@@ -1950,8 +1951,8 @@ async function summaryBookText(book){
 function summaryChunkRanges(text,mode){
   /* AI online: fewer, bigger parts (cost). Local: smaller parts (RAM).
      Extractive: many small parts so progress moves and notes stay long. */
-  const target=mode==="ai"?14000:mode==="local"?6000:9000;
-  const maxChunks=mode==="ai"?20:mode==="local"?30:40;
+  const target=mode==="ai"?14000:mode==="local"?6000:mode==="offline-ai"?3500:9000;
+  const maxChunks=mode==="ai"?20:mode==="local"?30:mode==="offline-ai"?40:40;
   const size=Math.max(target,Math.ceil(text.length/maxChunks));
   const ranges=[];let start=0;
   while(start<text.length){
@@ -2007,7 +2008,13 @@ async function summaryJobStart(book,modeIn,restart){
   const {text,wordCount}=await summaryBookText(book);
   if(wordCount<25)throw new ApiError(400,
     "No readable text was found in this book (it may be a scanned/picture PDF or an unsupported format), so no honest summary can be made. Import an EPUB, TXT or text-PDF copy.");
-  if(mode!=="extractive"){
+  if(mode==="offline-ai"){
+    const st=await offlineAiStatus();
+    if(!st.available)throw new ApiError(400,st.error||
+      "Offline AI is not available in this build.");
+    if(!st.ready)throw new ApiError(400,
+      "Offline AI model is not downloaded yet. Download it in Settings first (one time, about 462 MB), or choose Offline extractive.");
+  }else if(mode!=="extractive"){
     const cfg=await aiConfig();
     if(mode==="ai"&&cfg.provider==="local")
       throw new ApiError(400,"Your Settings provider is Local — choose “Local AI”, or change the provider in Settings.");
@@ -2017,7 +2024,7 @@ async function summaryJobStart(book,modeIn,restart){
     if(mode==="ai"&&!cfg.api_key)throw new ApiError(400,"No API key saved. Add it in Settings → AI for Book Summaries, or use Offline extractive.");
   }
   const ranges=summaryChunkRanges(text,mode);
-  const combine=(mode!=="extractive"&&ranges.length>1)?1:0;
+  const combine=(mode!=="extractive"&&ranges.length>1)?1:0; /* offline-ai too */
   const job={kind:"summary",book_id:book.id,mode,status:"running",
     total:ranges.length+combine,done:0,failed:0,next_index:0,
     chunk_ranges:ranges,partials:[],current_title:book.title||"",
@@ -2052,6 +2059,8 @@ async function summaryAssemble(book,job){
     const cfg=await aiConfig();
     note=job.mode==="ai"
       ?`Made with AI online (${cfg.provider}, model ${cfg.model}). The book's text was sent in parts to your provider. AI can make mistakes — check important ideas in the book itself.`
+      :job.mode==="offline-ai"
+      ?"Made with Offline AI on this phone (Qwen3-0.6B). No internet was used and the book text never left your phone. A small on-phone model can make mistakes — check important ideas in the book itself."
       :`Made with Local AI on your own computer (${cfg.model}). The book text stayed on your devices. AI can make mistakes — check important ideas in the book itself.`;
   }
   const overview=(sections.find(s=>/overview|short summary|introduction/i.test(s.title))||{}).body;
@@ -2084,6 +2093,17 @@ async function summaryJobStep(book,limit){
             if(w.length>=3&&!SUMMARY_STOP.has(w))freq.set(w,(freq.get(w)||0)+1);
           const titleWords=new Set(summaryTokens((book.title||"")+" "+(book.author||"")));
           job.partials[idx]=extractiveChunkNotes(chunk,freq,titleWords);
+        }else if(job.mode==="offline-ai"){
+          job.partials[idx]=await offlineGenerate(
+            `You summarize one part of a book for an Afghan English learner. `+
+            `Use only the text given; never invent events, names or quotes. `+
+            `Write clear, simple English. /no_think\n\n`+
+            `Book: "${book.title}"${book.author?" by "+book.author:""}\n`+
+            `This is part ${idx+1} of ${job.chunk_ranges.length}. `+
+            `Write short notes on this part only: what happens / what is taught, `+
+            `the main ideas with reasons or examples, important names explained simply. `+
+            `Use short headings or bullet points. About 150-220 words.\n\n---\n`+chunk,
+            320,0.3);
         }else{
           const cfg=await aiConfig();
           job.partials[idx]=await aiChat(cfg,
@@ -2099,9 +2119,21 @@ async function summaryJobStep(book,limit){
       }else{
         /* Final combine step for multi-part AI summaries. */
         const cfg=await aiConfig();
-        const notes=job.partials.slice(0,job.chunk_ranges.length)
+        let notes=job.partials.slice(0,job.chunk_ranges.length)
           .map((p,i)=>`### Notes on part ${i+1}\n${p}`).join("\n\n");
-        job.partials[idx]=await aiChat(cfg,
+        if(job.mode==="offline-ai"){
+          if(notes.length>9000)notes=notes.slice(0,4500)+"\n...\n"+notes.slice(-4500);
+          job.partials[idx]=await offlineGenerate(
+            `You write a structured book summary for an Afghan English learner, `+
+            `from part-by-part notes. Use only the notes; never invent events, names or quotes. `+
+            `Write clear, simple English with markdown headings. /no_think\n\n`+
+            `Book: "${book.title}"${book.author?" by "+book.author:""}\n\n`+
+            `Write the final summary with exactly these headings:\n`+
+            `## Overview\n## Main ideas\n## The book part by part\n## Themes and lessons\n`+
+            `## Words and ideas to remember\n## Questions to think\n`+
+            `Be specific to this book (about 600-900 words).\n\n---\n`+notes,
+            900,0.3);
+        }else job.partials[idx]=await aiChat(cfg,
           "You write a long, structured book summary for an Afghan English learner, "+
           "from part-by-part notes. Use only the notes; never invent events, names or quotes. "+
           "Write clear, simple English with markdown headings.",
@@ -2275,6 +2307,268 @@ async function summaryPdfResponse(book,style){
 }
 
 
+
+/* ---------- Offline AI on this phone (Qwen3-0.6B via llama.cpp) ----------
+   Native Capacitor plugin "OfflineAI" (Java + JNI). The model is not in the
+   APK: it downloads only on tap, to internal storage, resumable + SHA-256
+   verified natively. In a plain browser / web harness there is no plugin,
+   and every route below says so honestly instead of pretending. */
+const OFFLINE_AI_MODEL={name:"Qwen3-0.6B (Q4_K_M)",
+  file_name:"Qwen_Qwen3-0.6B-Q4_K_M.gguf",size_bytes:484220320,
+  sha256:"9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14",
+  license:"Apache-2.0",engine:"llama.cpp b13815"};
+function offlineAiPlugin(){
+  const cap=(typeof window!=="undefined"&&window.Capacitor)||null;
+  const plug=cap&&cap.Plugins&&cap.Plugins.OfflineAI;
+  return (plug&&typeof plug.status==="function"&&typeof plug.generate==="function")
+    ?plug:null}
+async function offlineAiStatus(){
+  const plug=offlineAiPlugin();
+  if(!plug)return {ok:true,available:false,native_available:false,
+    state:"unavailable",status:"unavailable",ready:false,downloaded:false,
+    installed:false,downloading:false,paused:false,bytes_downloaded:0,
+    downloaded_bytes:0,total_bytes:OFFLINE_AI_MODEL.size_bytes,
+    size_bytes:OFFLINE_AI_MODEL.size_bytes,percent:0,progress:0,
+    progress_percent:0,model:OFFLINE_AI_MODEL,
+    model_name:OFFLINE_AI_MODEL.name,file_name:OFFLINE_AI_MODEL.file_name,
+    error:"Offline AI is not available in this build or browser. "+
+      "Install the Afghan Reader Android app (arm64) to download and use the on-phone model."};
+  try{
+    const st=await plug.status();
+    return {ok:true,available:true,native_available:true,
+      model:OFFLINE_AI_MODEL,model_name:OFFLINE_AI_MODEL.name,
+      file_name:OFFLINE_AI_MODEL.file_name,...st};
+  }catch(e){
+    return {ok:true,available:false,native_available:false,state:"error",
+      status:"error",ready:false,downloaded:false,installed:false,
+      downloading:false,paused:false,bytes_downloaded:0,downloaded_bytes:0,
+      total_bytes:OFFLINE_AI_MODEL.size_bytes,size_bytes:OFFLINE_AI_MODEL.size_bytes,
+      percent:0,progress:0,progress_percent:0,model:OFFLINE_AI_MODEL,
+      model_name:OFFLINE_AI_MODEL.name,file_name:OFFLINE_AI_MODEL.file_name,
+      error:"Offline AI could not start: "+(e.message||e)}}}
+async function offlineAiAction(action){
+  const plug=offlineAiPlugin();
+  if(!plug)throw new ApiError(400,(await offlineAiStatus()).error);
+  const fn={download:"download",pause:"pause",resume:"resume",
+    delete:"deleteModel",deleteModel:"deleteModel"}[action];
+  if(!fn||typeof plug[fn]!=="function")
+    throw new ApiError(400,"Unknown offline AI action: "+action);
+  try{await plug[fn]()}
+  catch(e){throw new ApiError(400,e.message||String(e))}
+  const st=await offlineAiStatus();
+  return {...st,offline_ai:st}}
+async function offlineGenerate(prompt,maxTokens,temperature){
+  const plug=offlineAiPlugin();
+  if(!plug)throw new ApiError(400,(await offlineAiStatus()).error);
+  const st=await offlineAiStatus();
+  if(!st.ready)throw new ApiError(400,
+    "Offline AI model is not downloaded yet. Download it in Settings first "+
+    "(one time, about 462 MB), then try again.");
+  let out;
+  try{out=await plug.generate({prompt:String(prompt||""),
+    maxTokens:maxTokens||384,temperature:temperature??0.3})}
+  catch(e){throw new ApiError(400,e.message||String(e))}
+  const text=String((out&&out.text)||"")
+    .replace(/<think>[\s\S]*?<\/think>/gi,"").trim();
+  if(!text)throw new ApiError(400,"Offline AI gave an empty answer. Try again.");
+  return text}
+/* Which engine for ask/ai: explicit mode wins; otherwise offline if the
+   model is ready, else the saved online provider, else a clear error. */
+async function aiEngineFor(modeIn){
+  const m=String(modeIn||"").toLowerCase().replace(/[\s-]+/g,"_");
+  if(["offline_ai","offline","on_device","ondevice","qwen","llama"].includes(m))
+    return "offline-ai";
+  if(["online","ai","ai_online","gemini","openai","local","local_ai"].includes(m))
+    return "online";
+  const st=await offlineAiStatus();
+  if(st.ready)return "offline-ai";
+  const cfg=await aiConfig();
+  if(cfg.model&&(cfg.api_key||cfg.provider==="local"))return "online";
+  throw new ApiError(400,
+    "No AI is ready yet. Either download Offline AI in Settings (one time, "+
+    "about 462 MB, then it works with no internet), or add an AI provider "+
+    "and API key in Settings for online AI.");
+}
+/* ----- RAG over the book's own text (JS ranking, no embeddings) ----- */
+function ragChunks(book,segments){
+  const chunks=[];let offset=0;
+  const totalChars=Math.max(1,segments.reduce((a,s)=>a+s.text.length,0));
+  segments.forEach((seg,segIdx)=>{
+    const text=String(seg.text||"");
+    const SIZE=1200,STEP=1050;
+    for(let start=0;start<text.length;start+=STEP){
+      const piece=text.slice(start,start+SIZE).trim();
+      if(piece.length<40&&chunks.length)continue;
+      const charPos=offset+start;
+      chunks.push({text:piece,chapter:seg.title||"",
+        chapter_index:segIdx,char_pos:charPos,
+        page_approx:book.pages>0
+          ?Math.max(1,Math.min(book.pages,
+              1+Math.floor(charPos/totalChars*book.pages))):null,
+        percent:Math.round(charPos/totalChars*100)});
+      if(start+SIZE>=text.length)break;
+    }
+    offset+=text.length+2;
+  });
+  return chunks;
+}
+function ragRank(question,chunks){
+  const qTokens=[...new Set(summaryTokens(question)
+    .filter(w=>w.length>=3&&!SUMMARY_STOP.has(w)))];
+  const phrase=String(question||"").toLowerCase().replace(/[^a-z0-9 ]/g," ")
+    .replace(/\s+/g," ").trim();
+  const df=new Map();
+  const chunkTokens=chunks.map(c=>{
+    const counts=new Map();
+    for(const w of summaryTokens(c.text))counts.set(w,(counts.get(w)||0)+1);
+    for(const w of qTokens)if(counts.has(w))df.set(w,(df.get(w)||0)+1);
+    return counts});
+  const N=Math.max(1,chunks.length);
+  return chunks.map((c,i)=>{
+    let score=0;
+    for(const w of qTokens){
+      const tf=chunkTokens[i].get(w)||0;
+      if(tf)score+=(1+Math.log(tf))*Math.log(1+N/(1+(df.get(w)||0)));
+    }
+    if(phrase.length>12&&c.text.toLowerCase().includes(phrase))score+=3;
+    return {...c,score:Math.round(score*1000)/1000};
+  }).sort((a,b)=>b.score-a.score);
+}
+async function bookAsk(book,body){
+  const question=String(body.question||body.q||"").trim();
+  if(!question)throw new ApiError(400,"Write a question about this book first.");
+  if(AUDIO_EXTS.includes(String(book.format||"").toLowerCase()))
+    throw new ApiError(400,"This is an audiobook with no written transcript stored, so questions cannot be answered from its text. Import a text copy (EPUB, TXT or text PDF).");
+  const {segments,wordCount}=await summaryBookText(book);
+  if(wordCount<25)throw new ApiError(400,
+    "No readable text was found in this book (it may be a scanned/picture PDF), so questions cannot be answered from it.");
+  const ranked=ragRank(question,ragChunks(book,segments));
+  const engine=await aiEngineFor(body.mode);
+  const topN=engine==="offline-ai"?4:6;
+  const cap=engine==="offline-ai"?4500:12000;
+  let used=[],usedChars=0;
+  for(const c of ranked){
+    if(used.length>=topN)break;
+    if(c.score<=0&&used.length)break;
+    if(usedChars+c.text.length>cap&&used.length)break;
+    used.push(c);usedChars+=c.text.length;
+  }
+  if(!used.length&&ranked.length)used=[ranked[0]];
+  const citations=used.filter(c=>c.score>0).map((c,i)=>({
+    n:i+1,chapter:c.chapter||null,chapter_index:c.chapter_index,
+    page_approx:c.page_approx,percent:c.percent,
+    location:(c.chapter?c.chapter:"About "+c.percent+"% through the book")+
+      (c.page_approx?" (approx. page "+c.page_approx+")":""),
+    excerpt:c.text.replace(/\s+/g," ").slice(0,240),score:c.score}));
+  const context=used.map((c,i)=>
+    `[${i+1}] ${c.chapter?"("+c.chapter+") ":""}${c.text}`).join("\n\n");
+  const system="You answer questions about one book for an Afghan English learner, "+
+    "using ONLY the book passages given. If the passages do not contain the answer, "+
+    "say so honestly. Write clear, simple English. Mention passage numbers like [1] "+
+    "where they support your answer. Never invent events, names or quotes.";
+  const user=`Book: "${book.title}"${book.author?" by "+book.author:""}\n\n`+
+    `Passages from the book:\n${context}\n\nQuestion: ${question}`;
+  const r=engine==="offline-ai"
+    ?{text:await offlineGenerate(system+"\n\n"+user+" /no_think",512,0.3),
+      mode:"offline-ai",model:OFFLINE_AI_MODEL.name}
+    :await (async()=>{const cfg=await aiConfig();
+        return {text:await aiChat(cfg,system,user),mode:"online",
+          model:cfg.model,provider:cfg.provider}})();
+  return {ok:true,answer:r.text,text:r.text,question,mode:r.mode,
+    model:r.model,provider:r.provider||null,citations,sources:citations};
+}
+/* ----- Per-book AI actions: explain / translate / chapter-summary /
+   flashcards / quiz / reading-plan. Same engine choice as Ask; no extra
+   model download. ----- */
+function parseFlashcards(text){
+  const cards=[];let q=null;
+  for(const raw of String(text||"").split(/\n/)){
+    const line=raw.trim().replace(/^[-*•]\s+/,"");
+    const qm=line.match(/^(?:Q|Question|Front)\s*\d*\s*[:.)-]\s*(.+)$/i);
+    const am=line.match(/^(?:A|Answer|Back)\s*\d*\s*[:.)-]\s*(.+)$/i);
+    if(qm){q=qm[1].trim();continue}
+    if(am&&q){cards.push({question:q,answer:am[1].trim(),
+      front:q,back:am[1].trim()});q=null}
+  }
+  return cards;
+}
+async function bookAiAction(book,body){
+  const action=String(body.action||"").toLowerCase().replace(/[\s_]+/g,"-");
+  const known=["explain","translate","chapter-summary","flashcards","quiz","reading-plan"];
+  if(!known.includes(action))throw new ApiError(400,
+    "Unknown AI action. Use one of: "+known.join(", ")+".");
+  const engine=await aiEngineFor(body.mode);
+  const cap=engine==="offline-ai"?3500:12000;
+  const targetLang=String(body.target_lang||body.language||"Pashto").trim()||"Pashto";
+  let text=String(body.text||"").trim();
+  let chapterTitle="";
+  if(!text&&(body.chapter!==undefined&&body.chapter!==null&&body.chapter!==""
+      ||action==="chapter-summary"||action==="flashcards"||action==="quiz")){
+    const {segments}=await summaryBookText(book);
+    let seg=null;
+    if(typeof body.chapter==="number"||/^\d+$/.test(String(body.chapter||"")))
+      seg=segments[+body.chapter]||null;
+    else if(body.chapter)
+      seg=segments.find(s=>(s.title||"").toLowerCase()
+        .includes(String(body.chapter).toLowerCase()))||null;
+    if(!seg&&action!=="reading-plan")seg=segments[0]||null;
+    if(seg){text=String(seg.text||"");chapterTitle=seg.title||""}
+  }
+  if(["explain","translate"].includes(action)&&!text)
+    throw new ApiError(400,"Select some text first, then tap "+
+      (action==="explain"?"Explain":"Translate")+".");
+  if(action!=="reading-plan"&&!text.trim())
+    throw new ApiError(400,"No readable text was found for this action.");
+  text=text.slice(0,cap);
+  const head=`Book: "${book.title}"${book.author?" by "+book.author:""}`+
+    (chapterTitle?`\nChapter: ${chapterTitle}`:"");
+  const simple="Write clear, simple English for an Afghan English learner. "+
+    "Use only the text given; never invent events, names or quotes.";
+  let system,user,maxTokens=512;
+  if(action==="explain"){
+    system="You explain book text simply. "+simple;
+    user=`${head}\n\nExplain this text:\n"""\n${text}\n"""\n\n`+
+      `Give: 1) the meaning in simple English, 2) difficult words with simple meanings`+
+      (targetLang?`, 3) the main idea in ${targetLang} in 1-2 sentences.` :".");
+  }else if(action==="translate"){
+    system=`You translate book text into ${targetLang}, naturally and faithfully. `+
+      "Keep names as they are. Give only the translation, then a short list of difficult words if any.";
+    user=`${head}\n\nTranslate this text into ${targetLang}:\n"""\n${text}\n"""`;
+  }else if(action==="chapter-summary"){
+    system="You summarize one chapter. "+simple;maxTokens=640;
+    user=`${head}\n\nSummarize this chapter text: what happens / what is taught, `+
+      `main ideas with reasons or examples, and 3 questions to think about.\n\n---\n${text}`;
+  }else if(action==="flashcards"){
+    system="You make study flashcards from book text. "+simple;maxTokens=640;
+    user=`${head}\n\nMake 8 flashcards from this text. Use exactly this format for each:\n`+
+      `Q: question\nA: short answer\n\n---\n${text}`;
+  }else if(action==="quiz"){
+    system="You make a reading quiz from book text. "+simple;maxTokens=640;
+    user=`${head}\n\nMake a quiz of 5 multiple-choice questions from this text. `+
+      `Each question has options A, B, C, D. Put "Answers:" with the correct letters at the very end.\n\n---\n${text}`;
+  }else{ /* reading-plan */
+    const days=Math.max(1,Math.min(365,+body.days||30));
+    const {wordCount}=await summaryBookText(book).catch(()=>({wordCount:0}));
+    system="You make a kind, realistic reading plan. "+simple;maxTokens=640;
+    user=`${head}\nPages: ${book.pages||"unknown"}. Words: ${wordCount||"unknown"}. `+
+      `Reading progress: ${book.progress||0}%.\n\n`+
+      `Make a ${days}-day reading plan for this book: minutes and pages per day, `+
+      `what to do each week, how to learn new words while reading, and a small reward idea. `+
+      `Keep it encouraging for a learner with little free time.`;
+  }
+  const r=engine==="offline-ai"
+    ?{text:await offlineGenerate(system+"\n\n"+user+" /no_think",maxTokens,0.3),
+      mode:"offline-ai",model:OFFLINE_AI_MODEL.name}
+    :await (async()=>{const cfg=await aiConfig();
+        return {text:await aiChat(cfg,system,user),mode:"online",
+          model:cfg.model,provider:cfg.provider}})();
+  const out={ok:true,action,mode:r.mode,model:r.model,
+    provider:r.provider||null,chapter:chapterTitle||null,
+    result:r.text,text:r.text};
+  if(action==="flashcards")out.flashcards=parseFlashcards(r.text);
+  return out;
+}
+
 /* ---------- router ---------- */
 function jsonResponse(obj,code){return new Response(JSON.stringify(obj),
   {status:code||200,headers:{"Content-Type":"application/json"}})}
@@ -2311,6 +2605,17 @@ async function handleApi(path,method,body,headers,query){
   if(path==="/api/ai/settings/remove"&&method==="POST")return await aiRemoveKey();
   if((path==="/api/ai/test"||path==="/api/ai/settings/test")&&method==="POST")
     return await aiTest(body);
+  if(path==="/api/offline-ai/status"&&method==="GET"){
+    const st=await offlineAiStatus();return {...st,offline_ai:st}}
+  if(path==="/api/offline-ai/download"&&method==="POST")
+    return await offlineAiAction("download");
+  if(path==="/api/offline-ai/pause"&&method==="POST")
+    return await offlineAiAction("pause");
+  if(path==="/api/offline-ai/resume"&&method==="POST")
+    return await offlineAiAction("resume");
+  if((path==="/api/offline-ai/delete"||path==="/api/offline-ai/delete-model")
+      &&method==="POST")
+    return await offlineAiAction("delete");
   if(path==="/api/organize/job"&&method==="GET"){
     const job=await jobLoad(ORGANIZE_JOB_KEY);return {job:jobPublic(job)}}
   if(path==="/api/organize/job/start"&&method==="POST")
@@ -2389,6 +2694,8 @@ async function handleApi(path,method,body,headers,query){
       book.last_opened=nowIso();if(book.status==="want")book.status="reading";
       await put("books",book);return readContent(book)}
     if(action==="summary"&&method==="POST")return {summary:await bookSummary(book)};
+    if(action==="ask"&&method==="POST")return await bookAsk(book,body);
+    if(action==="ai"&&method==="POST")return await bookAiAction(book,body);
     if(action==="update"&&method==="POST"){
       for(const f of ["title","author","publisher","year","isbn","language","genre","description",
                       "status","favorite","rating","progress"])

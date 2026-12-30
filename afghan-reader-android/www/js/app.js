@@ -553,6 +553,8 @@ function openBookMenu(ev,id){
     +item("ℹ️ Details",`openDetail(${id})`)
     +item("✏️ Edit details",`editBook(${id})`)
     +item("📝 Summary / Great Reader Notes",`openBookSummary(${id})`)
+    +item("💬 Ask this book (Offline AI)",`openAskBook(${id})`)
+    +item("🃏 Flashcards / ❓ Quiz / 🗓 Reading plan",`openBookAi(${id},'flashcards')`)
     +item(b.favorite?"♥ Remove from Favorites":"♡ Add to Favorites",`toggleFav(${id})`)
     +`<div class="bm-sep"></div><div class="bm-label">Reading status</div>`
     +["want","reading","completed"].map(s=>item((b.status===s?"✓ ":"")+statusLabel(s),`setStatusMenu(${id},'${s}')`)).join("")
@@ -1591,6 +1593,11 @@ async function openDetail(id){
           <button class="btn ghost small" onclick="toggleFav(${b.id});closeDetail()">${b.favorite?"♥ Favorite":"♡ Favorite"}</button>
           <button class="btn ghost small" onclick="editBook(${b.id})">Edit</button>
           <button class="btn ghost small" onclick="openBookSummary(${b.id})">📝 Summary</button>
+          <button class="btn ghost small" onclick="openAskBook(${b.id})">💬 Ask</button>
+          <button class="btn ghost small" onclick="openBookAi(${b.id},'chapter-summary')">📑 Chapter summary</button>
+          <button class="btn ghost small" onclick="openBookAi(${b.id},'flashcards')">🃏 Flashcards</button>
+          <button class="btn ghost small" onclick="openBookAi(${b.id},'quiz')">❓ Quiz</button>
+          <button class="btn ghost small" onclick="openBookAi(${b.id},'reading-plan')">🗓 Reading plan</button>
           <button class="btn ghost small" onclick="downloadBook(${b.id})">Download</button>
           <button class="btn ghost small" onclick="shareBook(${b.id})">Share</button>
           <button class="btn ghost small" onclick="exportNotes(${b.id},'md')">Export notes</button>
@@ -1867,6 +1874,10 @@ function renderReader(){
     ${c.kind==="chapters"?`<button class="btn small ${r.showTts?"on":""}" onclick="readerState.showTts=!readerState.showTts;renderReader()">🎧 Listen</button>`:""}
     <button class="btn small" onclick="addBookmark()">Bookmark</button>
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
+    <button class="btn small" onclick="openAskBook(${b.id})" title="Ask a question about this book (Offline AI)">💬 Ask</button>
+    <button class="btn small" onclick="readerAi('explain')" title="Select a paragraph, then explain it simply">🔍 Explain</button>
+    <button class="btn small" onclick="readerAi('translate')" title="Select a paragraph, then translate it">🌐 Translate</button>
+    <button class="btn small" onclick="readerAi('chapter-summary')" title="Summarize this chapter (Offline AI)">📑 Chapter summary</button>
     <button class="btn small desk-only" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
     </div>
   </div>${readerHintHtml()}${c.kind==="chapters"&&r.showAa?aaPanelHtml():""}${body}`;
@@ -2531,6 +2542,226 @@ async function applyAutoOrganize(){
   }
 }
 
+/* ---------- Offline AI (Qwen3-0.6B on this computer) ---------- */
+let offlineAiState=null, offlineAiTimer=null;
+function offlineAiCardHtml(){
+  return `<div class="card" style="max-width:740px;margin-top:18px" id="offlineAiCard">
+    <h3 style="margin-top:0">📴 Offline AI — ask your books, no internet</h3>
+    <p class="muted" style="line-height:1.65">A small AI model (<b>Qwen3-0.6B</b>) that runs
+    <b>on this computer</b>: book summaries, <b>Ask a question</b> about a book with citations,
+    explain / translate a paragraph, flashcards, quiz and reading plans.
+    <b>No internet and no API key needed</b> after the one-time download.
+    The model is <b>484 MB</b> to download and uses about <b>1.5 GB RAM</b> while answering.
+    It is <b>not</b> inside the installer — it downloads only when you tap Download,
+    and you can pause, resume or delete it any time. Your books never leave this computer.
+    It is a small model, so answers are simple and Pashto/Urdu translation may be imperfect —
+    the offline dictionary stays exact for single words.</p>
+    <div id="offlineAiBody"><p class="muted small">Checking…</p></div></div>`;
+}
+function offlineAiBodyHtml(s){
+  if(!s)return `<p class="muted small">Could not check Offline AI status.</p>`;
+  const pct=Math.max(0,Math.min(100,Number(s.percent)||0));
+  const bar=`<div class="progress" style="margin:10px 0"><i style="width:${pct}%"></i></div>
+    <p class="small muted">${fmtSize(s.downloaded)} of ${fmtSize(s.total)} · ${pct}%</p>`;
+  const btns=[];
+  let status="";
+  if(s.state==="ready"){
+    status=`<p><b>✅ Ready.</b> Offline AI works now without internet. Choose
+      <b>Offline AI</b> in a book Summary, or press <b>Ask</b> on a book.</p>`;
+    btns.push(`<button class="btn danger" onclick="offlineAiAction('delete')">Delete model (free 484 MB)</button>`);
+  }else if(s.state==="downloading"){
+    status=`<p><b>Downloading…</b> You can keep reading; pause any time.</p>`+bar;
+    btns.push(`<button class="btn" onclick="offlineAiAction('pause')">⏸ Pause</button>`);
+  }else if(s.state==="paused"){
+    status=`<p><b>Paused.</b> Resume continues from where it stopped — nothing is downloaded twice.</p>`+bar;
+    btns.push(`<button class="btn" onclick="offlineAiAction('resume')">▶ Resume download</button>`);
+    btns.push(`<button class="btn danger" onclick="offlineAiAction('delete')">Delete partial download</button>`);
+  }else if(s.state==="verifying"){
+    status=`<p><b>Checking the download…</b> (safety check, a few seconds)</p>`+bar;
+  }else if(s.state==="error"){
+    status=`<p><b>⚠️ ${esc(s.error||"Something went wrong.")}</b></p>`+bar;
+    btns.push(`<button class="btn" onclick="offlineAiAction('resume')">▶ Resume / try again</button>`);
+    btns.push(`<button class="btn danger" onclick="offlineAiAction('delete')">Delete and start over</button>`);
+  }else{
+    status=`<p class="muted">Not downloaded yet. Download once on good internet
+      (484 MB), then use it offline forever.</p>`;
+    btns.push(`<button class="btn" onclick="offlineAiAction('download')">⬇ Download Offline AI (484 MB)</button>`);
+  }
+  return status+`<div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">${btns.join("")}</div>
+    <p class="small muted" style="margin-top:12px">Model: ${esc(s.model?.name||"Qwen3-0.6B")} ·
+    License: ${esc(s.model?.license||"Apache-2.0")} · RAM while answering: about 1.5 GB</p>`;
+}
+async function refreshOfflineAi(){
+  const el=$("#offlineAiBody");if(!el)return;
+  try{offlineAiState=await api("/api/offline-ai/status")}catch(e){offlineAiState=null}
+  const el2=$("#offlineAiBody");if(!el2)return;
+  el2.innerHTML=offlineAiBodyHtml(offlineAiState);applyLanguage();
+  clearTimeout(offlineAiTimer);
+  if(offlineAiState&&["downloading","verifying"].includes(offlineAiState.state))
+    offlineAiTimer=setTimeout(refreshOfflineAi,1200);
+}
+async function offlineAiAction(action){
+  if(action==="download"&&!confirm("Download Offline AI (484 MB)?\n\n"+
+    "One-time download. After it finishes, summaries and Ask work without "+
+    "internet and without any API key. You can pause and resume any time."))return;
+  if(action==="delete"&&!confirm("Delete the Offline AI model from this computer?\n\n"+
+    "Offline summaries and Ask will stop until you download it again (484 MB). "+
+    "Your books and notes are not touched."))return;
+  try{
+    offlineAiState=await api(`/api/offline-ai/${action}`,{method:"POST",body:{}});
+    const el=$("#offlineAiBody");
+    if(el){el.innerHTML=offlineAiBodyHtml(offlineAiState);applyLanguage()}
+    clearTimeout(offlineAiTimer);
+    if(offlineAiState&&["downloading","verifying"].includes(offlineAiState.state))
+      offlineAiTimer=setTimeout(refreshOfflineAi,800);
+    if(action==="download"||action==="resume")toast("Downloading Offline AI…");
+    if(action==="pause")toast("Download paused — Resume continues where it stopped");
+    if(action==="delete")toast("Offline AI model deleted");
+  }catch(e){toast(e.message);refreshOfflineAi()}
+}
+async function offlineAiReady(){
+  try{const s=await api("/api/offline-ai/status");offlineAiState=s;
+    return s.state==="ready"}catch(e){return false}
+}
+
+/* ---------- Ask a book + small AI helpers ---------- */
+let askState={id:null,mode:"offline"};
+function citationsHtml(citations){
+  if(!citations||!citations.length)return "";
+  return `<div style="margin-top:16px"><b>From the book:</b>`+
+    citations.map((c,i)=>`<div class="note-item" style="margin-top:9px">
+      <b>[${i+1}] ${esc(c.title||"Book")}</b>
+      <span class="muted small">· ${esc(c.location||"")}</span>
+      <blockquote>${esc(c.excerpt||"")}</blockquote></div>`).join("")+`</div>`;
+}
+function aiModeRadios(name,mode){
+  return `<div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0">
+    <label><input type="radio" name="${name}" value="offline" ${mode==="offline"?"checked":""}>
+      📴 <b>Offline AI</b> <span class="muted small">(on this computer, no key)</span></label>
+    <label><input type="radio" name="${name}" value="online" ${mode==="online"?"checked":""}>
+      🌐 <b>Online AI</b> <span class="muted small">(optional Gemini/OpenAI key in Settings)</span></label>
+  </div>`;
+}
+function openAskBook(id){
+  const b=books.find(x=>x.id===id)||(readerState&&readerState.book.id===id?readerState.book:{});
+  askState={id,mode:askState.mode||"offline"};
+  modal(`<h3 style="margin-top:0;font-size:24px">💬 Ask this book</h3>
+    <p class="muted" style="line-height:1.65"><b>${esc(b.title||"")}</b>${b.author?` by ${esc(b.author)}`:""}<br>
+    The answer comes only from this book's text, with citations you can check.</p>
+    ${aiModeRadios("askMode",askState.mode)}
+    <textarea class="input" id="askQuestion" rows="3"
+      placeholder="Your question, for example: What is the main lesson of this book?"></textarea>
+    <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="askBtn" onclick="submitAskBook()">Ask</button>
+      <button class="btn ghost" onclick="closeModal()">Close</button></div>
+    <div id="askResult" style="margin-top:16px;line-height:1.7"></div>`,true);
+  const ov=$("#overlay");if(ov)ov.style.zIndex="130"; /* above the reader */
+  setTimeout(()=>$("#askQuestion")?.focus(),60);
+}
+async function submitAskBook(){
+  const q=($("#askQuestion")?.value||"").trim();
+  const mode=document.querySelector('input[name="askMode"]:checked')?.value||"offline";
+  askState.mode=mode;
+  const out=$("#askResult"),btn=$("#askBtn");
+  if(!q){toast("Write your question first.");return}
+  if(mode==="offline"&&!(await offlineAiReady())){
+    out.innerHTML=`<p><b>Offline AI is not downloaded yet.</b><br>
+      <span class="muted">Go to Settings → Offline AI and tap Download (484 MB, one time).
+      After that, Ask works without internet and without any API key.</span></p>`;
+    return;
+  }
+  if(btn){btn.disabled=true;btn.textContent="Thinking…"}
+  out.innerHTML=`<p class="muted">${mode==="offline"
+    ?"Offline AI is reading the matching parts of the book on this computer. A small model can take a little while…"
+    :"Online AI is answering…"}</p>`;
+  try{
+    const d=await api(`/api/books/${askState.id}/ask`,
+      {method:"POST",body:{question:q,mode},timeoutMs:900000});
+    out.innerHTML=`<div class="summary-doc">${summaryBodyHtml(d.answer||"")}</div>
+      <p class="small muted">${d.mode==="offline"?"📴 Answered offline on this computer."
+        :"🌐 Answered by Online AI."}</p>`+citationsHtml(d.citations);
+    applyLanguage();
+  }catch(e){out.innerHTML=`<p><b>⚠️ ${esc(e.message)}</b></p>`}
+  if(btn){btn.disabled=false;btn.textContent="Ask"}
+}
+let bookAiState={id:null,action:"explain",mode:"offline",text:"",chapter:0};
+function openBookAi(id,action,opts={}){
+  const b=books.find(x=>x.id===id)||(readerState&&readerState.book.id===id?readerState.book:{});
+  bookAiState={id,action,mode:bookAiState.mode||"offline",
+    text:opts.text||"",chapter:opts.chapter||0};
+  const titles={explain:"🔍 Explain simply",translate:"🌐 Translate paragraph",
+    "chapter-summary":"📑 Chapter summary",flashcards:"🃏 Flashcards",
+    quiz:"❓ Quiz from this book","reading-plan":"🗓 Reading plan"};
+  const needsText=(action==="explain"||action==="translate");
+  modal(`<h3 style="margin-top:0;font-size:24px">${titles[action]||"AI helper"}</h3>
+    <p class="muted" style="line-height:1.65"><b>${esc(b.title||"")}</b><br>
+    ${action==="translate"?"The small offline model can make mistakes in Pashto/Urdu — for single words, the dictionary in this app is exact."
+      :action==="explain"?"A difficult paragraph, explained in very simple English."
+      :"Made from this book's own text."}</p>
+    ${aiModeRadios("bookAiMode",bookAiState.mode)}
+    ${needsText?`<label class="f">Paragraph</label>
+      <textarea class="input" id="bookAiText" rows="5"
+        placeholder="Select text in the book first, or paste a paragraph here.">${esc(bookAiState.text)}</textarea>`:""}
+    ${action==="translate"?`<label class="f">Translate into</label>
+      <select class="input" id="bookAiLang">
+        <option value="Pashto">پښتو Pashto</option>
+        <option value="Urdu">اردو Urdu</option>
+        <option value="Dari">دری Dari</option>
+        <option value="English">English</option></select>`:""}
+    ${action==="chapter-summary"?`<p class="muted small">Summarizes the chapter/part you are reading
+      (or the first part, from the book page).</p>`:""}
+    <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="bookAiBtn" onclick="submitBookAi()">Make it</button>
+      <button class="btn ghost" onclick="closeModal()">Close</button></div>
+    <div id="bookAiResult" style="margin-top:16px;line-height:1.7"></div>`,true);
+  const ov=$("#overlay");if(ov)ov.style.zIndex="130";
+}
+async function submitBookAi(){
+  const mode=document.querySelector('input[name="bookAiMode"]:checked')?.value||"offline";
+  bookAiState.mode=mode;
+  const out=$("#bookAiResult"),btn=$("#bookAiBtn");
+  const body={action:bookAiState.action,mode,chapter:bookAiState.chapter};
+  if($("#bookAiText"))body.text=$("#bookAiText").value.trim();
+  else if(bookAiState.text)body.text=bookAiState.text;
+  if($("#bookAiLang"))body.target_lang=$("#bookAiLang").value;
+  if((bookAiState.action==="explain"||bookAiState.action==="translate")&&!body.text){
+    toast("Select or paste a paragraph first.");return}
+  if(mode==="offline"&&!(await offlineAiReady())){
+    out.innerHTML=`<p><b>Offline AI is not downloaded yet.</b><br>
+      <span class="muted">Go to Settings → Offline AI and tap Download (484 MB, one time).
+      After that this works without internet and without any API key.</span></p>`;
+    return;
+  }
+  if(btn){btn.disabled=true;btn.textContent="Working…"}
+  out.innerHTML=`<p class="muted">${mode==="offline"
+    ?"Offline AI is working on this computer. A small model can take a little while…"
+    :"Online AI is working…"}</p>`;
+  try{
+    const d=await api(`/api/books/${bookAiState.id}/ai`,
+      {method:"POST",body,timeoutMs:900000});
+    out.innerHTML=`<div class="summary-doc">${summaryBodyHtml(d.result||"")}</div>
+      <p class="small muted">${d.mode==="offline"?"📴 Made offline on this computer."
+        :"🌐 Made by Online AI."}</p>`+citationsHtml(d.citations);
+    applyLanguage();
+  }catch(e){out.innerHTML=`<p><b>⚠️ ${esc(e.message)}</b></p>`}
+  if(btn){btn.disabled=false;btn.textContent="Make it"}
+}
+function readerSelectionText(){
+  const sel=window.getSelection();
+  return sel?sel.toString().trim().slice(0,3000):"";
+}
+function readerAi(action){
+  if(!readerState)return;
+  let text=readerSelectionText();
+  if(action==="chapter-summary"&&readerState.content.kind==="chapters"){
+    const ch=readerState.content.chapters[readerState.chapter];
+    if(ch)text=String(ch.html||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,6000);
+  }
+  if((action==="explain"||action==="translate")&&!text)
+    toast("First select a paragraph in the book.");
+  openBookAi(readerState.book.id,action,{text,chapter:readerState.chapter||0});
+}
+
 /* ---------- AI settings (Settings page card) ---------- */
 function aiNormProvider(p){
   p=String(p||"").toLowerCase().replace(/[\s_]+/g,"-");
@@ -2576,11 +2807,11 @@ const AI_PROVIDER_HINTS={
 function aiSettingsCardHtml(){
   const c=aiConfigFromSettings();
   const opt=(v,l)=>`<option value="${v}" ${c.provider===v?"selected":""}>${l}</option>`;
-  return `<div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">🤖 AI for Book Summaries</h3>
-    <p class="muted" style="line-height:1.65">Optional. Summaries also work fully offline without AI
-    (Offline extractive). If you add AI, you choose each time: <b>AI online</b> sends the book's text
-    in parts to your provider — it can cost money from your own account, so watch your provider's prices —
-    while <b>Local AI</b> and <b>Offline extractive</b> keep the book on this device.
+  return `<div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">🌐 Online AI (optional — Gemini / OpenAI)</h3>
+    <p class="muted" style="line-height:1.65"><b>Completely optional — an API key is never required.</b>
+    <b>Offline AI</b> (above) and <b>Offline extractive</b> summaries work with no key and no internet.
+    Add a Gemini/OpenAI key only if you also want the stronger <b>Online AI</b> choice:
+    it sends the book's text in parts to your provider and can cost money from your own account.
     Your API key is stored only on this device and is never shown again after saving.</p>
     <label class="f">Provider</label>
     <select class="input" id="ai_provider" onchange="aiProviderChanged()">
@@ -2596,7 +2827,7 @@ function aiSettingsCardHtml(){
     <label class="f">API key</label>
     <div style="display:flex;gap:8px">
       <input class="input" id="ai_api_key" type="password" value="" autocomplete="new-password"
-        placeholder="${c.keySet?"•••••••• saved — leave empty to keep it":"Paste your API key (not needed for Local)"}">
+        placeholder="${c.keySet?"•••••••• saved — leave empty to keep it":"Optional: paste a Gemini/OpenAI key, or leave empty"}">
       <button class="btn ghost" type="button" onclick="toggleAiKeyVis(this)" title="Show / hide key">👁</button>
     </div>
     <div style="display:flex;gap:9px;margin-top:18px;flex-wrap:wrap;align-items:center">
@@ -2700,7 +2931,9 @@ async function removeAiKey(){
 let summaryState=null;
 let summaryJobState={id:null,job:null,driving:false,stop:false,mode:"extractive",saved:null,msg:"",btnSig:""};
 const SUMMARY_MODES=[
-  ["ai","🤖 AI online","Best long summary. Needs internet + your API key in Settings. "+
+  ["offline-ai","📴 Offline AI (Qwen3, on this computer)","AI summary with no internet and no API key. "+
+    "Download the 484 MB model once in Settings → Offline AI. Small model: simple, private, can be slow."],
+  ["ai","🌐 Online AI (optional key)","Strongest long summary. Needs internet + your optional Gemini/OpenAI key in Settings. "+
     "The book's text is sent in parts to your provider and can cost money."],
   ["local","💻 Local AI (offline)","AI on your own computer (Ollama / LM Studio). No internet, no cost, "+
     "book stays private — but needs RAM and can be slow. Set it up in Settings."],
@@ -2952,17 +3185,21 @@ async function generateSummary(){
   if(!jobUnfinished(j)&&summaryJobState.saved&&!confirm(
     "A saved summary already exists for this book.\n\nGenerate a new one with “"+
     summaryModeLabel(mode)+"” and replace it?"))return;
-  if(mode!=="extractive"){
+  if(mode==="offline-ai"){
+    if(!(await offlineAiReady())){
+      summaryJobState.msg="Offline AI is not downloaded yet. Go to Settings → Offline AI and tap Download (484 MB, one time) — or choose Offline extractive now.";
+      updateSummaryJobUi();return}
+  }else if(mode!=="extractive"){
     await refreshAiConfig();
     const c=aiConfigFromSettings();
     if(mode==="ai"&&c.provider==="local"){
-      summaryJobState.msg="Your Settings provider is Local. Choose “Local AI” here, or change the provider in Settings → AI for Book Summaries.";
+      summaryJobState.msg="Your Settings provider is Local. Choose “Local AI” or “Offline AI” here, or change the provider in Settings → Online AI.";
       updateSummaryJobUi();return}
     if(mode==="local"&&c.provider!=="local"){
-      summaryJobState.msg="Local AI is not set up yet. Go to Settings → AI for Book Summaries, choose “Local — Ollama / LM Studio”, write the model and address, and Test it.";
+      summaryJobState.msg="Local AI is not set up yet. Go to Settings → Online AI, choose “Local — Ollama / LM Studio”, write the model and address, and Test it — or use Offline AI.";
       updateSummaryJobUi();return}
     if(mode==="ai"&&!c.keySet){
-      summaryJobState.msg="No API key saved yet. Go to Settings → AI for Book Summaries, paste your key, Save and Test — or use Offline extractive now.";
+      summaryJobState.msg="No Online AI key saved (it is optional). Use Offline AI or Offline extractive now — or add a Gemini/OpenAI key in Settings → Online AI.";
       updateSummaryJobUi();return}
   }
   startSummaryJob(mode,!!(jobUnfinished(j)||summaryJobState.saved||(j&&j.status==="done")));
@@ -3172,6 +3409,7 @@ function vSettings(){
     language, section and shelf. You see a <b>preview report first</b>, a backup is made before applying,
     your correct fields stay, and nothing is deleted.</p>
     <button class="btn" onclick="openAutoOrganize()">✨ Auto-Organize All Books</button></div>
+  ${offlineAiCardHtml()}
   ${aiSettingsCardHtml()}
   <div class="card" style="max-width:740px;margin-top:18px"><h3 style="margin-top:0">Offline dictionary</h3>
     <p class="muted" style="line-height:1.65">Tap any word while reading — English, پښتو or اردو: meaning in <b>English, پښتو and اردو</b>,
@@ -3201,6 +3439,7 @@ function vSettings(){
     MOBI/AZW3 files are stored safely with metadata, but cannot be rendered yet — convert to EPUB/PDF (for example with Calibre) and import that copy.
     Google Drive: download books from your Drive <b>Books</b> folder, then import them here. No Drive login inside the app, so your account stays private.</p></div>
   `,"Settings");
+  refreshOfflineAi();
   refreshAiConfig().then(changed=>{if(changed&&view==="settings")render()});
 }
 async function saveUpdateAuto(){

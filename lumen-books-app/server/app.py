@@ -3,13 +3,13 @@
 Developer: Niaz Ur Rehman Alokozai.
 Offline, Python stdlib + SQLite. Books stay on this computer.
 Run: python3 server/app.py [--port 8777] [--no-browser]"""
-import argparse, base64, hashlib, html, io, json, math, os, re, secrets, shutil, sqlite3
+import argparse, atexit, base64, hashlib, html, io, json, math, os, re, secrets, shutil, socket, sqlite3, time
 import gzip, struct, subprocess, sys, threading, unicodedata, webbrowser, zipfile, zlib
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote, quote as urlquote
-import urllib.request
+import urllib.error, urllib.request
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +26,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.6.8"
+VERSION = "1.6.9"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -3155,8 +3155,9 @@ def ai_call(prompt, settings=None, timeout=90):
                             "you downloaded in Ollama or LM Studio).")
     host = (urlparse(base).hostname or "").lower()
     if provider in ("gemini", "openai") and not key and host not in ("127.0.0.1", "localhost"):
-        raise ApiError(400, "Add your API key in AI settings first, or choose "
-                            "Local AI (Ollama / LM Studio, no key needed).")
+        raise ApiError(400, "Online AI needs your API key (Settings → "
+                            "Online AI). The key is optional: Offline AI "
+                            "and Offline extractive work without any key.")
     if provider == "gemini":
         url = f"{base}/v1beta/models/{urlquote(model, safe='-._')}:generateContent"
         payload = {"contents": [{"parts": [{"text": prompt}]}],
@@ -3189,6 +3190,620 @@ def ai_test(data=None):
     return {"ok": True, "provider": s["provider"], "model": s["model"],
             "reply": reply[:200]}
 
+
+# ---------- offline AI (Qwen3-0.6B via llama.cpp, downloaded on demand) ----------
+# The model weights are NOT in the installer/zip. They are downloaded only
+# when the user taps Download in Settings, into DATA_DIR/models/, with
+# resume (HTTP Range), pause, and SHA-256 verification before use. The
+# llama.cpp runtime (llama-server) is bundled by the desktop package in
+# extraResources llama/ (scripts/fetch-llama.js); it is found via
+# LUMEN_LLAMA_SERVER / LUMEN_LLAMA_DIR, beside the app payload (../llama),
+# or PATH. Inference is a llama-server subprocess on 127.0.0.1 only, with
+# a 4096-token context, stopped after an idle period and at exit.
+# Qwen/Qwen3-0.6B is Apache-2.0; this GGUF quant is by bartowski.
+OFFLINE_AI_MODEL = {
+    "name": "Qwen3-0.6B (Q4_K_M)",
+    "file": "Qwen_Qwen3-0.6B-Q4_K_M.gguf",
+    "size": 484220320,
+    "sha256": "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14",
+    "ram_mb": 1536,
+    "license": "Apache-2.0",
+    "source": "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF",
+    "url": ("https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/"
+            "60b85c0e3d8fe0f6474f406922a26d12aca4550d/"
+            "Qwen_Qwen3-0.6B-Q4_K_M.gguf"),
+}
+def _offline_ai_spec():
+    """Model spec; env overrides exist for tests / mirrors only."""
+    s = dict(OFFLINE_AI_MODEL)
+    if os.environ.get("LUMEN_OFFLINE_AI_URL"):
+        s["url"] = os.environ["LUMEN_OFFLINE_AI_URL"]
+    if os.environ.get("LUMEN_OFFLINE_AI_FILE"):
+        s["file"] = os.path.basename(os.environ["LUMEN_OFFLINE_AI_FILE"])
+    for env, key in (("LUMEN_OFFLINE_AI_SIZE", "size"),):
+        try:
+            if os.environ.get(env): s[key] = int(os.environ[env])
+        except ValueError: pass
+    if os.environ.get("LUMEN_OFFLINE_AI_SHA256"):
+        s["sha256"] = os.environ["LUMEN_OFFLINE_AI_SHA256"].strip().lower()
+    return s
+def _offline_ai_dir():
+    return os.environ.get("LUMEN_MODELS_DIR") or os.path.join(DATA_DIR, "models")
+def _offline_ai_paths():
+    spec = _offline_ai_spec()
+    d = _offline_ai_dir()
+    return os.path.join(d, spec["file"]), os.path.join(d, spec["file"] + ".part")
+_OFFLINE_AI_LOCK = threading.RLock()
+_OFFLINE_AI = {"state": "", "error": "", "thread": None,
+               "pause": False, "cancel": False}
+def _file_size(path):
+    try: return os.path.getsize(path)
+    except OSError: return 0
+def offline_ai_status():
+    spec = _offline_ai_spec()
+    final, part = _offline_ai_paths()
+    total = int(spec["size"])
+    with _OFFLINE_AI_LOCK:
+        state, error = _OFFLINE_AI["state"], _OFFLINE_AI["error"]
+        thread = _OFFLINE_AI["thread"]
+    alive = bool(thread and thread.is_alive())
+    final_size, part_size = _file_size(final), _file_size(part)
+    if alive and state in ("downloading", "paused", "verifying"):
+        downloaded = total if state == "verifying" else min(part_size, total)
+    elif final_size == total and total:
+        state, downloaded, error = "ready", total, ""
+    elif final_size:
+        state, downloaded = "error", final_size
+        error = error or ("The downloaded model file is incomplete or "
+                          "damaged. Delete it and download again.")
+    elif part_size:
+        # A leftover .part (e.g. app was closed) can always be resumed.
+        state, downloaded = ("paused" if state != "error" else "error"), \
+            min(part_size, total)
+    elif state == "error" and error:
+        state, downloaded = "error", 0
+    else:
+        state, downloaded, error = "not_downloaded", 0, ""
+    return {"state": state, "downloaded": int(downloaded), "total": total,
+            "percent": round(100.0 * downloaded / total, 1) if total else 0.0,
+            "error": error or "",
+            "model": {"name": spec["name"], "file": spec["file"],
+                      "size": total, "ram_mb": spec["ram_mb"],
+                      "license": spec["license"], "source": spec["source"]}}
+def _offline_ai_set(state=None, error=None):
+    with _OFFLINE_AI_LOCK:
+        if state is not None: _OFFLINE_AI["state"] = state
+        if error is not None: _OFFLINE_AI["error"] = error
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+def _offline_ai_verify_and_finish(part, final, spec):
+    _offline_ai_set("verifying", "")
+    if _file_size(part) != int(spec["size"]):
+        raise ApiError(400, "The download is incomplete. Press Resume to "
+                            "continue it.")
+    digest = _sha256_file(part)
+    if spec.get("sha256") and digest.lower() != spec["sha256"].lower():
+        try: os.remove(part)  # corrupt: a resume could never fix it
+        except OSError: pass
+        raise ApiError(400, "The downloaded file did not pass its safety "
+                            "check (SHA-256), so it was removed. "
+                            "Please download it again.")
+    os.replace(part, final)  # atomic: ready only ever means verified
+    _offline_ai_set("ready", "")
+def _offline_ai_download_worker():
+    spec = _offline_ai_spec()
+    final, part = _offline_ai_paths()
+    total = int(spec["size"])
+    try:
+        os.makedirs(os.path.dirname(part), exist_ok=True)
+        while True:
+            with _OFFLINE_AI_LOCK:
+                if _OFFLINE_AI["cancel"]: return
+                paused = _OFFLINE_AI["pause"]
+            if paused:
+                _offline_ai_set("paused", "")
+                time.sleep(0.25)
+                continue
+            have = _file_size(part)
+            if have > total:
+                os.remove(part); have = 0
+            if have == total and total:
+                _offline_ai_verify_and_finish(part, final, spec)
+                return
+            _offline_ai_set("downloading", "")
+            headers = {"User-Agent": f"AfghanReader/{VERSION}"}
+            if have:
+                headers["Range"] = f"bytes={have}-"
+            req = urllib.request.Request(spec["url"], headers=headers)
+            try:
+                resp = urllib.request.urlopen(req, timeout=60)
+            except urllib.error.HTTPError as e:
+                if e.code == 416 and have == total:
+                    _offline_ai_verify_and_finish(part, final, spec)
+                    return
+                raise
+            with resp:
+                # 200 to a Range request = server ignored it: start over
+                # instead of appending a second copy of the beginning.
+                append = have > 0 and getattr(resp, "status", 200) == 206
+                if have and not append:
+                    have = 0
+                with open(part, "ab" if append else "wb") as fh:
+                    while True:
+                        with _OFFLINE_AI_LOCK:
+                            if _OFFLINE_AI["cancel"]: return
+                            if _OFFLINE_AI["pause"]: break
+                        block = resp.read(131072)
+                        if not block: break
+                        fh.write(block); fh.flush()
+                        have += len(block)
+                        if have > total:
+                            raise ApiError(400, "The download was larger "
+                                                "than expected and was stopped.")
+            with _OFFLINE_AI_LOCK:
+                if _OFFLINE_AI["cancel"]: return
+                if _OFFLINE_AI["pause"]:
+                    _offline_ai_set("paused", "")
+                    continue
+            if _file_size(part) >= total:
+                _offline_ai_verify_and_finish(part, final, spec)
+                return
+            # Short read / connection dropped: keep the .part and let the
+            # user resume exactly where it stopped.
+            raise ApiError(400, "The connection stopped before the download "
+                                "finished. Press Resume to continue from "
+                                "where it stopped.")
+    except ApiError as e:
+        _offline_ai_set("error", e.msg)
+    except Exception as e:
+        _offline_ai_set("error", "Download failed. Check your internet "
+                                 f"and press Resume to continue. ({e})")
+def offline_ai_download_start():
+    status = offline_ai_status()
+    if status["state"] == "ready":
+        return status
+    with _OFFLINE_AI_LOCK:
+        thread = _OFFLINE_AI["thread"]
+        if thread and thread.is_alive():
+            _OFFLINE_AI["pause"] = False
+            _OFFLINE_AI["cancel"] = False
+            if _OFFLINE_AI["state"] == "paused":
+                _OFFLINE_AI["state"] = "downloading"
+            return offline_ai_status()
+        _OFFLINE_AI.update({"state": "downloading", "error": "",
+                            "pause": False, "cancel": False})
+        thread = threading.Thread(target=_offline_ai_download_worker,
+                                  name="offline-ai-download", daemon=True)
+        _OFFLINE_AI["thread"] = thread
+        thread.start()
+    return offline_ai_status()
+def offline_ai_pause():
+    with _OFFLINE_AI_LOCK:
+        thread = _OFFLINE_AI["thread"]
+        if thread and thread.is_alive() and \
+                _OFFLINE_AI["state"] in ("downloading", "paused"):
+            _OFFLINE_AI["pause"] = True
+            _OFFLINE_AI["state"] = "paused"
+    return offline_ai_status()
+def offline_ai_delete():
+    with _OFFLINE_AI_LOCK:
+        thread = _OFFLINE_AI["thread"]
+        _OFFLINE_AI["cancel"] = True
+        _OFFLINE_AI["pause"] = False
+    if thread and thread.is_alive():
+        thread.join(timeout=10)
+    _llama_stop()
+    final, part = _offline_ai_paths()
+    for path in (final, part):
+        try: os.remove(path)
+        except OSError: pass
+    with _OFFLINE_AI_LOCK:
+        _OFFLINE_AI.update({"state": "", "error": "", "thread": None,
+                            "pause": False, "cancel": False})
+    return offline_ai_status()
+def _offline_ai_require_ready():
+    status = offline_ai_status()
+    if status["state"] != "ready":
+        raise ApiError(400, "Offline AI is not downloaded yet. Go to "
+                            "Settings → Offline AI and tap Download "
+                            "(484 MB, one time). After that it works "
+                            "without internet and without any API key.")
+    return _offline_ai_paths()[0]
+
+# --- llama.cpp runtime (llama-server subprocess, localhost only) ---
+_LLAMA_LOCK = threading.RLock()
+_LLAMA = {"proc": None, "port": 0, "last_used": 0.0, "log": None}
+_LLAMA_START_LOCK = threading.Lock()
+def _find_llama_server():
+    names = ("llama-server.exe", "llama-server")
+    env = os.environ.get("LUMEN_LLAMA_SERVER") or ""
+    if env:
+        if os.path.isfile(env): return env
+        for name in names:
+            cand = os.path.join(env, name)
+            if os.path.isfile(cand): return cand
+    dirs = [os.environ.get("LUMEN_LLAMA_DIR") or "",
+            os.path.join(os.path.dirname(ROOT), "llama"),  # beside payload
+            os.path.join(ROOT, "llama"),
+            os.path.join(DATA_DIR, "llama")]
+    for d in dirs:
+        if not d: continue
+        for name in names:
+            cand = os.path.join(d, name)
+            if os.path.isfile(cand): return cand
+    for name in names:
+        found = shutil.which(name)
+        if found: return found
+    return ""
+def _llama_stop():
+    with _LLAMA_LOCK:
+        proc, log = _LLAMA["proc"], _LLAMA["log"]
+        _LLAMA.update({"proc": None, "port": 0, "log": None})
+    if proc and proc.poll() is None:
+        try: proc.terminate()
+        except Exception: pass
+        try: proc.wait(timeout=5)
+        except Exception:
+            try: proc.kill()
+            except Exception: pass
+    if log:
+        try: log.close()
+        except Exception: pass
+atexit.register(_llama_stop)
+def _llama_idle_watch():
+    while True:
+        time.sleep(20)
+        try: idle = float(os.environ.get("LUMEN_LLAMA_IDLE_SECONDS") or 600)
+        except ValueError: idle = 600
+        with _LLAMA_LOCK:
+            proc, last = _LLAMA["proc"], _LLAMA["last_used"]
+        if proc and proc.poll() is None and last and \
+                time.time() - last > max(30, idle):
+            _llama_stop()  # free the ~1.5 GB RAM when not in use
+threading.Thread(target=_llama_idle_watch, name="llama-idle",
+                 daemon=True).start()
+def _llama_health(port, timeout=2):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health",
+                                    timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+def _llama_ensure():
+    """Start llama-server if needed; return its base URL. Serialized so
+    two questions at once cannot kill each other's starting server."""
+    with _LLAMA_START_LOCK:
+        return _llama_ensure_locked()
+def _llama_ensure_locked():
+    model_path = _offline_ai_require_ready()
+    with _LLAMA_LOCK:
+        proc, port = _LLAMA["proc"], _LLAMA["port"]
+        if proc and proc.poll() is None and port and _llama_health(port):
+            _LLAMA["last_used"] = time.time()
+            return f"http://127.0.0.1:{port}"
+        _llama_stop()
+        exe = _find_llama_server()
+        if not exe:
+            raise ApiError(400, "The Offline AI engine (llama.cpp) was not "
+                                "found in this installation. Please update "
+                                "or reinstall Afghan Reader; your books and "
+                                "the downloaded model are kept.")
+        sock = socket.socket(); sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]; sock.close()
+        try: threads = int(os.environ.get("LUMEN_LLAMA_THREADS") or 0)
+        except ValueError: threads = 0
+        if threads <= 0:
+            threads = max(1, min(8, (os.cpu_count() or 4) - 1))
+        os.makedirs(_offline_ai_dir(), exist_ok=True)
+        log = open(os.path.join(_offline_ai_dir(), "llama-server.log"),
+                   "ab", buffering=0)
+        args = [exe, "-m", model_path, "--host", "127.0.0.1",
+                "--port", str(port), "-c", "4096", "-t", str(threads),
+                "--parallel", "1"]
+        try:
+            proc = subprocess.Popen(
+                args, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                cwd=os.path.dirname(exe) or None,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as e:
+            log.close()
+            raise ApiError(400, f"Offline AI could not start. ({e})")
+        _LLAMA.update({"proc": proc, "port": port, "log": log,
+                       "last_used": time.time()})
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            _llama_stop()
+            raise ApiError(400, "Offline AI stopped while starting. It "
+                                "needs about 1.5 GB of free RAM; close "
+                                "other heavy apps and try again.")
+        if _llama_health(port):
+            with _LLAMA_LOCK: _LLAMA["last_used"] = time.time()
+            return f"http://127.0.0.1:{port}"
+        time.sleep(0.4)
+    _llama_stop()
+    raise ApiError(400, "Offline AI took too long to start. Try again.")
+def _clean_model_text(text):
+    text = re.sub(r"(?is)<think>.*?</think>", "", str(text or ""))
+    text = re.sub(r"(?is)^\s*<think>.*", "", text)  # unclosed think block
+    return text.strip()
+def offline_ai_call(prompt, max_tokens=700, timeout=600):
+    """One prompt -> text from the on-device Qwen3-0.6B model."""
+    base = _llama_ensure()
+    payload = {"model": "qwen3-0.6b", "temperature": 0.3,
+               "repeat_penalty": 1.1,
+               "max_tokens": int(max_tokens),
+               "messages": [
+                   {"role": "system", "content":
+                    "You are a helpful reading assistant inside Afghan "
+                    "Reader. Answer in clear, simple English unless asked "
+                    "for another language. Be accurate and brief. "
+                    "/no_think"},
+                   {"role": "user", "content": prompt}]}
+    req = urllib.request.Request(
+        base + "/v1/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace") or "{}")
+    except Exception as e:
+        raise ApiError(400, f"Offline AI could not answer. Try again. ({e})")
+    finally:
+        with _LLAMA_LOCK: _LLAMA["last_used"] = time.time()
+    msg = ((data.get("choices") or [{}])[0].get("message") or {})
+    content = msg.get("content")
+    if isinstance(content, list):
+        content = "".join(p.get("text") or "" for p in content
+                          if isinstance(p, dict))
+    text = _clean_model_text(content)
+    if not text:
+        raise ApiError(400, "Offline AI answered with empty text. Try again.")
+    return text
+def _ai_mode_call(prompt, mode, max_tokens=700):
+    """mode 'offline' = on-device Qwen3; 'online' = the optional saved
+    Gemini/OpenAI settings. A key is never mandatory for the app."""
+    if mode == "offline":
+        return offline_ai_call(prompt, max_tokens=max_tokens)
+    s = _ai_effective()
+    if s["provider"] == "local":
+        raise ApiError(400, "Online AI is not set up. Choose Offline AI "
+                            "(no key needed), or add an optional Gemini / "
+                            "OpenAI key in Settings → Online AI.")
+    return ai_call(prompt, settings=s)
+
+# --- retrieval over one book (BM25-ish ranking, citations) ---
+def _rag_chunks(r, text, chunk_chars=1600):
+    title = clean_meta_text(r["title"] or "")
+    return _summary_chunks(text, title, chunk_chars=chunk_chars)
+def _rag_rank(chunks, query, top=5):
+    qwords = list(dict.fromkeys(_summary_content_words(query)))
+    if not chunks or not qwords: return []
+    docs = [Counter(_summary_content_words(c["text"])) for c in chunks]
+    df = Counter()
+    for doc in docs:
+        for w in doc: df[w] += 1
+    n, avg_len = len(chunks), max(1.0, sum(sum(d.values()) for d in docs) / len(chunks))
+    scored = []
+    for i, (chunk, doc) in enumerate(zip(chunks, docs)):
+        length = max(1, sum(doc.values()))
+        score = 0.0
+        for w in qwords:
+            tf = doc.get(w, 0)
+            if not tf: continue
+            idf = math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
+            score += idf * (tf * 2.5) / (tf + 1.5 * (0.25 + 0.75 * length / avg_len))
+        title_words = set(_summary_content_words(chunk.get("title") or ""))
+        score += 0.5 * len(title_words & set(qwords))
+        if score > 0:
+            scored.append((score, i, chunk))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [c for _s, _i, c in scored[:top]]
+def _citation_excerpt(chunk, query="", limit=520):
+    text = re.sub(r"\s+", " ", chunk["text"]).strip()
+    if len(text) <= limit: return text
+    start = 0
+    lower = text.lower()
+    hits = [lower.find(w) for w in _summary_content_words(query)
+            if lower.find(w) >= 0]
+    if hits:
+        start = max(0, min(hits) - 160)
+    piece = text[start:start + limit]
+    return ("…" if start else "") + piece.strip() + \
+        ("…" if start + limit < len(text) else "")
+def _citations(r, chunks, query=""):
+    fmt, pages = (r["format"] or "").lower(), r["pages"] or 0
+    book_title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    return [{"title": chunk.get("title") or book_title,
+             "location": _summary_location(fmt, pages, chunk.get("frac", 0)),
+             "excerpt": _citation_excerpt(chunk, query)}
+            for chunk in chunks]
+def _excerpts_block(chunks, per_chunk=1400):
+    return "\n\n".join(
+        f"[{i + 1}] ({c.get('title') or 'Book'})\n"
+        + re.sub(r"\s+", " ", c["text"]).strip()[:per_chunk]
+        for i, c in enumerate(chunks))
+def _book_text_or_400(r):
+    if (r["format"] or "").lower() in AUDIO_EXTS:
+        raise ApiError(400, "This is an audiobook, so there is no book "
+                            "text for AI to read. Import the same book as "
+                            "EPUB, PDF, TXT or DOCX.")
+    text = _summary_book_text(r, limit=None).strip()
+    if not text:
+        raise ApiError(400, "No readable text was found in this book, so "
+                            "AI cannot answer from it. It may be a scanned "
+                            "book (pictures of pages).")
+    return text
+def _norm_ai_mode(mode):
+    mode = str(mode or "offline").strip().lower().replace("_", "-")
+    if mode in ("offline", "offline-ai", "local-ai"): return "offline"
+    if mode in ("online", "ai", "gemini", "openai"): return "online"
+    raise ApiError(400, "Choose Offline AI or Online AI.")
+def book_ask(r, question, mode="offline"):
+    """Answer a question from this book only, with citations."""
+    question = str(question or "").strip()[:2000]
+    if not question:
+        raise ApiError(400, "Write your question first.")
+    mode = _norm_ai_mode(mode)
+    if mode == "offline":
+        _offline_ai_require_ready()
+    text = _book_text_or_400(r)
+    chunks = _rag_rank(_rag_chunks(r, text), question, top=5)
+    if not chunks:
+        return {"answer": "I could not find anything about that in this "
+                          "book. Try different words from the book.",
+                "citations": [], "mode": mode}
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    prompt = (f"Answer the question about the book \"{title}\""
+              + (f" by {author}" if author else "")
+              + " using ONLY the excerpts below. Do not use outside "
+              "knowledge, and do not repeat the excerpt headings. "
+              "Write in clear, simple English, in a short paragraph. "
+              "Put a citation like [1] after each fact, using the excerpt "
+              "numbers. Only if no excerpt answers the question, reply "
+              "that you could not find it in this book."
+              "\n\nQUESTION: " + question
+              + "\n\nEXCERPTS:\n" + _excerpts_block(chunks) + "\n/no_think")
+    answer = _ai_mode_call(prompt, mode, max_tokens=400)
+    return {"answer": answer, "citations": _citations(r, chunks, question),
+            "mode": mode}
+_AI_ACTIONS = ("explain", "translate", "chapter-summary", "flashcards",
+               "quiz", "reading-plan")
+def _sample_chunks(r, text, count=5):
+    chunks = _rag_chunks(r, text, chunk_chars=1800)
+    if len(chunks) <= count: return chunks
+    picks = []
+    for i in range(count):
+        idx = round(i * (len(chunks) - 1) / (count - 1))
+        if chunks[idx] not in picks: picks.append(chunks[idx])
+    return picks
+def book_ai_action(r, data):
+    """Small offline-first helpers: explain / translate a paragraph,
+    chapter summary, flashcards, quiz, reading plan. The 0.6B model is
+    small: Pashto/Urdu output may be imperfect — the offline dictionary
+    stays the exact word source."""
+    data = data if isinstance(data, dict) else {}
+    action = str(data.get("action") or "").strip().lower().replace("_", "-")
+    if action not in _AI_ACTIONS:
+        raise ApiError(400, "Choose Explain, Translate, Chapter summary, "
+                            "Flashcards, Quiz, or Reading plan.")
+    mode = _norm_ai_mode(data.get("mode") or "offline")
+    if mode == "offline":
+        _offline_ai_require_ready()
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    author = clean_meta_text(r["author"] or "")
+    text_in = str(data.get("text") or "").strip()[:3000]
+    citations = []
+    if action == "explain":
+        if not text_in:
+            raise ApiError(400, "Select a paragraph in the book first, "
+                                "then press Explain.")
+        prompt = ("Explain this paragraph from the book \"" + title +
+                  "\" in very simple English, for a learner. Say what it "
+                  "means, then give one easy example. Keep it short. "
+                  "Use only the paragraph; do not add new facts.\n\n"
+                  "PARAGRAPH:\n" + text_in + "\n/no_think")
+        result = _ai_mode_call(prompt, mode, max_tokens=350)
+    elif action == "translate":
+        if not text_in:
+            raise ApiError(400, "Select a paragraph in the book first, "
+                                "then press Translate.")
+        lang = str(data.get("target_lang") or "Pashto").strip()
+        lang = {"ps": "Pashto", "pashto": "Pashto", "ur": "Urdu",
+                "urdu": "Urdu", "en": "English", "english": "English",
+                "fa": "Dari", "dari": "Dari"}.get(lang.lower())
+        if not lang:
+            raise ApiError(400, "Choose Pashto, Urdu, Dari, or English.")
+        script = {"Pashto": " (پښتو, in Pashto script)",
+                  "Urdu": " (اردو, in Urdu script)",
+                  "Dari": " (دری, in Dari script)"}.get(lang, "")
+        prompt = (f"Translate this paragraph into {lang}{script}. "
+                  "Write only the "
+                  "translation, nothing else. Keep the meaning exact and "
+                  "the sentences simple.\n\nPARAGRAPH:\n" + text_in +
+                  "\n/no_think")
+        result = _ai_mode_call(prompt, mode, max_tokens=400)
+        if mode == "offline" and lang in ("Pashto", "Urdu", "Dari"):
+            result += ("\n\n(Note: the small offline model can make "
+                       "mistakes in " + lang + ". For single words, the "
+                       "dictionary in this app is exact.)")
+    elif action == "chapter-summary":
+        text = _book_text_or_400(r)
+        chunks = _summary_chunks(text, title, chunk_chars=6000)
+        chapter = data.get("chapter")
+        chosen = None
+        if isinstance(chapter, int) or str(chapter or "").isdigit():
+            idx = int(chapter)
+            if 0 <= idx < len(chunks): chosen = [chunks[idx]]
+        elif chapter:
+            want = str(chapter).strip().lower()
+            chosen = [c for c in chunks
+                      if want in (c.get("title") or "").lower()][:1]
+        if text_in:
+            chosen = [{"title": title, "text": text_in, "frac": 0}]
+        if not chosen:
+            chosen = chunks[:1]
+        prompt = ("Summarize this part of the book \"" + title +
+                  "\" (\"" + (chosen[0].get("title") or "Chapter") +
+                  "\") in clear, simple English. Use only the text. "
+                  "Write: a short summary paragraph, then Key ideas as a "
+                  "bullet list, then one lesson.\n\nTEXT:\n" +
+                  chosen[0]["text"][:6000] + "\n/no_think")
+        result = _ai_mode_call(prompt, mode, max_tokens=500)
+        citations = _citations(r, chosen)
+    elif action in ("flashcards", "quiz"):
+        text = _book_text_or_400(r)
+        if text_in:
+            chunks = [{"title": title, "text": text_in, "frac": 0}]
+        else:
+            chunks = _sample_chunks(r, text, count=5)
+        if action == "flashcards":
+            ask = ("Make 8 study flashcards from these excerpts of the "
+                   "book \"" + title + "\". Use only the excerpts. "
+                   "Format each card exactly like:\n"
+                   "Q: question\nA: short answer\n")
+        else:
+            ask = ("Make a 5-question quiz from these excerpts of the "
+                   "book \"" + title + "\". Use only the excerpts. "
+                   "Each question has options A, B, C and one correct "
+                   "answer. Put all correct answers at the end under "
+                   "the heading Answers.\n")
+        prompt = (ask + "Write in clear, simple English.\n\nEXCERPTS:\n" +
+                  _excerpts_block(chunks, per_chunk=1200) + "\n/no_think")
+        result = _ai_mode_call(prompt, mode, max_tokens=600)
+        citations = _citations(r, chunks)
+    else:  # reading-plan
+        text = _book_text_or_400(r)
+        chunks = _summary_chunks(text, title, chunk_chars=6000)
+        words = len(text.split())
+        toc = [c.get("title") or "" for c in chunks]
+        seen, toc_lines = set(), []
+        for name in toc:
+            base = re.sub(r"\s*\(part \d+\)$", "", name)
+            if base and base not in seen:
+                seen.add(base); toc_lines.append(base)
+        progress = r["progress"] or 0
+        prompt = ("Make a simple reading plan for the book \"" + title + "\""
+                  + (f" by {author}" if author else "")
+                  + f". The book has about {words} words"
+                  + (f" and {r['pages']} pages" if r["pages"] else "")
+                  + f". The reader has read about {int(progress)}% so far. "
+                  "Parts of the book, in order:\n"
+                  + "\n".join("- " + t for t in toc_lines[:40])
+                  + "\n\nGive two plans: a 7-day plan and a 30-day plan. "
+                  "For each day write what to read and about how many "
+                  "minutes (a learner reads about 120 words per minute). "
+                  "End with 3 short tips. Write in clear, simple English."
+                  "\n/no_think")
+        result = _ai_mode_call(prompt, mode, max_tokens=600)
+    return {"result": result, "mode": mode, "action": action,
+            "citations": citations}
+
 # ---------- long book summary job (AI / local AI / offline extractive) ----------
 # The whole book text is split by chapters, then into ~12,000-character
 # chunks. Each step summarizes ONE chunk (AI prompt, or the improved
@@ -3196,7 +3811,7 @@ def ai_test(data=None):
 # long book can be paused, cancelled, closed and resumed. One final step
 # combines the chunk summaries into a structured long summary, which is
 # also stored in saved_summaries for the PDF download.
-SUMMARY_MODES = ("ai", "local", "extractive")
+SUMMARY_MODES = ("offline-ai", "ai", "local", "extractive")
 _SUMMARY_SECTIONS = ("Introduction", "Overview", "Chapter-by-Chapter Summary",
     "Key Concepts", "Examples", "Lessons", "Important Quotes",
     "Conclusion", "Critical Notes")
@@ -3226,10 +3841,13 @@ def _extractive_pick(text, max_sentences=12, title=""):
             return s["score"] - 1.2 * overlap
         best = max(rest, key=mmr); pool.append(best); rest.remove(best)
     return [s["text"] for s in sorted(pool, key=lambda s: s["index"])]
-def _summary_chunks(text, title=""):
-    """[{title, text}] by chapter headings, each piece ~12,000 chars max
-    (bigger only if the book is so large that 200 chunks would not cover
-    the whole book)."""
+def _summary_chunks(text, title="", chunk_chars=None):
+    """[{title, text, frac, index}] by chapter headings, each piece
+    ~12,000 chars max by default (bigger only if the book is so large
+    that 200 chunks would not cover the whole book). chunk_chars asks
+    for smaller pieces (offline AI summary ~6,000, Ask retrieval
+    ~1,600); frac is the approximate position in the book, for
+    chapter/page citations."""
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text: return []
     heading_re = re.compile(
@@ -3258,13 +3876,17 @@ def _summary_chunks(text, title=""):
         # stays a sane number of AI calls, keeping every chapter title.
         merged, cur_title, cur_body = [], "", ""
         for head, body in segments:
-            if cur_body and len(cur_body) + len(body) > 12000:
+            if cur_body and len(cur_body) + len(body) > (chunk_chars or 12000):
                 merged.append((cur_title, cur_body)); cur_title, cur_body = "", ""
             cur_title = (cur_title + " + " + head) if cur_title else head
             cur_body = (cur_body + "\n" + body) if cur_body else body
         if cur_body: merged.append((cur_title, cur_body))
         segments = merged
-    chunk_chars = max(12000, math.ceil(len(text) / 200))
+    if chunk_chars:
+        cap = 1000 if chunk_chars <= 2000 else 400
+        chunk_chars = max(chunk_chars, math.ceil(len(text) / cap))
+    else:
+        chunk_chars = max(12000, math.ceil(len(text) / 200))
     chunks = []
     for head, body in segments:
         pieces, cur = [], ""
@@ -3288,6 +3910,11 @@ def _summary_chunks(text, title=""):
                 chunks[-1]["text"] += "\n" + piece
             else:
                 chunks.append({"title": name, "text": piece})
+    pos, total_len = 0, max(1, len(text))
+    for i, chunk in enumerate(chunks):
+        chunk["index"] = i
+        chunk["frac"] = min(1.0, pos / total_len)
+        pos += len(chunk["text"]) + 1
     return chunks
 def _extractive_chunk_summary(chunk, book_title=""):
     n = min(14, max(5, len(chunk["text"]) // 1500))
@@ -3388,12 +4015,26 @@ def _summary_job_update(c, book_id, **fields):
               (*fields.values(), book_id))
     c.commit()
     return summary_job_dict(c, book_id)
+def _summary_job_chunks(r, text, mode):
+    # The small 0.6B offline model gets ~6,000-char pieces so each prompt
+    # fits its 4096-token context with room to answer.
+    if mode == "offline-ai":
+        return _summary_chunks(text, clean_meta_text(r["title"] or ""),
+                               chunk_chars=6000)
+    return _summary_chunks(text, clean_meta_text(r["title"] or ""))
 def summary_job_start(c, book_id, mode="extractive", restart=False):
     r = _summary_book_or_404(c, book_id)
-    mode = str(mode or "extractive").strip().lower()
+    mode = str(mode or "extractive").strip().lower().replace("_", "-")
     if mode == "offline": mode = "extractive"
     if mode not in SUMMARY_MODES:
-        raise ApiError(400, "Choose AI, Local AI, or Offline summary.")
+        raise ApiError(400, "Choose Offline AI, Online AI, Local AI, or "
+                            "Offline extractive summary.")
+    if mode == "offline-ai":
+        _existing = _summary_job_row(c, book_id)
+        if not (_existing and not restart
+                and _existing["mode"] == mode
+                and _existing["status"] == "done"):
+            _offline_ai_require_ready()
     existing = _summary_job_row(c, book_id)
     if existing and not restart and existing["mode"] == mode \
             and existing["status"] in ("running", "paused", "cancelled",
@@ -3408,7 +4049,7 @@ def summary_job_start(c, book_id, mode="extractive", restart=False):
         raise ApiError(400, "No readable text was found in this book, so no "
                             "summary can be made. Import the same book as "
                             "EPUB, PDF, TXT or DOCX.")
-    chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
+    chunks = _summary_job_chunks(r, text, mode)
     if not chunks:
         raise ApiError(400, "No readable text was found in this book.")
     c.execute("""INSERT INTO summary_jobs(book_id,mode,status,total_chunks,
@@ -3466,6 +4107,28 @@ def _ai_final_prompt(r, chunk_summaries):
             "use exactly these level-2 section headings, in this order:\n"
             + sections + "\nUnder Chapter-by-Chapter Summary keep a level-3 "
             "heading for every part.\n\nPART SUMMARIES:\n" + joined)
+def _offline_ai_chunk_prompt(r, chunk, index, total):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    return (f"Summarize this part ({index + 1} of {total}) of the book "
+            f"\"{title}\" (\"{chunk['title']}\") in clear, simple English. "
+            "Use only the text. Do not invent anything. Write a short "
+            "summary paragraph, then Key ideas as a bullet list, then "
+            "one lesson.\n\nTEXT:\n" + chunk["text"][:6000] + "\n/no_think")
+def _offline_ai_final_prompt(r, chunk_summaries):
+    title = clean_meta_text(r["title"] or "") or "Untitled Book"
+    joined = "\n\n".join(f"### {cs['title']}\n{cs['text']}"
+                          for cs in chunk_summaries)
+    if len(joined) > 9000:  # small model: keep every part, shortened evenly
+        per = max(300, 9000 // max(1, len(chunk_summaries)))
+        joined = "\n\n".join(f"### {cs['title']}\n{cs['text'][:per]}"
+                              for cs in chunk_summaries)
+    sections = "\n".join(f"## {s}" for s in _SUMMARY_SECTIONS)
+    return (f"Combine these part summaries into one summary of the book "
+            f"\"{title}\". Use only the material below. Write in clear, "
+            "simple English. Start with a level-1 heading with the book "
+            "title, then use exactly these level-2 headings, in order:\n"
+            + sections + "\nKeep it short and clear.\n\nPART SUMMARIES:\n"
+            + joined + "\n/no_think")
 def summary_job_step(c, book_id):
     """Process ONE chunk, or the final combine step. Progress is saved
     after every step; an AI failure marks the job failed (resumable)
@@ -3477,7 +4140,7 @@ def summary_job_step(c, book_id):
     if job["status"] != "running":
         return {"job": job}
     text = _summary_book_text(r, limit=None).strip()
-    chunks = _summary_chunks(text, clean_meta_text(r["title"] or ""))
+    chunks = _summary_job_chunks(r, text, job["mode"])
     if not chunks:
         return {"job": _summary_job_update(
             c, book_id, status="failed",
@@ -3490,6 +4153,10 @@ def summary_job_step(c, book_id):
             if job["mode"] == "extractive":
                 summary = _extractive_chunk_summary(
                     chunk, clean_meta_text(r["title"] or ""))
+            elif job["mode"] == "offline-ai":
+                summary = offline_ai_call(
+                    _offline_ai_chunk_prompt(r, chunk, done, len(chunks)),
+                    max_tokens=500)
             else:
                 settings = _ai_effective(force_local=(job["mode"] == "local"))
                 summary = ai_call(_ai_chunk_prompt(r, chunk, done, len(chunks)),
@@ -3503,6 +4170,12 @@ def summary_job_step(c, book_id):
         # Final combine step.
         if job["mode"] == "extractive":
             final = _extractive_final(r, chunks, chunk_summaries, text)
+        elif job["mode"] == "offline-ai":
+            final = offline_ai_call(
+                _offline_ai_final_prompt(r, chunk_summaries), max_tokens=900)
+            if not final.lstrip().startswith("#"):
+                title = clean_meta_text(r["title"] or "") or "Untitled Book"
+                final = f"# {title} — Summary\n\n" + final.strip() + "\n"
         else:
             settings = _ai_effective(force_local=(job["mode"] == "local"))
             final = ai_call(_ai_final_prompt(r, chunk_summaries),
@@ -3679,8 +4352,9 @@ def summary_pdf(title, author, text, style="professional", mode="extractive"):
         cy -= 8
         cover.append(text_op(f"by {author}", "F5" if hand else "F3", 15,
                              margin, cy, ink)); cy -= 30
-    mode_label = {"ai": "AI summary", "local": "Local AI summary",
-                  "extractive": "Offline summary"}.get(mode, "Summary")
+    mode_label = {"offline-ai": "Offline AI summary (Qwen3, on this computer)",
+                  "ai": "Online AI summary", "local": "Local AI summary",
+                  "extractive": "Offline extractive summary"}.get(mode, "Summary")
     style_label = "Handwritten style" if hand else "Professional style"
     for line in (mode_label, style_label, date.today().isoformat(),
                  f"Developer: {DEVELOPER}"):
@@ -4465,6 +5139,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(read_book_content(c, r))
             if action == "summary" and method == "POST":
                 return self.send_json({"summary": book_summary(r)})
+            if action in ("ask", "ai") and method == "POST":
+                # Inference can take a while; do not hold the DB lock (and
+                # freeze the whole library) while the model answers.
+                DB_LOCK.release()
+                try:
+                    if action == "ask":
+                        result = book_ask(r, data.get("question"),
+                                          data.get("mode") or "offline")
+                    else:
+                        result = book_ai_action(r, data)
+                finally:
+                    DB_LOCK.acquire()
+                return self.send_json(result)
             if action == "update" and method == "POST":
                 fields = ["title","author","publisher","year","isbn","language","genre","description","status","favorite","rating","progress"]
                 sets, vals = [], []
@@ -4573,6 +5260,16 @@ class Handler(BaseHTTPRequestHandler):
             if m.group(1) == "step":
                 return self.send_json(organize_job_step(c, data.get("limit", 5)))
             return self.send_json(organize_job_control(c, m.group(1)))
+        if path == "/api/offline-ai/status" and method == "GET":
+            return self.send_json(offline_ai_status())
+        m = re.match(r"^/api/offline-ai/(download|pause|resume|delete)$", path)
+        if m and method == "POST":
+            action = m.group(1)
+            if action in ("download", "resume"):
+                return self.send_json(offline_ai_download_start())
+            if action == "pause":
+                return self.send_json(offline_ai_pause())
+            return self.send_json(offline_ai_delete())
         if path == "/api/ai/settings" and method == "GET":
             return self.send_json({"settings": ai_settings_public()})
         if path == "/api/ai/settings" and method == "POST":

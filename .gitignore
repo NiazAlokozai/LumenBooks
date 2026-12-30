@@ -6,3 +6,8 @@ lumen-books-app/data/*
 lumen-books-app/backups/*
 __pycache__/
 *.pyc
+
+lumen-books-desktop/llama/
+afghan-reader-android/android/llama.cpp/
+*.gguf
+*.part

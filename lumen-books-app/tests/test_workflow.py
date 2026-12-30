@@ -1138,6 +1138,197 @@ def main():
                       == "http://127.0.0.1:9/v1")
             finally:
                 os.environ.pop("LUMEN_AI_BASE_URL", None)
+            # --- offline AI: status, download resume/pause/hash, Ask, actions, summary mode ---
+            _oa = req("/api/offline-ai/status")
+            check("offline ai status not downloaded",
+                  _oa["state"] == "not_downloaded" and _oa["total"] == 484220320
+                  and _oa["model"]["file"] == "Qwen_Qwen3-0.6B-Q4_K_M.gguf"
+                  and _oa["model"]["ram_mb"] == 1536
+                  and _oa["model"]["license"] == "Apache-2.0", str(_oa))
+            import hashlib as _hl
+            _payload = (b"GGUF-fake-qwen-model-" * 70000)[:1500000]
+            _payload_sha = _hl.sha256(_payload).hexdigest()
+            _range_seen = []
+            class _MockModel(_BHR):
+                def log_message(self, *a): pass
+                def do_GET(self):
+                    _start = 0
+                    _rng = self.headers.get("Range") or ""
+                    if _rng.startswith("bytes="):
+                        _range_seen.append(_rng)
+                        _start = int(_rng[6:].split("-")[0] or 0)
+                    _body = _payload[_start:]
+                    self.send_response(206 if _start else 200)
+                    self.send_header("Content-Length", str(len(_body)))
+                    if _start:
+                        self.send_header("Content-Range",
+                            f"bytes {_start}-{len(_payload)-1}/{len(_payload)}")
+                    self.end_headers()
+                    _slow = "slow" in self.path
+                    for _i in range(0, len(_body), 16384):
+                        try: self.wfile.write(_body[_i:_i+16384]); self.wfile.flush()
+                        except Exception: return
+                        if _slow: time.sleep(0.03)
+            _mmock = _HS(("127.0.0.1", 0), _MockModel)
+            _th.Thread(target=_mmock.serve_forever, daemon=True).start()
+            _models_dir = os.path.join(tmp, "models-unit")
+            _oa_env = {"LUMEN_MODELS_DIR": _models_dir,
+                       "LUMEN_OFFLINE_AI_FILE": "test-model.gguf",
+                       "LUMEN_OFFLINE_AI_SIZE": str(len(_payload)),
+                       "LUMEN_OFFLINE_AI_SHA256": _payload_sha,
+                       "LUMEN_OFFLINE_AI_URL":
+                           f"http://127.0.0.1:{_mmock.server_address[1]}/slow-model.gguf"}
+            os.environ.update(_oa_env)
+            def _oa_wait(states, timeout=30):
+                _end = time.time() + timeout
+                while time.time() < _end:
+                    _st = mod.offline_ai_status()
+                    if _st["state"] in states: return _st
+                    time.sleep(0.1)
+                return mod.offline_ai_status()
+            try:
+                mod.offline_ai_download_start()
+                for _i in range(100):
+                    if mod.offline_ai_status()["downloaded"] > 0: break
+                    time.sleep(0.05)
+                _st = mod.offline_ai_pause()
+                check("offline ai pause", _st["state"] == "paused"
+                      and 0 < _st["downloaded"] < len(_payload), str(_st))
+                time.sleep(0.8)  # let the in-flight block land, then settle
+                _paused_size = mod.offline_ai_status()["downloaded"]
+                time.sleep(0.5)
+                check("offline ai paused size stable",
+                      mod.offline_ai_status()["state"] == "paused"
+                      and mod.offline_ai_status()["downloaded"] == _paused_size
+                      and _paused_size < len(_payload),
+                      str(mod.offline_ai_status()))
+                mod.offline_ai_download_start()  # resume same thread
+                _st = _oa_wait(("ready", "error"))
+                # (resume may continue the same connection or re-request
+                # with Range; the leftover-.part case below proves Range)
+                check("offline ai resume to ready (hash verified)",
+                      _st["state"] == "ready" and _st["percent"] == 100,
+                      str(_st))
+                # resume from a leftover .part (app closed mid-download)
+                mod.offline_ai_delete()
+                os.makedirs(_models_dir, exist_ok=True)
+                with open(os.path.join(_models_dir, "test-model.gguf.part"), "wb") as _fh:
+                    _fh.write(_payload[:600000])
+                check("offline ai leftover part is paused",
+                      mod.offline_ai_status()["state"] == "paused"
+                      and mod.offline_ai_status()["downloaded"] == 600000)
+                _range_seen.clear()
+                os.environ["LUMEN_OFFLINE_AI_URL"] = \
+                    f"http://127.0.0.1:{_mmock.server_address[1]}/model.gguf"
+                mod.offline_ai_download_start()
+                _st = _oa_wait(("ready", "error"))
+                check("offline ai range resume from part",
+                      _st["state"] == "ready"
+                      and _range_seen == ["bytes=600000-"], str(_range_seen))
+                # hash mismatch: refused and removed, never ready
+                mod.offline_ai_delete()
+                os.environ["LUMEN_OFFLINE_AI_SHA256"] = "0" * 64
+                mod.offline_ai_download_start()
+                _st = _oa_wait(("ready", "error"))
+                check("offline ai hash mismatch refused",
+                      _st["state"] == "error" and "SHA-256" in _st["error"]
+                      and not os.path.exists(
+                          os.path.join(_models_dir, "test-model.gguf")), str(_st))
+                os.environ["LUMEN_OFFLINE_AI_SHA256"] = _payload_sha
+                mod.offline_ai_download_start()
+                check("offline ai re-download after bad hash",
+                      _oa_wait(("ready", "error"))["state"] == "ready")
+                _st = mod.offline_ai_delete()
+                check("offline ai delete", _st["state"] == "not_downloaded"
+                      and not os.listdir(_models_dir))
+            finally:
+                try: mod.offline_ai_delete()
+                except Exception: pass
+                for _k in _oa_env: os.environ.pop(_k, None)
+                _mmock.shutdown()
+            # API Ask/actions/summary with a fake llama-server beside the
+            # payload (../llama) and a sparse model file of the exact size.
+            _llama_dir = os.path.join(tmp, "llama"); os.makedirs(_llama_dir, exist_ok=True)
+            _fake = os.path.join(_llama_dir, "llama-server")
+            with open(_fake, "w") as _fh:
+                _fh.write("#!/usr/bin/env python3\n"
+                    "import json,sys\n"
+                    "from http.server import BaseHTTPRequestHandler,HTTPServer\n"
+                    "port=int(sys.argv[sys.argv.index('--port')+1])\n"
+                    "class H(BaseHTTPRequestHandler):\n"
+                    " def log_message(self,*a): pass\n"
+                    " def do_GET(self):\n"
+                    "  b=b'{\"status\":\"ok\"}';self.send_response(200)\n"
+                    "  self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)\n"
+                    " def do_POST(self):\n"
+                    "  n=int(self.headers.get('Content-Length') or 0)\n"
+                    "  body=json.loads(self.rfile.read(n) or b'{}')\n"
+                    "  prompt=body['messages'][-1]['content']\n"
+                    "  if 'QUESTION:' in prompt: text='The village library can change the future of every child who reads there [1].'\n"
+                    "  elif 'flashcards' in prompt: text='Q: What builds courage?\\nA: Daily practice and reading [1].'\n"
+                    "  elif 'quiz' in prompt: text='1. What builds knowledge? A. Reading B. Sleeping C. Waiting\\nAnswers: 1-A'\n"
+                    "  elif 'reading plan' in prompt: text='7-day plan: read one part each day. 30-day plan: read a little daily.'\n"
+                    "  elif 'Translate this paragraph' in prompt: text='Da kitab der gattawar dai.'\n"
+                    "  elif 'Explain this paragraph' in prompt: text='In simple words: reading every day makes you brave and wise.'\n"
+                    "  elif 'Combine these' in prompt: text='# Mock Book — Summary\\n\\n## Introduction\\nOffline intro.\\n\\n## Overview\\nOffline overview.\\n\\n## Chapter-by-Chapter Summary\\n### Chapter 1\\nOffline chapter.\\n\\n## Key Concepts\\n- Courage\\n\\n## Examples\\n- Library.\\n\\n## Lessons\\n- Keep learning.\\n\\n## Important Quotes\\n> Knowledge.\\n\\n## Conclusion\\nDone.\\n\\n## Critical Notes\\nSmall model note.'\n"
+                    "  elif 'Summarize this part' in prompt: text='Offline chunk summary about courage, knowledge and the village library.'\n"
+                    "  else: text='Mock offline answer [1].'\n"
+                    "  out=json.dumps({'choices':[{'message':{'content':text}}]}).encode()\n"
+                    "  self.send_response(200);self.send_header('Content-Type','application/json')\n"
+                    "  self.send_header('Content-Length',str(len(out)));self.end_headers();self.wfile.write(out)\n"
+                    "HTTPServer(('127.0.0.1',port),H).serve_forever()\n")
+            os.chmod(_fake, 0o755)
+            _model_path = os.path.join(app, "data", "models",
+                                       "Qwen_Qwen3-0.6B-Q4_K_M.gguf")
+            os.makedirs(os.path.dirname(_model_path), exist_ok=True)
+            with open(_model_path, "wb") as _fh:
+                _fh.truncate(484220320)  # sparse; size is what status checks
+            check("offline ai ready with model file",
+                  req("/api/offline-ai/status")["state"] == "ready")
+            _ask = req(f"/api/books/{_sid}/ask",
+                       {"question": "What can the village library change?",
+                        "mode": "offline"})
+            check("ask offline answer with citations",
+                  _ask["mode"] == "offline" and "[1]" in _ask["answer"]
+                  and _ask["citations"] and _ask["citations"][0]["title"]
+                  and _ask["citations"][0]["location"]
+                  and "library" in _ask["citations"][0]["excerpt"].lower(),
+                  str(_ask)[:400])
+            _code, _raw, _h = req(f"/api/books/{_sid}/ask",
+                {"question": "What can the village library change?",
+                 "mode": "online"}, raw=True)
+            check("ask online without key is honest error (key optional)",
+                  _code == 400 and b"Offline" in _raw, _raw[:200])
+            for _action, _body, _needle in (
+                    ("explain", {"text": "Learners build courage through "
+                                         "daily practice."}, "simple words"),
+                    ("translate", {"text": "This book is useful.",
+                                   "target_lang": "Pashto"}, "dictionary"),
+                    ("chapter-summary", {"chapter": 0}, "Offline chunk"),
+                    ("flashcards", {}, "Q:"),
+                    ("quiz", {}, "Answers"),
+                    ("reading-plan", {}, "7-day")):
+                _r = req(f"/api/books/{_sid}/ai",
+                         {"action": _action, "mode": "offline", **_body})
+                check(f"offline ai action {_action}",
+                      _r["mode"] == "offline" and _needle in _r["result"]
+                      and "citations" in _r, str(_r)[:300])
+            req(f"/api/books/{_sid}/summary/job/start",
+                {"mode": "offline-ai", "restart": True})
+            for _i in range(6):
+                _job = req(f"/api/books/{_sid}/summary/job/step", {})["job"]
+                if _job["status"] in ("done", "failed"): break
+            check("offline-ai summary job done",
+                  _job["status"] == "done" and _job["mode"] == "offline-ai"
+                  and "Offline intro" in _job["final_text"], str(_job)[:300])
+            check("summary saved offline-ai",
+                  req(f"/api/books/{_sid}/summary/saved?mode=offline-ai")
+                  ["saved"]["mode"] == "offline-ai")
+            _st = req("/api/offline-ai/delete", {})
+            check("offline ai delete via api",
+                  _st["state"] == "not_downloaded"
+                  and not os.path.exists(_model_path))
+            shutil.rmtree(_llama_dir, ignore_errors=True)
             # --- organize job: 1,000 books, cancel/resume/restart-skip ---
             _conn = _sq.connect(":memory:"); _conn.row_factory = _sq.Row
             _conn.execute("CREATE TABLE books(id INTEGER PRIMARY KEY)")

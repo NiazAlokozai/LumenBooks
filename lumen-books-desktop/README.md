@@ -85,7 +85,12 @@ npm run dist:win
 2. `scripts/fetch-python.js` — downloads the pinned CPython **3.12.8
    embeddable amd64** zip from python.org into `resources/python/`
    (stdlib-only app; the embeddable build includes sqlite3).
-3. `electron-builder --win nsis` — produces
+3. `scripts/fetch-llama.js` — downloads the pinned llama.cpp **b13815**
+   Windows CPU x64 runtime (`llama-b13815-bin-win-cpu-x64.zip` from
+   ggml-org/llama.cpp, SHA-256 verified against the GitHub release
+   digest when published) into `llama/` (`llama-server.exe` + DLLs),
+   shipped as `extraResources` `llama/`.
+4. `electron-builder --win nsis` — produces
    `dist\AfghanReader-Setup-<version>.exe`.
 
 Installer behaviour (NSIS): assisted wizard (`oneClick: false`), per-user
@@ -102,6 +107,18 @@ uploads the `.exe` as an artifact. GitHub only runs workflows from the
 the root (default `DESKTOP_DIR=lumen-books-desktop`), or make this folder
 the repo root, commit a synced `app-payload/`, and set `DESKTOP_DIR=.`.
 Nothing here pushes anywhere by itself.
+
+## Offline AI (Qwen3-0.6B)
+
+Settings → **Offline AI** offers a one-time 484 MB model download
+(Qwen3-0.6B Q4_K_M GGUF, Apache-2.0, SHA-256 verified, resumable).
+**The weights are never in the installer** — only the llama.cpp runtime
+above is bundled. After download, summaries / Ask / explain / translate /
+flashcards / quiz / reading plans run fully offline via a local
+`llama-server` subprocess (127.0.0.1, 4096 context, ~1.5 GB RAM while
+answering, stopped when idle). The model lives in the library data
+folder (`app-runtime/data/models/`), so updates keep it. A Gemini/OpenAI
+key stays optional for Online AI and is never required.
 
 ## Sizes (estimate)
 

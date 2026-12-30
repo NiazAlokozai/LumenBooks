@@ -4,3 +4,7 @@ resources/python/
 app-payload/
 *.log
 .DS_Store
+llama/*.exe
+llama/*.dll
+llama/.llama-version.json
+llama/.extract/

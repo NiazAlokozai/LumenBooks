@@ -41,6 +41,10 @@ jobs:
         working-directory: ${{ env.DESKTOP_DIR }}
         run: node scripts/fetch-python.js
 
+      - name: Fetch llama.cpp runtime (Offline AI, model NOT included)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: node scripts/fetch-llama.js
+
       - name: Fetch ffmpeg (M4A/AAC -> MP3 transcoding; Electron has no AAC codec)
         shell: pwsh
         run: |

@@ -19,6 +19,20 @@ every English book easily and gain knowledge.
 - 📱 Phone ↔ Computer transfer file: move the whole library with one file.
 - Daily goal ring + reading streak, 8 free books, golden Afghanistan map.
 
+## Offline AI — 1.6.9 (Qwen3-0.6B, download on tap)
+Settings → **Offline AI**: one-time **484 MB** download (Qwen3-0.6B Q4_K_M
+GGUF, Apache-2.0, SHA-256 verified, pause/resume). The weights are **not**
+in the installer/zip and download only when the user taps Download; they
+live in `data/models/`. After that, with **no internet and no API key**:
+Offline AI long summaries, **Ask this book** (answers only from the book,
+with citations), explain/translate a paragraph (EN↔Pashto/Urdu/Dari —
+small model, may be imperfect; the dictionary stays exact), chapter
+summary, flashcards, quiz and reading plans. Inference is a bundled
+llama.cpp `llama-server` subprocess on 127.0.0.1 (4096 context, ~1.5 GB
+RAM while answering, stops when idle). Online AI (Gemini/OpenAI key)
+remains optional and is never required; Offline/Online is chosen per
+summary and per question.
+
 ## Design
 A dark, book-first library (in the spirit of Grimoire / Booklore / Octary):
 near-black warm charcoal with an amber accent and elegant serif type.
