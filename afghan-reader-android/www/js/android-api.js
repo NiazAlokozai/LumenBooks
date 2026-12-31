@@ -757,7 +757,7 @@ async function transferExport(){
   const titles={};for(const b of await all("books"))titles[b.id]=b.title;
   const notes=(await all("notes")).map(n=>({book_title:titles[n.book_id]||"",kind:n.kind,
     page:n.page||0,chapter:n.chapter||0,quote:n.quote||"",text:n.text||"",
-    color:n.color||"yellow",created_at:n.created_at||nowIso()}));
+    color:n.color||"yellow",scroll:n.scroll||0,created_at:n.created_at||nowIso()}));
   return {app:"afghan-reader-transfer",version:1,created_at:nowIso(),books,notes,
     shelves:shelves.map(x=>({name:x.name,color:x.color}))}}
 async function transferImport(data){
@@ -798,7 +798,7 @@ async function transferImport(data){
     if(oldNotes.some(x=>x.kind===(n.kind||"note")&&(x.quote||"")===(n.quote||"")&&(x.text||"")===(n.text||"")))continue;
     await put("notes",{book_id:titleToId[n.book_title||""]||null,kind:n.kind||"note",
       page:+n.page||0,chapter:+n.chapter||0,quote:n.quote||"",text:n.text||"",
-      color:n.color||"yellow",created_at:n.created_at||nowIso()});notesAdded++}
+      color:n.color||"yellow",scroll:+n.scroll||0,created_at:n.created_at||nowIso()});notesAdded++}
   await logActivity(`Imported transfer file: ${added} book(s), ${notesAdded} note(s)`);
   return {added,skipped,notes_added:notesAdded}}
 /* ---------- demo ---------- */
@@ -1773,7 +1773,7 @@ async function handleApi(path,method,body,headers,query){
         if(old)return {id:old.id,already:true}}
       const id=await put("notes",{book_id:bid,kind:body.kind||"note",page:+body.page||0,
         chapter:+body.chapter||0,quote:body.quote||"",text:body.text||"",
-        color:body.color||"yellow",created_at:nowIso()});
+        color:body.color||"yellow",scroll:+body.scroll||0,created_at:nowIso()});
       return {id}}
     if(action==="export_notes"){
       const notes=(await all("notes")).filter(n=>n.book_id===bid).sort((a,b)=>a.id-b.id);

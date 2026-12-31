@@ -513,9 +513,7 @@ function audioPlayerHtml(b){
       <button class="btn ghost small" onclick="audioBookmark()">🔖 Bookmark here</button>
     </div>
     <p class="muted small" id="audioStatus">Loading audio… position is remembered automatically.</p>
-    ${marks.length?`<div class="audio-marks"><h3>Bookmarks</h3>
-      ${marks.map(n=>`<button class="btn ghost small" onclick="audioGoto(${n.page||0})">🔖 ${fmtTime(n.page||0)}</button>`).join(" ")}
-      </div>`:""}
+    <div class="audio-marks" id="audioMarks">${audioMarksHtml()}</div>
   </div>`;
 }
 const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
@@ -614,7 +612,8 @@ async function audioBookmark(){
     body:{kind:"bookmark",page:Math.floor(el.currentTime),chapter:0,
       text:"Audio bookmark at "+fmtTime(el.currentTime)}}).catch(e=>toast(e.message));
   r.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
-  toast("Bookmark saved at "+fmtTime(el.currentTime)+" 🔖");renderReader();
+  refreshReaderPanelsInPlace();
+  toast("Bookmark saved at "+fmtTime(el.currentTime)+" 🔖");
 }
 function audioMediaSession(){
   try{
@@ -1966,7 +1965,7 @@ function renderReader(){
     <button class="btn small ${ttsOn?"on":""}" id="ttsBtn" onclick="toggleReadAloud()"
       aria-label="Read aloud">${ttsOn?"■ Stop":"▶ Listen"}</button>
     <button class="btn small ${r.showToc?"on":""}" onclick="readerState.showToc=!readerState.showToc;renderReader()">Contents</button>
-    <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
+    <button class="btn small ${r.showNotes?"on":""}" id="notesBtn" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
     <button class="btn small m-only ${r.showMore?"on":""}" onclick="readerState.showMore=!readerState.showMore;renderReader()" aria-label="More reading tools">⋯</button>
     <div class="reader-more ${r.showMore?"open":""}">
     ${c.kind==="chapters"?`<button class="btn small ${r.showAa?"on":""}" onclick="readerState.showAa=!readerState.showAa;renderReader()" title="Reading settings">Aa</button>
@@ -1991,7 +1990,7 @@ function renderReader(){
     <select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()" title="Reading theme">
       ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
     ${c.kind==="chapters"?`<button class="btn small ${r.showTts?"on":""}" onclick="readerState.showTts=!readerState.showTts;renderReader()">🎧 Listen</button>`:""}
-    <button class="btn small" onclick="addBookmark()">Bookmark</button>
+    <button class="btn small" id="bookmarkBtn" onclick="addBookmark()" title="Save this exact place">🔖 Bookmark</button>
     ${c.kind==="pdf"||c.kind==="chapters"?`<button class="btn small" onclick="copyPageOrChapter()">${c.kind==="pdf"?"⧉ Copy page":"⧉ Copy chapter"}</button>`:""}
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
     <button class="btn small desk-only" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
@@ -2003,6 +2002,7 @@ function renderReader(){
   if(c.kind==="chapters")setupChapterReader();
   if(c.kind==="audio")setupAudio();
   if(c.kind==="chapters"&&r.showTts)ttsRefresh();
+  updateBookmarkIndicator();
 }
 function stripDupHeading(ch){
   /* Many ePUBs repeat the chapter title as their first heading; show it once. */
@@ -2022,14 +2022,19 @@ function tocPanelHtml(){
             class="${o.page===r.page?"active":""}" onclick="PdfReader.goto(${o.page})">${esc(o.title)}
             <span class="muted small">· ${o.page}</span></button>`).join("")
         :`<p class="muted small">This PDF has no contents list inside it. Use the Pages thumbnails or the page box above.</p>`)}
-    ${marks.length?`<h3 style="margin-top:22px">Bookmarks</h3>${marks.map(n=>
-      `<button onclick="gotoMark(${n.chapter||0},${n.page||1})">${n.page?"Page "+n.page:"Chapter "+((n.chapter||0)+1)} · ${esc((n.created_at||"").slice(0,10))}</button>`).join("")}`:""}
+    <h3 style="margin-top:22px">Bookmarks</h3>
+    ${marks.length?marks.map(n=>`<div class="mark-row"><button onclick="gotoMark(${n.id})">🔖 ${esc(bookmarkLabel(n))} <span class="muted small">· ${esc((n.created_at||"").slice(0,10))}</span></button><button class="mark-x" title="Remove bookmark" onclick="removeBookmark(${n.id})">✕</button></div>`).join(""):'<p class="muted small">No bookmarks yet. Press 🔖 Bookmark to save this exact place.</p>'}
   </aside>`;
 }
-function gotoMark(chapter,page){
-  const r=readerState;
-  if(r.content.kind==="pdf"){PdfReader.goto(Math.max(1,page))}
-  else gotoChapter(Math.max(0,Math.min(chapter,r.content.chapters.length-1)));
+function gotoMark(id){
+  const r=readerState,n=r.notes.find(x=>x.id===id);if(!n)return;
+  if(r.content.kind==="pdf"){PdfReader.goto(Math.max(1,n.page||1));
+    if(n.scroll)setTimeout(()=>{const sc=document.getElementById("pdfScroll");
+      if(sc)sc.scrollTop=n.scroll*(sc.scrollHeight-sc.clientHeight)},350);}
+  else if(r.content.kind==="audio"){audioGoto(n.page||0)}
+  else{r.chapter=Math.max(0,Math.min(n.chapter||0,r.content.chapters.length-1));
+    r.scrollFrac=n.scroll||0;r.pageIdx=0;renderReader();saveProgress();}
+  updateBookmarkIndicator();
 }
 function pdfPage(d){PdfReader.goto(readerState.page+d)}
 function pdfGoto(v){PdfReader.goto(Math.max(1,parseInt(v)||1))}
@@ -2152,7 +2157,7 @@ function setupChapterReader(){
     pw.onscroll=()=>{
       const m=pw.scrollHeight-pw.clientHeight;
       r.scrollFrac=m>0?Math.min(1,Math.max(0,pw.scrollTop/m)):1;
-      updateReaderProgressLabel();
+      updateReaderProgressLabel();updateBookmarkIndicator();
       clearTimeout(saveT);saveT=setTimeout(saveProgress,900);
     };
   }
@@ -2180,7 +2185,7 @@ function readerPage(d){
 
 function notesPanelHtml(){
   const r=readerState;
-  return `<aside class="notes-panel"><button class="panel-x m-only" aria-label="Close Notes"
+  return `<aside class="notes-panel" id="notesPanel"><button class="panel-x m-only" aria-label="Close Notes"
     onclick="readerState.showNotes=false;renderReader()">✕</button><h3>Notes & Highlights</h3>
   <p class="small muted">Tap any word for its meaning in English, پښتو and اردو. Press and hold to select text, then Copy, Highlight or Share. Or write a note here.</p>
   <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
@@ -2191,210 +2196,89 @@ function notesPanelHtml(){
     <button class="btn ghost small" style="margin-top:8px" onclick="deleteReaderNote(${n.id})">Delete</button></div>`).join("")||'<p class="muted">No notes yet.</p>'}
   </aside>`;
 }
-async function refreshReaderNotes(){readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;renderReader()}
-async function addBookmark(){
+/* Bookmarks (1.7.3): saving must NEVER re-render/remount the reader —
+   that restarted the book at page 1. Update panels in place only. */
+function captureReaderPlace(){
   const r=readerState;
-  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"bookmark",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text:"Bookmark"}});
-  toast("Bookmark saved");refreshReaderNotes();
+  if(r.content.kind==="pdf"){const sc=document.getElementById("pdfScroll");
+    const max=sc?sc.scrollHeight-sc.clientHeight:0;
+    return {page:r.page||1,chapter:0,scroll:max>0?Math.min(1,Math.max(0,sc.scrollTop/max)):0};}
+  if(r.content.kind==="audio"){const el=document.getElementById("audioEl");
+    return {page:el?Math.floor(el.currentTime):0,chapter:0,scroll:0};}
+  return {page:0,chapter:r.chapter||0,scroll:r.scrollFrac||0};
+}
+function bookmarkLabel(n){
+  const r=readerState;
+  if(n.text&&n.text!=="Bookmark")return n.text;
+  if(r&&r.content.kind==="audio")return "Audio at "+fmtTime(n.page||0);
+  if(n.page)return "Page "+n.page;
+  const ch=r&&r.content.chapters?r.content.chapters[n.chapter||0]:null;
+  return ch&&ch.title?ch.title:("Chapter "+((n.chapter||0)+1));
+}
+function currentBookmark(){
+  const r=readerState;if(!r)return null;const p=captureReaderPlace();
+  return r.notes.find(n=>n.kind==="bookmark"&&
+    (r.content.kind==="pdf"?(n.page||0)===p.page
+     :r.content.kind==="audio"?Math.abs((n.page||0)-p.page)<2
+     :(n.chapter||0)===p.chapter&&Math.abs((n.scroll||0)-p.scroll)<0.02))||null;
+}
+function updateBookmarkIndicator(){
+  const btn=document.getElementById("bookmarkBtn");if(!btn||!readerState)return;
+  const on=!!currentBookmark();
+  btn.textContent=on?"🔖 Bookmarked":"🔖 Bookmark";
+  btn.classList.toggle("on",on);
+  btn.title=on?"This place is bookmarked — press again to remove":"Save this exact place";
+}
+function audioMarksHtml(){
+  const marks=(readerState.notes||[]).filter(n=>n.kind==="bookmark");
+  return marks.length?`<h3>Bookmarks</h3>${marks.map(n=>
+    `<span class="mark-row" style="display:inline-flex"><button class="btn ghost small" onclick="audioGoto(${n.page||0})">🔖 ${fmtTime(n.page||0)}</button><button class="mark-x" title="Remove bookmark" onclick="removeBookmark(${n.id})">✕</button></span>`).join(" ")}`:"";
+}
+function refreshReaderPanelsInPlace(){
+  const r=readerState;if(!r)return;
+  const nb=document.getElementById("notesBtn");if(nb)nb.textContent=`Notes (${r.notes.length})`;
+  const toc=document.getElementById("tocPanel");if(toc)toc.outerHTML=tocPanelHtml();
+  const np=document.getElementById("notesPanel");
+  if(np){const draft=(document.getElementById("noteText")||{}).value||"";
+    np.outerHTML=notesPanelHtml();
+    const ta=document.getElementById("noteText");if(ta&&draft)ta.value=draft;}
+  const am=document.getElementById("audioMarks");if(am)am.innerHTML=audioMarksHtml();
+  updateBookmarkIndicator();
+  if(window.applyLanguage)applyLanguage();
+}
+async function refreshReaderNotes(){
+  readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
+  refreshReaderPanelsInPlace(); /* in place — never renderReader() here */
+}
+async function addBookmark(){
+  const r=readerState;if(!r)return;
+  const existing=currentBookmark();
+  if(existing)return removeBookmark(existing.id);
+  const p=captureReaderPlace();
+  const label=r.content.kind==="pdf"?("Page "+p.page)
+    :r.content.kind==="audio"?("Audio bookmark at "+fmtTime(p.page))
+    :((r.content.chapters[p.chapter]||{}).title||("Chapter "+(p.chapter+1)));
+  const res=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"bookmark",
+    page:p.page,chapter:p.chapter,scroll:p.scroll,text:label}});
+  r.notes.push({id:res.id,kind:"bookmark",page:p.page,chapter:p.chapter,scroll:p.scroll,
+    text:label,quote:"",color:"yellow",created_at:new Date().toISOString()});
+  persistPositionLocal();
+  refreshReaderPanelsInPlace();
+  toast("Bookmark saved: "+label+" 🔖");
+}
+async function removeBookmark(id){
+  const r=readerState;if(!r)return;
+  await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});
+  r.notes=r.notes.filter(n=>n.id!==id);
+  refreshReaderPanelsInPlace();
+  toast("Bookmark removed");
 }
 async function addNote(){
   const r=readerState,text=$("#noteText").value.trim();if(!text)return toast("Write the note first.");
+  const p=captureReaderPlace();
   await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"note",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text}});
+    page:p.page,chapter:p.chapter,scroll:p.scroll,text}});
   toast("Note saved");refreshReaderNotes();
-}
-/* ---------- text copy: long-press select -> Copy / Highlight / Share ----------
-   Tap = dictionary (below). Press-and-hold = native Android selection
-   handles in PDF (text layer), ePUB, TXT and DOCX (chapter text); this
-   floating toolbar then offers Copy, Highlight and Share. The chosen
-   text/range are cached on selectionchange, so tapping a toolbar button
-   still works even if Android collapses the selection on that tap. */
-let selCache=null, selToolbarEl=null, selShowTimer=null, selScrollRaf=0, lastPointerType="";
-function readerSelection(){
-  const r=readerState;
-  if(!r||(r.content.kind!=="pdf"&&r.content.kind!=="chapters"))return null;
-  const sel=window.getSelection();
-  if(!sel||!sel.rangeCount||sel.isCollapsed)return null;
-  const text=sel.toString().trim();
-  if(!text)return null;
-  const nodeEl=n=>n?(n.nodeType===1?n:n.parentElement):null;
-  const inReader=n=>{const el=nodeEl(n);return !!(el&&el.closest&&el.closest("#pageText,.textLayer"))};
-  if(!inReader(sel.anchorNode)&&!inReader(sel.focusNode))return null;
-  const range=sel.getRangeAt(0).cloneRange();
-  let rect=null;
-  try{rect=range.getBoundingClientRect()}catch(e){}
-  return {text,range,rect,at:Date.now()};
-}
-function freshSelCache(){
-  /* Cache only bridges the tap on a toolbar/menu button (selection may
-     collapse first); a stale selection must never be copied/highlighted. */
-  return selCache&&Date.now()-selCache.at<5000?selCache:null;
-}
-function selToolbarVisible(){
-  return !!(selToolbarEl&&selToolbarEl.classList.contains("show"));
-}
-function ensureSelToolbar(){
-  if(selToolbarEl)return selToolbarEl;
-  const el=document.createElement("div");
-  el.id="selToolbar";el.className="sel-toolbar";
-  el.setAttribute("role","toolbar");el.setAttribute("aria-label","Selected text");
-  [["copy","Copy"],["highlight","Highlight"],["share","Share"],["close","✕"]].forEach(([act,label])=>{
-    const b=document.createElement("button");
-    b.type="button";b.dataset.act=act;b.textContent=label;
-    if(act==="close")b.setAttribute("aria-label","Close selection tools");
-    el.appendChild(b);
-  });
-  /* Keep the text selected while a button is pressed (mouse/pen); touch
-     taps are covered by the selection cache above. */
-  el.addEventListener("mousedown",e=>e.preventDefault());
-  el.addEventListener("click",e=>{
-    const act=e.target.closest("button")?.dataset.act;
-    if(act==="copy")copySelectionText();
-    else if(act==="highlight")highlightSelection();
-    else if(act==="share")shareSelectionText();
-    else if(act==="close")hideSelToolbar(true,true);
-  });
-  document.body.appendChild(el);
-  selToolbarEl=el;
-  if(typeof applyLanguage==="function")applyLanguage();
-  return el;
-}
-function positionSelToolbar(){
-  const el=selToolbarEl;
-  if(!el||!el.classList.contains("show"))return;
-  const live=readerSelection(),rect=(live&&live.rect)||(selCache&&selCache.rect);
-  const vw=window.innerWidth,vh=window.innerHeight;
-  el.classList.remove("docked");el.style.left="";el.style.top="";
-  const w=el.offsetWidth||320,h=el.offsetHeight||56;
-  const dock=()=>{el.style.left="";el.style.top="";el.classList.add("docked")};
-  /* Very tall / off-screen selections: dock at the bottom, thumb-friendly. */
-  if(!rect||(!rect.width&&!rect.height)||rect.bottom<0||rect.top>vh||rect.height>vh*0.55)return dock();
-  const above=rect.top-h-14,below=rect.bottom+14;
-  let top;
-  if(above>=8)top=above;
-  else if(below+h<=vh-8)top=below;
-  else return dock();
-  const cx=Math.min(Math.max(rect.left+rect.width/2,w/2+8),Math.max(w/2+8,vw-w/2-8));
-  el.style.left=cx+"px";el.style.top=top+"px";
-}
-function showSelToolbar(){
-  if(document.getElementById("dictPop"))return; /* dictionary sheet is on top */
-  const s=readerSelection();
-  if(!s){hideSelToolbar(false,false);return}
-  selCache=s;
-  ensureSelToolbar().classList.add("show");
-  positionSelToolbar();
-}
-function hideSelToolbar(clearSelection,clearCache){
-  clearTimeout(selShowTimer);
-  if(selToolbarEl)selToolbarEl.classList.remove("show");
-  if(clearCache)selCache=null;
-  if(clearSelection){try{window.getSelection()?.removeAllRanges()}catch(e){}}
-}
-async function copyTextToClipboard(text){
-  text=String(text??"");
-  if(!text)return false;
-  try{
-    if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext!==false){
-      await navigator.clipboard.writeText(text);return true;
-    }
-  }catch(e){/* fall through to the textarea method */}
-  try{
-    const sel=window.getSelection();
-    const saved=sel&&sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
-    const ta=document.createElement("textarea");
-    ta.value=text;ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
-    document.body.appendChild(ta);
-    ta.focus({preventScroll:true});ta.select();ta.setSelectionRange(0,text.length);
-    const ok=!!(document.execCommand&&document.execCommand("copy"));
-    ta.remove();
-    if(saved&&sel){sel.removeAllRanges();sel.addRange(saved)}
-    return ok;
-  }catch(e){return false}
-}
-async function shareText(text,title){
-  const share=window.Capacitor?.Plugins?.Share;
-  if(share?.share){
-    await share.share({title:title||"Afghan Reader",text,dialogTitle:"Share text"});
-    return "shared";
-  }
-  if(navigator.share){
-    await navigator.share({title:title||"Afghan Reader",text});
-    return "shared";
-  }
-  return (await copyTextToClipboard(text))?"copied":"failed";
-}
-async function copySelectionText(){
-  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
-  if(!text)return toast("First press and hold to select some text, then press Copy.");
-  const ok=await copyTextToClipboard(text);
-  if(ok){hideSelToolbar(true,true);toast("Copied ✓")}
-  else toast("Copy failed on this phone — try Share instead.");
-}
-async function shareSelectionText(){
-  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
-  if(!text)return toast("First press and hold to select some text, then press Share.");
-  try{
-    const how=await shareText(text,readerState?.book?.title||"Afghan Reader");
-    if(how==="shared")hideSelToolbar(true,true);
-    else if(how==="copied"){hideSelToolbar(true,true);
-      toast("Share is not available here — text copied instead ✓")}
-    else toast("Could not share or copy this text.");
-  }catch(e){if(e&&e.name!=="AbortError")toast("Could not share: "+(e.message||e))}
-}
-async function copyPageOrChapter(){
-  const r=readerState;if(!r)return;
-  let text="",label="";
-  try{
-    if(r.content.kind==="pdf"){
-      label="Page "+r.page;
-      text=await PdfReader.getPageText(r.page);
-      if(!text.trim()){
-        const layer=document.querySelector(`.pdf-page[data-page="${r.page}"] .textLayer`);
-        text=layer?[...layer.querySelectorAll("span")].map(s=>s.textContent).join(" "):"";
-      }
-      if(!text.trim())
-        return toast("This page has no readable text to copy — it may be a scanned page.");
-    }else if(r.content.kind==="chapters"){
-      label="Chapter";
-      const ch=r.content.chapters[Math.min(r.chapter,r.content.chapters.length-1)]||{};
-      const page=$("#pageText");
-      text=((page&&page.innerText?page.innerText:"").trim())
-        ||(((ch.title?ch.title+"\n\n":"")+chapterText(ch.html)).trim());
-      if(!text)return toast("This chapter has no readable text to copy.");
-    }else return toast("Nothing to copy here.");
-  }catch(e){return toast("Could not copy: "+(e.message||e))}
-  text=text.replace(/\n{3,}/g,"\n\n").trim();
-  const ok=await copyTextToClipboard(text);
-  toast(ok?label+" copied ✓":"Copy failed on this phone — press and hold to select, then Copy.");
-}
-function highlightRange(range){
-  if(!range)return false;
-  try{
-    const root=range.commonAncestorContainer.nodeType===1
-      ?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;
-    if(!root)return false;
-    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-    const nodes=[];let n;
-    while(n=walker.nextNode())if(range.intersectsNode(n)&&n.textContent.trim())nodes.push(n);
-    let done=false;
-    /* Backwards, so wrapping one text node never shifts earlier offsets.
-       Works across paragraphs and across PDF text-layer spans, where a
-       single surroundContents() would throw. */
-    for(const node of nodes.reverse()){
-      if(node.parentElement&&node.parentElement.closest("mark.hl-yellow")){done=true;continue}
-      const start=node===range.startContainer?range.startOffset:0;
-      const end=node===range.endContainer?range.endOffset:node.textContent.length;
-      if(end<=start)continue;
-      const part=document.createRange();
-      part.setStart(node,start);part.setEnd(node,end);
-      const mark=document.createElement("mark");mark.className="hl-yellow";
-      try{part.surroundContents(mark);done=true}catch(e){}
-    }
-    return done;
-  }catch(e){return false}
 }
 async function highlightSelection(){
   const live=readerSelection(),cached=freshSelCache();

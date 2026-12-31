@@ -169,6 +169,7 @@ const PdfReader = (() => {
     if (inp) inp.value = n;
     document.querySelectorAll(".pdf-thumb").forEach(t =>
       t.classList.toggle("active", +t.dataset.page === n));
+    if (window.updateBookmarkIndicator) updateBookmarkIndicator();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveProgress, 700);
   }
@@ -185,6 +186,7 @@ const PdfReader = (() => {
     } else {
       await buildPages();
     }
+    if (window.updateBookmarkIndicator) updateBookmarkIndicator();
     if (save) saveProgress();
   }
 

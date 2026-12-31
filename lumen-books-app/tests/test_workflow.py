@@ -862,7 +862,7 @@ def main():
                     "Quiz", "Reading plan", "Offline AI", "Online AI",
                     "openBookSummary", "summary.pdf", "/api/ai",
                     "/api/offline-ai", "chapter-summary", "API key")))
-            check("version 1.7.1", mod.VERSION == "1.7.1")
+            check("version 1.7.3", mod.VERSION == "1.7.3")
             # metadata cache + 429 backoff + English edition preferred
             os.environ["LUMEN_METADATA_MIN_INTERVAL"] = "0"
             os.environ["LUMEN_METADATA_BACKOFF"] = "0"

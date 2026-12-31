@@ -513,9 +513,7 @@ function audioPlayerHtml(b){
       <button class="btn ghost small" onclick="audioBookmark()">🔖 Bookmark here</button>
     </div>
     <p class="muted small" id="audioStatus">Loading audio… position is remembered automatically.</p>
-    ${marks.length?`<div class="audio-marks"><h3>Bookmarks</h3>
-      ${marks.map(n=>`<button class="btn ghost small" onclick="audioGoto(${n.page||0})">🔖 ${fmtTime(n.page||0)}</button>`).join(" ")}
-      </div>`:""}
+    <div class="audio-marks" id="audioMarks">${audioMarksHtml()}</div>
   </div>`;
 }
 const AUDIO_MIME={mp3:"audio/mpeg",m4a:"audio/mp4",m4b:"audio/mp4",ogg:"audio/ogg",wav:"audio/wav",aac:"audio/aac",flac:"audio/flac",amr:"audio/amr",webm:"audio/webm",wma:"audio/x-ms-wma"};
@@ -614,7 +612,8 @@ async function audioBookmark(){
     body:{kind:"bookmark",page:Math.floor(el.currentTime),chapter:0,
       text:"Audio bookmark at "+fmtTime(el.currentTime)}}).catch(e=>toast(e.message));
   r.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
-  toast("Bookmark saved at "+fmtTime(el.currentTime)+" 🔖");renderReader();
+  refreshReaderPanelsInPlace();
+  toast("Bookmark saved at "+fmtTime(el.currentTime)+" 🔖");
 }
 function audioMediaSession(){
   try{
@@ -1914,11 +1913,11 @@ function renderReader(){
     <select onchange="readerState.rtheme=this.value;saveReaderPrefs();renderReader()" title="Reading theme">
       ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
     ${c.kind==="chapters"?`<button class="btn small ${r.showTts?"on":""}" onclick="readerState.showTts=!readerState.showTts;renderReader()">🎧 Listen</button>`:""}
-    <button class="btn small" onclick="addBookmark()">Bookmark</button>
+    <button class="btn small" id="bookmarkBtn" onclick="addBookmark()" title="Save this exact place">🔖 Bookmark</button>
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
     ${c.kind==="pdf"||c.kind==="chapters"?`<button class="btn small" onclick="copySelectedText()" title="Copy the text you selected (or press Ctrl+C)">Copy selected</button>
     <button class="btn small" onclick="copyPageOrChapter()" title="${c.kind==="pdf"?"Copy all text on this page":"Copy all text in this chapter"}">${c.kind==="pdf"?"Copy page":"Copy chapter"}</button>`:""}
-    <button class="btn small ${r.showNotes?"on":""}" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
+    <button class="btn small ${r.showNotes?"on":""}" id="notesBtn" onclick="readerState.showNotes=!readerState.showNotes;renderReader()">Notes (${r.notes.length})</button>
     <button class="btn small" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
   </div>${c.kind==="chapters"&&r.showAa?aaPanelHtml():""}${c.kind==="chapters"&&r.showTts?ttsPanelHtml():""}${body}`;
   document.body.appendChild(el);applyLanguage();
@@ -1927,6 +1926,7 @@ function renderReader(){
   if(c.kind==="chapters")setupChapterReader();
   if(c.kind==="audio")setupAudio();
   if(c.kind==="chapters"&&r.showTts)ttsRefresh();
+  updateBookmarkIndicator();
 }
 function stripDupHeading(ch){
   /* Many ePUBs repeat the chapter title as their first heading; show it once. */
@@ -1945,14 +1945,19 @@ function tocPanelHtml(){
             class="${o.page===r.page?"active":""}" onclick="PdfReader.goto(${o.page})">${esc(o.title)}
             <span class="muted small">· ${o.page}</span></button>`).join("")
         :`<p class="muted small">This PDF has no contents list inside it. Use the Pages thumbnails or the page box above.</p>`)}
-    ${marks.length?`<h3 style="margin-top:22px">Bookmarks</h3>${marks.map(n=>
-      `<button onclick="gotoMark(${n.chapter||0},${n.page||1})">${n.page?"Page "+n.page:"Chapter "+((n.chapter||0)+1)} · ${esc((n.created_at||"").slice(0,10))}</button>`).join("")}`:""}
+    <h3 style="margin-top:22px">Bookmarks</h3>
+    ${marks.length?marks.map(n=>`<div class="mark-row"><button onclick="gotoMark(${n.id})">🔖 ${esc(bookmarkLabel(n))} <span class="muted small">· ${esc((n.created_at||"").slice(0,10))}</span></button><button class="mark-x" title="Remove bookmark" onclick="removeBookmark(${n.id})">✕</button></div>`).join(""):'<p class="muted small">No bookmarks yet. Press 🔖 Bookmark to save this exact place.</p>'}
   </aside>`;
 }
-function gotoMark(chapter,page){
-  const r=readerState;
-  if(r.content.kind==="pdf"){PdfReader.goto(Math.max(1,page))}
-  else gotoChapter(Math.max(0,Math.min(chapter,r.content.chapters.length-1)));
+function gotoMark(id){
+  const r=readerState,n=r.notes.find(x=>x.id===id);if(!n)return;
+  if(r.content.kind==="pdf"){PdfReader.goto(Math.max(1,n.page||1));
+    if(n.scroll)setTimeout(()=>{const sc=document.getElementById("pdfScroll");
+      if(sc)sc.scrollTop=n.scroll*(sc.scrollHeight-sc.clientHeight)},350);}
+  else if(r.content.kind==="audio"){audioGoto(n.page||0)}
+  else{r.chapter=Math.max(0,Math.min(n.chapter||0,r.content.chapters.length-1));
+    r.scrollFrac=n.scroll||0;r.pageIdx=0;renderReader();saveProgress();}
+  updateBookmarkIndicator();
 }
 function pdfPage(d){PdfReader.goto(readerState.page+d)}
 function pdfGoto(v){PdfReader.goto(Math.max(1,parseInt(v)||1))}
@@ -2068,7 +2073,7 @@ function setupChapterReader(){
     pw.onscroll=()=>{
       const m=pw.scrollHeight-pw.clientHeight;
       r.scrollFrac=m>0?Math.min(1,Math.max(0,pw.scrollTop/m)):1;
-      updateReaderProgressLabel();
+      updateReaderProgressLabel();updateBookmarkIndicator();
       clearTimeout(saveT);saveT=setTimeout(saveProgress,900);
     };
   }
@@ -2096,7 +2101,7 @@ function readerPage(d){
 
 function notesPanelHtml(){
   const r=readerState;
-  return `<aside class="notes-panel"><h3>Notes & Highlights</h3>
+  return `<aside class="notes-panel" id="notesPanel"><h3>Notes & Highlights</h3>
   <p class="small muted">Click any difficult word for its meaning in English, پښتو and اردو. Select text, then press Highlight. Or write a note here.</p>
   <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
   <button class="btn small" style="margin:10px 0 18px" onclick="addNote()">Save note</button>
@@ -2106,17 +2111,88 @@ function notesPanelHtml(){
     <button class="btn ghost small" style="margin-top:8px" onclick="deleteReaderNote(${n.id})">Delete</button></div>`).join("")||'<p class="muted">No notes yet.</p>'}
   </aside>`;
 }
-async function refreshReaderNotes(){readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;renderReader()}
-async function addBookmark(){
+/* Bookmarks (1.7.3): saving must NEVER re-render/remount the reader —
+   that restarted the book at page 1. Update panels in place only. */
+function captureReaderPlace(){
   const r=readerState;
-  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"bookmark",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text:"Bookmark"}});
-  toast("Bookmark saved");refreshReaderNotes();
+  if(r.content.kind==="pdf"){const sc=document.getElementById("pdfScroll");
+    const max=sc?sc.scrollHeight-sc.clientHeight:0;
+    return {page:r.page||1,chapter:0,scroll:max>0?Math.min(1,Math.max(0,sc.scrollTop/max)):0};}
+  if(r.content.kind==="audio"){const el=document.getElementById("audioEl");
+    return {page:el?Math.floor(el.currentTime):0,chapter:0,scroll:0};}
+  return {page:0,chapter:r.chapter||0,scroll:r.scrollFrac||0};
+}
+function bookmarkLabel(n){
+  const r=readerState;
+  if(n.text&&n.text!=="Bookmark")return n.text;
+  if(r&&r.content.kind==="audio")return "Audio at "+fmtTime(n.page||0);
+  if(n.page)return "Page "+n.page;
+  const ch=r&&r.content.chapters?r.content.chapters[n.chapter||0]:null;
+  return ch&&ch.title?ch.title:("Chapter "+((n.chapter||0)+1));
+}
+function currentBookmark(){
+  const r=readerState;if(!r)return null;const p=captureReaderPlace();
+  return r.notes.find(n=>n.kind==="bookmark"&&
+    (r.content.kind==="pdf"?(n.page||0)===p.page
+     :r.content.kind==="audio"?Math.abs((n.page||0)-p.page)<2
+     :(n.chapter||0)===p.chapter&&Math.abs((n.scroll||0)-p.scroll)<0.02))||null;
+}
+function updateBookmarkIndicator(){
+  const btn=document.getElementById("bookmarkBtn");if(!btn||!readerState)return;
+  const on=!!currentBookmark();
+  btn.textContent=on?"🔖 Bookmarked":"🔖 Bookmark";
+  btn.classList.toggle("on",on);
+  btn.title=on?"This place is bookmarked — press again to remove":"Save this exact place";
+}
+function audioMarksHtml(){
+  const marks=(readerState.notes||[]).filter(n=>n.kind==="bookmark");
+  return marks.length?`<h3>Bookmarks</h3>${marks.map(n=>
+    `<span class="mark-row" style="display:inline-flex"><button class="btn ghost small" onclick="audioGoto(${n.page||0})">🔖 ${fmtTime(n.page||0)}</button><button class="mark-x" title="Remove bookmark" onclick="removeBookmark(${n.id})">✕</button></span>`).join(" ")}`:"";
+}
+function refreshReaderPanelsInPlace(){
+  const r=readerState;if(!r)return;
+  const nb=document.getElementById("notesBtn");if(nb)nb.textContent=`Notes (${r.notes.length})`;
+  const toc=document.getElementById("tocPanel");if(toc)toc.outerHTML=tocPanelHtml();
+  const np=document.getElementById("notesPanel");
+  if(np){const draft=(document.getElementById("noteText")||{}).value||"";
+    np.outerHTML=notesPanelHtml();
+    const ta=document.getElementById("noteText");if(ta&&draft)ta.value=draft;}
+  const am=document.getElementById("audioMarks");if(am)am.innerHTML=audioMarksHtml();
+  updateBookmarkIndicator();
+  if(window.applyLanguage)applyLanguage();
+}
+async function refreshReaderNotes(){
+  readerState.notes=(await api(`/api/books/${readerState.book.id}/notes`)).notes;
+  refreshReaderPanelsInPlace(); /* in place — never renderReader() here */
+}
+async function addBookmark(){
+  const r=readerState;if(!r)return;
+  const existing=currentBookmark();
+  if(existing)return removeBookmark(existing.id);
+  const p=captureReaderPlace();
+  const label=r.content.kind==="pdf"?("Page "+p.page)
+    :r.content.kind==="audio"?("Audio bookmark at "+fmtTime(p.page))
+    :((r.content.chapters[p.chapter]||{}).title||("Chapter "+(p.chapter+1)));
+  const res=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"bookmark",
+    page:p.page,chapter:p.chapter,scroll:p.scroll,text:label}});
+  r.notes.push({id:res.id,kind:"bookmark",page:p.page,chapter:p.chapter,scroll:p.scroll,
+    text:label,quote:"",color:"yellow",created_at:new Date().toISOString()});
+  persistPositionLocal();
+  refreshReaderPanelsInPlace();
+  toast("Bookmark saved: "+label+" 🔖");
+}
+async function removeBookmark(id){
+  const r=readerState;if(!r)return;
+  await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});
+  r.notes=r.notes.filter(n=>n.id!==id);
+  refreshReaderPanelsInPlace();
+  toast("Bookmark removed");
 }
 async function addNote(){
   const r=readerState,text=$("#noteText").value.trim();if(!text)return toast("Write the note first.");
+  const p=captureReaderPlace();
   await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"note",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text}});
+    page:p.page,chapter:p.chapter,scroll:p.scroll,text}});
   toast("Note saved");refreshReaderNotes();
 }
 async function highlightSelection(textOverride){

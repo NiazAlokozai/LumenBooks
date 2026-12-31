@@ -597,3 +597,8 @@ mark.tts-hl{background:#f2b04e;color:#241a0f;border-radius:3px;padding:0 2px}
   border-radius:99px;transition:width .25s}
 @media(max-width:640px){.job-stats{grid-template-columns:repeat(3,1fr)}}
 .saved-hl{cursor:pointer}.toast-undo{background:#f2b04e;border:0;border-radius:6px;padding:2px 10px;margin-left:8px;font-weight:700;cursor:pointer}
+.mark-row{display:flex;align-items:center;gap:4px}
+.mark-row>button:first-child{flex:1}
+.mark-x{background:none;border:0;color:inherit;opacity:.65;cursor:pointer;padding:6px 8px;border-radius:8px}
+.mark-x:hover{opacity:1;background:rgba(220,80,80,.18)}
+#bookmarkBtn.on{background:rgba(224,138,46,.28);border-color:var(--accent2,#e08a2e)}
