@@ -1,0 +1,3002 @@
+{
+  "abashed": {
+    "en": "embarrassed and ashamed",
+    "ex": "He looked abashed after the mistake.",
+    "ps": "شرمېدلی",
+    "ur": "شرمندہ"
+  },
+  "abiding": {
+    "en": "lasting for a long time",
+    "ex": "She had an abiding love for her village.",
+    "ps": "تلپاتې، دوامداره",
+    "ur": "دیرپا، مستقل"
+  },
+  "ablaze": {
+    "en": "burning fiercely; very bright",
+    "ex": "The dry hillside was ablaze by noon.",
+    "ps": "په اور لګېدلی، روښانه",
+    "ur": "شعلہ ور، روشن"
+  },
+  "abound": {
+    "en": "to exist in large numbers",
+    "ex": "Wild flowers abound in the valley in spring.",
+    "ps": "ډېر موجود وي",
+    "ur": "کثرت سے ہونا"
+  },
+  "abridge": {
+    "en": "to shorten a book or speech",
+    "ex": "Editors abridge long novels for young readers.",
+    "ps": "لنډول",
+    "ur": "مختصر کرنا"
+  },
+  "absently": {
+    "en": "without paying attention",
+    "ex": "He nodded absently while reading.",
+    "ps": "بې پامه، په غفلت سره",
+    "ur": "بے دھیانی سے"
+  },
+  "absorbent": {
+    "en": "able to soak up liquid",
+    "ex": "Use an absorbent cloth.",
+    "ps": "جذبوونکی",
+    "ur": "جاذب"
+  },
+  "absurdity": {
+    "en": "the quality of being silly or unreasonable",
+    "ex": "He laughed at the absurdity of the plan.",
+    "ps": "بې عقلتوب، مسخره توب",
+    "ur": "بے عقلی، مضحکہ خیزی"
+  },
+  "abusive": {
+    "en": "using cruel words or harmful treatment",
+    "ex": "She left the abusive relationship.",
+    "ps": "ظالمانه، سپکونکی",
+    "ur": "بدسلوکی کرنے والا، گالی گلوچ والا"
+  },
+  "academically": {
+    "en": "in relation to study or education",
+    "ex": "She is academically gifted.",
+    "ps": "علمي لحاظه",
+    "ur": "تعلیمی لحاظ سے"
+  },
+  "accidentally": {
+    "en": "by chance, not on purpose",
+    "ex": "She accidentally broke the glass.",
+    "ps": "په تصادفي ډول",
+    "ur": "اتفاقاً، غلطی سے"
+  },
+  "acclaim": {
+    "en": "public praise and approval",
+    "ex": "The film won wide acclaim.",
+    "ps": "ستاینه، هرکلی",
+    "ur": "تعریف، پذیرائی"
+  },
+  "acclaimed": {
+    "en": "publicly praised",
+    "ex": "He is an acclaimed poet.",
+    "ps": "ستایل شوی",
+    "ur": "سراہا گیا"
+  },
+  "accost": {
+    "en": "to approach and speak to someone boldly",
+    "ex": "Strangers sometimes accost travellers in the street.",
+    "ps": "مخ ته ورتلل او خبرې کول",
+    "ur": "روک کر بات کرنا"
+  },
+  "accursed": {
+    "en": "hated or suffering from a curse",
+    "ex": "He cursed the accursed day he met them.",
+    "ps": "ملعون، بدبخته",
+    "ur": "ملعون، بدبخت"
+  },
+  "aching": {
+    "en": "feeling a dull pain",
+    "ex": "His aching back needed rest.",
+    "ps": "خوږېدونکی، درد کوونکی",
+    "ur": "درد کرتا ہوا"
+  },
+  "acrimonious": {
+    "en": "angry and bitter in speech",
+    "ex": "The debate became acrimonious.",
+    "ps": "تريخ، غوسه ناک",
+    "ur": "تلخ، کڑوا"
+  },
+  "actionable": {
+    "en": "giving a reason for legal or practical action",
+    "ex": "The report contains actionable advice.",
+    "ps": "د عمل وړ",
+    "ur": "قابلِ عمل"
+  },
+  "activism": {
+    "en": "action to bring political or social change",
+    "ex": "Student activism changed the policy.",
+    "ps": "فعالیت، مبارزه",
+    "ur": "سرگرمی، تحریک"
+  },
+  "activist": {
+    "en": "a person who works for political or social change",
+    "ex": "She is a human rights activist.",
+    "ps": "فعال، مبارز",
+    "ur": "کارکن، سرگرم کارکن"
+  },
+  "adamantly": {
+    "en": "firmly, refusing to change one's mind",
+    "ex": "He adamantly refused to sell the house.",
+    "ps": "په ټینګه، په کلکه",
+    "ur": "مضبوطی سے، قطعی طور پر"
+  },
+  "adoring": {
+    "en": "showing great love and admiration",
+    "ex": "Adoring fans waited outside.",
+    "ps": "مینه ناک، ستایونکی",
+    "ur": "محبت بھرا، پرستار"
+  },
+  "adrift": {
+    "en": "floating without control or direction",
+    "ex": "The boat was adrift at sea.",
+    "ps": "بې لوري، سرګردانه",
+    "ur": "بے سمت، بھٹکتا ہوا"
+  },
+  "adventurer": {
+    "en": "a person who seeks exciting or risky experiences",
+    "ex": "The adventurer crossed the desert alone.",
+    "ps": "ماجراجو، زړور مسافر",
+    "ur": "مہم جو"
+  },
+  "adventurous": {
+    "en": "willing to take risks and try new things",
+    "ex": "She has an adventurous spirit.",
+    "ps": "ماجراجو، زړور",
+    "ur": "مہم جو، بہادر"
+  },
+  "adversely": {
+    "en": "in a harmful or negative way",
+    "ex": "The drought adversely affected farmers.",
+    "ps": "په منفي ډول",
+    "ur": "منفی طور پر"
+  },
+  "adviser": {
+    "en": "a person who gives advice",
+    "ex": "He works as a financial adviser.",
+    "ps": "مشاور",
+    "ur": "مشیر"
+  },
+  "aftermath": {
+    "en": "the period and effects after a bad event",
+    "ex": "In the aftermath of the flood, homes were rebuilt.",
+    "ps": "وروسته پایلې",
+    "ur": "بعد کے اثرات"
+  },
+  "ageless": {
+    "en": "never seeming to grow old",
+    "ex": "Her ageless beauty surprised everyone.",
+    "ps": "بې عمره، تل ځوان",
+    "ur": "بے عمر، ہمیشہ جوان"
+  },
+  "aggravating": {
+    "en": "making a problem worse; annoying",
+    "ex": "The delay was aggravating for travellers.",
+    "ps": "خرابوونکی، ځوروونکی",
+    "ur": "بگاڑنے والا، پریشان کن"
+  },
+  "agitated": {
+    "en": "nervous and upset",
+    "ex": "He seemed agitated before the exam.",
+    "ps": "اندېښمن، ګډوډ",
+    "ur": "پریشان، بے چین"
+  },
+  "agonize": {
+    "en": "to worry or suffer greatly over a decision",
+    "ex": "Parents agonize over difficult choices for their children.",
+    "ps": "سخت اندېښنه کول",
+    "ur": "سخت پریشان ہونا"
+  },
+  "agonizing": {
+    "en": "causing great pain or worry",
+    "ex": "It was an agonizing decision.",
+    "ps": "ډېر دردناک",
+    "ur": "انتہائی تکلیف دہ"
+  },
+  "agreeable": {
+    "en": "pleasant; willing to agree",
+    "ex": "He is an agreeable companion.",
+    "ps": "خوښ، موافق",
+    "ur": "خوشگوار، رضامند"
+  },
+  "aimless": {
+    "en": "without purpose or direction",
+    "ex": "He felt aimless after leaving school.",
+    "ps": "بې هدفه",
+    "ur": "بے مقصد"
+  },
+  "airy": {
+    "en": "having plenty of fresh air and space",
+    "ex": "The room was bright and airy.",
+    "ps": "هوادار، پراخه",
+    "ur": "ہوادار، کھلا"
+  },
+  "akin": {
+    "en": "similar in nature",
+    "ex": "His feelings were akin to fear.",
+    "ps": "ورته، مشابه",
+    "ur": "مشابہ، ملتا جلتا"
+  },
+  "alarmed": {
+    "en": "worried or frightened by danger",
+    "ex": "She was alarmed by the noise.",
+    "ps": "وېرېدلی، اندېښمن",
+    "ur": "خوفزدہ، پریشان"
+  },
+  "alarming": {
+    "en": "causing worry or fear",
+    "ex": "The alarming news spread fast.",
+    "ps": "اندېښمنوونکی",
+    "ur": "تشویشناک"
+  },
+  "alarmingly": {
+    "en": "in a worrying way",
+    "ex": "Prices rose alarmingly fast.",
+    "ps": "په اندېښمن ډول",
+    "ur": "تشویشناک حد تک"
+  },
+  "alchemist": {
+    "en": "a person who practiced alchemy, early chemistry",
+    "ex": "The alchemist searched for gold.",
+    "ps": "کیمیاګر",
+    "ur": "کیمیا گر"
+  },
+  "alertness": {
+    "en": "the state of being watchful and quick to notice",
+    "ex": "Alertness kept the guard safe.",
+    "ps": "هوښیاري، چمتووالی",
+    "ur": "چوکسی، بیداری"
+  },
+  "alienated": {
+    "en": "feeling separated or not belonging",
+    "ex": "He felt alienated from his family.",
+    "ps": "بېګانه شوی، جلا شوی",
+    "ur": "الگ تھلگ، بیگانہ"
+  },
+  "allegation": {
+    "en": "a claim that someone did wrong, not yet proved",
+    "ex": "The allegation was investigated.",
+    "ps": "تور، ادعا",
+    "ur": "الزام"
+  },
+  "allegorical": {
+    "en": "using symbols to represent ideas",
+    "ex": "It is an allegorical tale.",
+    "ps": "تمثیلي، سمبوليک",
+    "ur": "تمثیلی"
+  },
+  "alleyway": {
+    "en": "a narrow passage between buildings",
+    "ex": "They walked through a dark alleyway.",
+    "ps": "تنګه کوڅه",
+    "ur": "تنگ گلی"
+  },
+  "allot": {
+    "en": "to give a share or amount for a purpose",
+    "ex": "Teachers allot ten minutes for each presentation.",
+    "ps": "ټاکل، ورکول",
+    "ur": "مقرر کرنا، دینا"
+  },
+  "allotted": {
+    "en": "given as a share",
+    "ex": "Finish in the allotted time.",
+    "ps": "ټاکل شوی، ورکړل شوی",
+    "ur": "مقرر کردہ"
+  },
+  "allure": {
+    "en": "attractive quality that draws people",
+    "ex": "The allure of the city drew him.",
+    "ps": "کشش، جاذبه",
+    "ur": "کشش، دلکشی"
+  },
+  "alluring": {
+    "en": "very attractive and tempting",
+    "ex": "The alluring offer was hard to refuse.",
+    "ps": "جذاب، کشش لرونکی",
+    "ur": "دلکش، پرکشش"
+  },
+  "aloft": {
+    "en": "high up in the air",
+    "ex": "Birds soared aloft.",
+    "ps": "په هوا کې لوړ",
+    "ur": "بلندی پر، ہوا میں"
+  },
+  "aloofness": {
+    "en": "distant and unfriendly behaviour",
+    "ex": "His aloofness kept others away.",
+    "ps": "بې پروايي، جلاتوب",
+    "ur": "الگ تھلگ رہنا، بے رخی"
+  },
+  "alteration": {
+    "en": "a change made to something",
+    "ex": "The dress needs a small alteration.",
+    "ps": "بدلون",
+    "ur": "تبدیلی"
+  },
+  "altercation": {
+    "en": "a noisy argument or fight",
+    "ex": "An altercation broke out outside.",
+    "ps": "شخړه، جګړه",
+    "ur": "جھگڑا، تکرار"
+  },
+  "alternatively": {
+    "en": "as another choice",
+    "ex": "Alternatively, we can travel by bus.",
+    "ps": "په بدیل ډول",
+    "ur": "متبادل طور پر"
+  },
+  "altruistic": {
+    "en": "caring for others without expecting reward",
+    "ex": "Her altruistic work helped many orphans.",
+    "ps": "ایثارګر، د نورو خیر غوښتونکی",
+    "ur": "ایثار پسند، بے غرض"
+  },
+  "amass": {
+    "en": "to collect a large amount over time",
+    "ex": "Merchants amass wealth through trade.",
+    "ps": "راټولول",
+    "ur": "جمع کرنا"
+  },
+  "amiable": {
+    "en": "friendly and pleasant",
+    "ex": "She has an amiable smile.",
+    "ps": "مهربان، خوږ مزاجه",
+    "ur": "خوش اخلاق، ملنسار"
+  },
+  "amiss": {
+    "en": "wrong or not as it should be",
+    "ex": "Something was amiss in the house.",
+    "ps": "غلط، نیمګړی",
+    "ur": "غلط، گڑبڑ"
+  },
+  "amusing": {
+    "en": "funny and entertaining",
+    "ex": "He told an amusing story.",
+    "ps": "خندونکی، تفریحي",
+    "ur": "دلچسپ، مزاحیہ"
+  },
+  "anecdotal": {
+    "en": "based on personal stories, not firm evidence",
+    "ex": "The evidence is only anecdotal.",
+    "ps": "د کیسو پر بنسټ",
+    "ur": "حکایتی، ذاتی تجربے پر مبنی"
+  },
+  "anecdote": {
+    "en": "a short interesting story about a real event",
+    "ex": "She shared an anecdote from her childhood.",
+    "ps": "کیسه، لنډه واقعه",
+    "ur": "حکایت، واقعہ"
+  },
+  "angelic": {
+    "en": "like an angel; very kind or beautiful",
+    "ex": "The child had an angelic face.",
+    "ps": "فرښته ډوله",
+    "ur": "فرشتہ صفت"
+  },
+  "anguished": {
+    "en": "feeling great pain or suffering",
+    "ex": "Her anguished cry filled the room.",
+    "ps": "په عذاب کې، دردناک",
+    "ur": "کرب زدہ، تکلیف میں"
+  },
+  "animated": {
+    "en": "lively and full of energy",
+    "ex": "They had an animated discussion.",
+    "ps": "ژوندی، په جوش",
+    "ur": "پر جوش، زندہ دل"
+  },
+  "anonymity": {
+    "en": "the state of not being named or known",
+    "ex": "He wrote under anonymity.",
+    "ps": "بې نومۍ، پټ نوم",
+    "ur": "گمنامی"
+  },
+  "antagonize": {
+    "en": "to make someone angry or hostile",
+    "ex": "Do not antagonize the guard.",
+    "ps": "په غوسه کول، دښمن کول",
+    "ur": "ناراض کرنا، دشمن بنانا"
+  },
+  "antiquated": {
+    "en": "old-fashioned and no longer useful",
+    "ex": "The antiquated system slowed work.",
+    "ps": "زاړه، له وخته تېر",
+    "ur": "فرسودہ، پرانا"
+  },
+  "apologetic": {
+    "en": "showing that you are sorry",
+    "ex": "He gave an apologetic smile.",
+    "ps": "بښنه غوښتونکی",
+    "ur": "معذرت خواہ"
+  },
+  "appalled": {
+    "en": "shocked and disgusted",
+    "ex": "She was appalled by the cruelty.",
+    "ps": "حیران او کرکجن",
+    "ur": "حیران و پریشان، سخت ناراض"
+  },
+  "apparently": {
+    "en": "as it seems, based on what is known",
+    "ex": "Apparently, the shop is closed today.",
+    "ps": "ښکاري چې، ظاهرا",
+    "ur": "ظاہراً، بظاہر"
+  },
+  "appeasement": {
+    "en": "calming someone by giving what they want",
+    "ex": "Appeasement failed to stop the aggressor.",
+    "ps": "خوشالول، راضي کول",
+    "ur": "خوش کرنا، مصالحت"
+  },
+  "appetizing": {
+    "en": "looking or smelling good to eat",
+    "ex": "The soup looked appetizing.",
+    "ps": "اشتهاراوونکی، خوندور ښکاري",
+    "ur": "اشتہا انگیز"
+  },
+  "appreciable": {
+    "en": "large enough to be noticed",
+    "ex": "There was an appreciable improvement.",
+    "ps": "د پام وړ",
+    "ur": "قابلِ ذکر، نمایاں"
+  },
+  "appreciative": {
+    "en": "grateful and showing thanks",
+    "ex": "She was appreciative of his help.",
+    "ps": "منندوی، قدر کوونکی",
+    "ur": "شکر گزار، قدر دان"
+  },
+  "apprehensively": {
+    "en": "with worry about what may happen",
+    "ex": "He waited apprehensively for the result.",
+    "ps": "په اندېښنه سره",
+    "ur": "فکرمندی سے"
+  },
+  "aptly": {
+    "en": "in a suitable way",
+    "ex": "The book is aptly named.",
+    "ps": "په مناسب ډول",
+    "ur": "مناسب طور پر"
+  },
+  "ardently": {
+    "en": "with strong feeling or passion",
+    "ex": "He ardently defended his friend.",
+    "ps": "په جوش او مینه",
+    "ur": "جوش سے، شدت سے"
+  },
+  "argumentative": {
+    "en": "liking to argue",
+    "ex": "He became argumentative when tired.",
+    "ps": "بحث کوونکی، شخړه کوونکی",
+    "ur": "بحث کرنے والا، جھگڑالو"
+  },
+  "arrogance": {
+    "en": "too much pride and feeling better than others",
+    "ex": "His arrogance offended everyone.",
+    "ps": "غرور، تکبر",
+    "ur": "غرور، تکبر"
+  },
+  "artistic": {
+    "en": "related to art; having creative skill",
+    "ex": "She has artistic talent.",
+    "ps": "هنري",
+    "ur": "فنکارانہ"
+  },
+  "ascendant": {
+    "en": "rising in power or influence",
+    "ex": "The party is in the ascendant.",
+    "ps": "راپورته کېدونکی، واکمنېدونکی",
+    "ur": "ابھرتا ہوا، غالب"
+  },
+  "ascribe": {
+    "en": "to say something is caused by or belongs to someone",
+    "ex": "People ascribe his success to hard work.",
+    "ps": "منسوبول",
+    "ur": "منسوب کرنا"
+  },
+  "ashen": {
+    "en": "very pale, like ash",
+    "ex": "Her ashen face showed fear.",
+    "ps": "خړ، بې رنګه",
+    "ur": "زرد، بے رنگ"
+  },
+  "aspirant": {
+    "en": "a person who hopes to achieve something",
+    "ex": "He is an aspirant for the post.",
+    "ps": "هیله من، غوښتونکی",
+    "ur": "امیدوار، خواہشمند"
+  },
+  "aspiring": {
+    "en": "hoping to become something",
+    "ex": "She is an aspiring writer.",
+    "ps": "هیله من",
+    "ur": "خواہشمند، ابھرتا ہوا"
+  },
+  "assertiveness": {
+    "en": "confidence in expressing opinions firmly",
+    "ex": "Assertiveness helps in negotiations.",
+    "ps": "په ډاډ خبرې کول",
+    "ur": "خود اعتمادی سے بات کرنا"
+  },
+  "assorted": {
+    "en": "of various kinds mixed together",
+    "ex": "He bought assorted sweets.",
+    "ps": "مختلف ډوله",
+    "ur": "مختلف اقسام کے"
+  },
+  "assuredly": {
+    "en": "certainly; with confidence",
+    "ex": "Assuredly, help will come.",
+    "ps": "په یقین سره",
+    "ur": "یقیناً"
+  },
+  "astonishing": {
+    "en": "very surprising",
+    "ex": "It was an astonishing discovery.",
+    "ps": "حیرانوونکی",
+    "ur": "حیران کن"
+  },
+  "astound": {
+    "en": "to shock or greatly surprise",
+    "ex": "Such discoveries astound scientists.",
+    "ps": "حیرانول",
+    "ur": "حیران کر دینا"
+  },
+  "astounding": {
+    "en": "extremely surprising",
+    "ex": "She made astounding progress.",
+    "ps": "ډېر حیرانوونکی",
+    "ur": "انتہائی حیران کن"
+  },
+  "asylum": {
+    "en": "protection given to someone fleeing danger",
+    "ex": "He sought asylum abroad.",
+    "ps": "پناه، پناه غوښتنه",
+    "ur": "پناہ"
+  },
+  "authenticity": {
+    "en": "the quality of being real and true",
+    "ex": "Experts checked the document's authenticity.",
+    "ps": "اصلیت، رښتینوالی",
+    "ur": "اصلیت، صداقت"
+  },
+  "authoritarianism": {
+    "en": "rule by a leader with total power",
+    "ex": "Authoritarianism silenced the press.",
+    "ps": "استبداد، مطلق واک",
+    "ur": "آمریت"
+  },
+  "availability": {
+    "en": "the state of being ready to use or obtain",
+    "ex": "Check the availability of rooms.",
+    "ps": "موجودیت، لاسرسی",
+    "ur": "دستیابی"
+  },
+  "avidly": {
+    "en": "with great eagerness",
+    "ex": "She avidly read every book.",
+    "ps": "په شوق سره",
+    "ur": "شوق سے"
+  },
+  "awakening": {
+    "en": "the start of awareness or realization",
+    "ex": "It was a spiritual awakening.",
+    "ps": "ویښېدنه، پوهېدنه",
+    "ur": "بیداری"
+  },
+  "awkwardly": {
+    "en": "in an uncomfortable or clumsy way",
+    "ex": "He smiled awkwardly.",
+    "ps": "په شرمېدلي ډول",
+    "ur": "جھجکتے ہوئے"
+  },
+  "awkwardness": {
+    "en": "uncomfortable or clumsy feeling",
+    "ex": "Awkwardness filled the silence.",
+    "ps": "شرمېدنه، ناآرامي",
+    "ur": "جھجک، بے چینی"
+  },
+  "babble": {
+    "en": "to talk quickly in a confused or silly way",
+    "ex": "Babies babble happily before they learn to talk.",
+    "ps": "بې مانا خبرې کول",
+    "ur": "بڑبڑانا"
+  },
+  "backfire": {
+    "en": "to have the opposite result to what was intended",
+    "ex": "Careless plans often backfire.",
+    "ps": "برعکس پایله ورکول",
+    "ur": "الٹا پڑنا"
+  },
+  "backlash": {
+    "en": "a strong negative reaction",
+    "ex": "The policy caused a public backlash.",
+    "ps": "سخت غبرګون",
+    "ur": "شدید ردعمل"
+  },
+  "baffled": {
+    "en": "completely confused",
+    "ex": "He was baffled by the question.",
+    "ps": "حیران، ګډوډ",
+    "ur": "حیران، الجھا ہوا"
+  },
+  "baffling": {
+    "en": "very confusing and hard to understand",
+    "ex": "It was a baffling mystery.",
+    "ps": "حیرانوونکی، پېچلی",
+    "ur": "حیران کن، پیچیدہ"
+  },
+  "bailout": {
+    "en": "financial help to save a failing business",
+    "ex": "The bank needed a government bailout.",
+    "ps": "مالي مرسته",
+    "ur": "مالی امداد"
+  },
+  "banter": {
+    "en": "friendly joking talk",
+    "ex": "They exchanged cheerful banter.",
+    "ps": "ټوکې ټکالې",
+    "ur": "ہنسی مذاق"
+  },
+  "barefoot": {
+    "en": "without shoes",
+    "ex": "Children ran barefoot on the grass.",
+    "ps": "لوڅې پښې",
+    "ur": "ننگے پاؤں"
+  },
+  "barren": {
+    "en": "unable to produce plants or children; empty",
+    "ex": "The barren land grew nothing.",
+    "ps": "شاړه، بې حاصله",
+    "ur": "بنجر، ویران"
+  },
+  "barter": {
+    "en": "to exchange goods without money",
+    "ex": "Farmers barter wheat for oil.",
+    "ps": "توکي په توکو بدلول",
+    "ur": "اشیاء کا تبادلہ"
+  },
+  "baseless": {
+    "en": "without a good reason or evidence",
+    "ex": "It was a baseless accusation.",
+    "ps": "بې بنسټه",
+    "ur": "بے بنیاد"
+  },
+  "battlefield": {
+    "en": "the place where a battle is fought",
+    "ex": "Soldiers fell on the battlefield.",
+    "ps": "د جګړې ډګر",
+    "ur": "میدانِ جنگ"
+  },
+  "beacon": {
+    "en": "a light or sign that guides or warns",
+    "ex": "The lighthouse was a beacon for ships.",
+    "ps": "لارښود څراغ، نښه",
+    "ur": "رہنما روشنی، مینار"
+  },
+  "beaming": {
+    "en": "smiling with great happiness; shining",
+    "ex": "She gave a beaming smile.",
+    "ps": "په خوښۍ ځلېدونکی",
+    "ur": "کھلکھلاتا، چمکتا"
+  },
+  "bearable": {
+    "en": "able to be endured",
+    "ex": "The pain was bearable.",
+    "ps": "د زغملو وړ",
+    "ur": "قابلِ برداشت"
+  },
+  "befriend": {
+    "en": "to become friends with someone",
+    "ex": "Kind students befriend newcomers.",
+    "ps": "ملګری کېدل",
+    "ur": "دوستی کرنا"
+  },
+  "begrudge": {
+    "en": "to resent giving or allowing something",
+    "ex": "He does not begrudge money spent on books.",
+    "ps": "په زړه نه ورکول، حسد کول",
+    "ur": "دل نہ چاہتے ہوئے دینا"
+  },
+  "beholder": {
+    "en": "a person who sees something",
+    "ex": "Beauty is in the eye of the beholder.",
+    "ps": "لیدونکی",
+    "ur": "دیکھنے والا"
+  },
+  "belated": {
+    "en": "coming late",
+    "ex": "He sent a belated apology.",
+    "ps": "ناوخته",
+    "ur": "تاخیر سے"
+  },
+  "belatedly": {
+    "en": "later than expected",
+    "ex": "She belatedly realized her mistake.",
+    "ps": "په ناوخته ډول",
+    "ur": "تاخیر سے"
+  },
+  "believable": {
+    "en": "able to be believed",
+    "ex": "His story was believable.",
+    "ps": "د باور وړ",
+    "ur": "قابلِ یقین"
+  },
+  "belittle": {
+    "en": "to make someone seem unimportant",
+    "ex": "Do not belittle her efforts.",
+    "ps": "سپکول، کوچنی ښودل",
+    "ur": "حقیر سمجھنا، کم تر دکھانا"
+  },
+  "bellow": {
+    "en": "to shout loudly in a deep voice",
+    "ex": "Captains bellow orders across the yard.",
+    "ps": "په لوړ غږ چیغې وهل",
+    "ur": "زور سے چلانا"
+  },
+  "benchmark": {
+    "en": "a standard used for comparison",
+    "ex": "This test is a benchmark for quality.",
+    "ps": "معیار",
+    "ur": "معیار، پیمانہ"
+  },
+  "besieged": {
+    "en": "surrounded by enemies; overwhelmed",
+    "ex": "The besieged city ran out of food.",
+    "ps": "محاصره شوی",
+    "ur": "محصور"
+  },
+  "bewildered": {
+    "en": "very confused",
+    "ex": "The bewildered traveller asked for help.",
+    "ps": "حیران، ورک",
+    "ur": "حیران، بھٹکا ہوا"
+  },
+  "bewildering": {
+    "en": "very confusing",
+    "ex": "The city traffic was bewildering.",
+    "ps": "حیرانوونکی",
+    "ur": "حیران کن"
+  },
+  "binding": {
+    "en": "legally or morally required to be obeyed",
+    "ex": "The agreement is binding.",
+    "ps": "لازمي، پابندونکی",
+    "ur": "لازم، پابند کرنے والا"
+  },
+  "binge": {
+    "en": "a period of excessive eating, drinking or activity",
+    "ex": "He went on a reading binge.",
+    "ps": "ډېر زیات مصرف",
+    "ur": "حد سے زیادہ کھانا پینا"
+  },
+  "biographer": {
+    "en": "a person who writes someone's life story",
+    "ex": "The biographer interviewed his family.",
+    "ps": "ژوندلیک لیکونکی",
+    "ur": "سوانح نگار"
+  },
+  "bitterly": {
+    "en": "with anger, sadness or strong feeling",
+    "ex": "She wept bitterly.",
+    "ps": "په ترخه توګه، په غم",
+    "ur": "تلخی سے، شدت سے"
+  },
+  "blackmail": {
+    "en": "threatening to reveal secrets unless paid",
+    "ex": "He was arrested for blackmail.",
+    "ps": "ګواښ او پیسې غوښتنه",
+    "ur": "بلیک میل"
+  },
+  "blackout": {
+    "en": "a period without electricity or consciousness",
+    "ex": "The storm caused a blackout.",
+    "ps": "برېښنا پرې کېدنه",
+    "ur": "بجلی بند ہونا"
+  },
+  "blameless": {
+    "en": "not responsible for wrongdoing",
+    "ex": "She was blameless in the accident.",
+    "ps": "بې ګناه",
+    "ur": "بے قصور"
+  },
+  "bland": {
+    "en": "lacking flavour or interest",
+    "ex": "The food was bland.",
+    "ps": "بې خونده، بې مزې",
+    "ur": "بے ذائقہ، پھیکا"
+  },
+  "blaring": {
+    "en": "making a loud harsh sound",
+    "ex": "Blaring horns filled the street.",
+    "ps": "لوړ شور کوونکی",
+    "ur": "زور دار شور"
+  },
+  "blasphemous": {
+    "en": "showing disrespect for religion",
+    "ex": "He was accused of blasphemous speech.",
+    "ps": "کفري، سپکونکی",
+    "ur": "توہین آمیز"
+  },
+  "blatantly": {
+    "en": "openly and obviously, without shame",
+    "ex": "He blatantly lied.",
+    "ps": "په ښکاره ډول",
+    "ur": "کھلم کھلا"
+  },
+  "bleak": {
+    "en": "cold, empty and without hope",
+    "ex": "The future looked bleak.",
+    "ps": "تیاره، بې هیلې",
+    "ur": "ویران، مایوس کن"
+  },
+  "bleary": {
+    "en": "tired and unfocused, especially eyes",
+    "ex": "His bleary eyes showed no sleep.",
+    "ps": "ستړې، خړې سترګې",
+    "ur": "تھکی ہوئی آنکھیں"
+  },
+  "blessed": {
+    "en": "holy; fortunate and grateful",
+    "ex": "We are blessed with good health.",
+    "ps": "مبارک، بختور",
+    "ur": "مبارک، خوش نصیب"
+  },
+  "blindly": {
+    "en": "without thinking or questioning",
+    "ex": "He blindly followed orders.",
+    "ps": "په ړوند ډول",
+    "ur": "اندھا دھند"
+  },
+  "blissful": {
+    "en": "extremely happy and peaceful",
+    "ex": "It was a blissful morning.",
+    "ps": "ډېر خوشحاله، ارام",
+    "ur": "انتہائی خوشگوار"
+  },
+  "bloated": {
+    "en": "swollen with liquid or gas",
+    "ex": "He felt bloated after eating.",
+    "ps": "پړسېدلی",
+    "ur": "پھولا ہوا"
+  },
+  "bloodshot": {
+    "en": "red eyes from tiredness or illness",
+    "ex": "His bloodshot eyes worried her.",
+    "ps": "سرې سترګې",
+    "ur": "سرخ آنکھیں"
+  },
+  "bloodstained": {
+    "en": "marked with blood",
+    "ex": "The bloodstained cloth was evidence.",
+    "ps": "په وینه ککړ",
+    "ur": "خون آلود"
+  },
+  "blossom": {
+    "en": "a flower; to develop and succeed",
+    "ex": "Trees blossom in spring.",
+    "ps": "ګل کول، غوړېدل",
+    "ur": "کھلنا، پھول"
+  },
+  "blunder": {
+    "en": "a careless serious mistake",
+    "ex": "He made a blunder in the accounts.",
+    "ps": "لویه تېروتنه",
+    "ur": "بڑی غلطی"
+  },
+  "blunt": {
+    "en": "not sharp; speaking directly without politeness",
+    "ex": "He gave a blunt answer.",
+    "ps": "پڅ، بې پردې خبرې کوونکی",
+    "ur": "کند، صاف گو"
+  },
+  "bluntly": {
+    "en": "directly and without politeness",
+    "ex": "She bluntly refused.",
+    "ps": "په ښکاره او سخت ډول",
+    "ur": "صاف صاف"
+  },
+  "blurry": {
+    "en": "not clear to see",
+    "ex": "The photo was blurry.",
+    "ps": "خړ، ناڅرګند",
+    "ur": "دھندلا"
+  },
+  "blushing": {
+    "en": "becoming red in the face from embarrassment",
+    "ex": "The blushing girl smiled.",
+    "ps": "شرمېدونکی، مخ سور کېدونکی",
+    "ur": "شرماتا ہوا"
+  },
+  "boastful": {
+    "en": "proudly talking about oneself",
+    "ex": "His boastful words annoyed them.",
+    "ps": "ځان ستایونکی، مغرور",
+    "ur": "شیخی خورا"
+  },
+  "bodily": {
+    "en": "related to the body",
+    "ex": "He suffered bodily harm.",
+    "ps": "بدني، جسمي",
+    "ur": "جسمانی"
+  },
+  "bogus": {
+    "en": "false or fake",
+    "ex": "He used a bogus certificate.",
+    "ps": "جعلي، دروغجن",
+    "ur": "جعلی"
+  },
+  "boiling": {
+    "en": "very hot; at boiling point",
+    "ex": "The boiling water steamed.",
+    "ps": "جوشېدونکی، ډېر ګرم",
+    "ur": "ابلتا ہوا"
+  },
+  "bombardment": {
+    "en": "continuous attack with bombs or questions",
+    "ex": "The bombardment lasted all night.",
+    "ps": "بمباري، پرله پسې برید",
+    "ur": "بمباری"
+  },
+  "bonding": {
+    "en": "forming a close relationship",
+    "ex": "Bonding with a baby takes time.",
+    "ps": "نږدې اړیکه جوړول",
+    "ur": "قریبی تعلق بنانا"
+  },
+  "bookcase": {
+    "en": "a piece of furniture with shelves for books",
+    "ex": "The bookcase was full of novels.",
+    "ps": "کتاب المارۍ",
+    "ur": "کتابوں کی الماری"
+  },
+  "bookmark": {
+    "en": "a marker to keep your place in a book",
+    "ex": "She placed a bookmark in the novel.",
+    "ps": "د کتاب نښه",
+    "ur": "کتاب کا نشان"
+  },
+  "bookstore": {
+    "en": "a shop that sells books",
+    "ex": "He bought it at a bookstore.",
+    "ps": "کتاب پلورنځی",
+    "ur": "کتابوں کی دکان"
+  },
+  "borderline": {
+    "en": "close to a limit or category",
+    "ex": "His marks were borderline.",
+    "ps": "سرحدي، نږدې حد ته",
+    "ur": "سرحدی، قریب قریب"
+  },
+  "bothersome": {
+    "en": "annoying or causing trouble",
+    "ex": "The flies were bothersome.",
+    "ps": "ځوروونکی",
+    "ur": "پریشان کن"
+  },
+  "bottomless": {
+    "en": "seeming to have no bottom or limit",
+    "ex": "His bottomless energy amazed us.",
+    "ps": "بې پایه، بې حده",
+    "ur": "بے تہ، لامحدود"
+  },
+  "boulder": {
+    "en": "a very large rock",
+    "ex": "A boulder blocked the road.",
+    "ps": "لویه ډبره",
+    "ur": "بڑا پتھر"
+  },
+  "boundless": {
+    "en": "without limits",
+    "ex": "She had boundless enthusiasm.",
+    "ps": "بې حده",
+    "ur": "لامحدود"
+  },
+  "bounty": {
+    "en": "generous giving; a reward for capture",
+    "ex": "Nature's bounty fed the village.",
+    "ps": "سخاوت، انعام",
+    "ur": "سخاوت، انعام"
+  },
+  "brandish": {
+    "en": "to wave a weapon threateningly",
+    "ex": "Guards brandish swords to warn intruders.",
+    "ps": "وسله ښورول",
+    "ur": "ہتھیار لہرانا"
+  },
+  "brash": {
+    "en": "bold and rude, without thinking",
+    "ex": "His brash manner offended elders.",
+    "ps": "بې ادبه، بې فکره زړور",
+    "ur": "بدتمیز، بے باک"
+  },
+  "bravado": {
+    "en": "false bravery shown to impress others",
+    "ex": "His bravado hid his fear.",
+    "ps": "ښودنیز زړورتوب",
+    "ur": "دکھاوے کی بہادری"
+  },
+  "breathless": {
+    "en": "out of breath; very excited",
+    "ex": "She was breathless after running.",
+    "ps": "ساه لنډه، بې ساه",
+    "ur": "سانس پھولا ہوا"
+  },
+  "breathtaking": {
+    "en": "extremely beautiful or impressive",
+    "ex": "The view was breathtaking.",
+    "ps": "ډېر ښکلی، حیرانوونکی",
+    "ur": "دلکش، حیران کن"
+  },
+  "breezy": {
+    "en": "windy; relaxed and cheerful",
+    "ex": "It was a breezy day.",
+    "ps": "باد لرونکی، خوش مزاجه",
+    "ur": "ہوا دار، خوش مزاج"
+  },
+  "bridesmaid": {
+    "en": "a woman who helps a bride at her wedding",
+    "ex": "Her sister was a bridesmaid.",
+    "ps": "د ناوې ملګرې",
+    "ur": "دلہن کی سہیلی"
+  },
+  "briefcase": {
+    "en": "a case for carrying documents",
+    "ex": "He carried a leather briefcase.",
+    "ps": "د اسنادو بکس",
+    "ur": "بریف کیس"
+  },
+  "brighten": {
+    "en": "to become or make brighter and happier",
+    "ex": "Flowers brighten the room.",
+    "ps": "روښانه کول، خوشحالول",
+    "ur": "روشن کرنا"
+  },
+  "brightly": {
+    "en": "with bright light or cheerfulness",
+    "ex": "The lamp shone brightly.",
+    "ps": "په روښانه ډول",
+    "ur": "روشن طور پر"
+  },
+  "brilliance": {
+    "en": "great intelligence or brightness",
+    "ex": "Her brilliance impressed professors.",
+    "ps": "ځیرکتیا، ځلا",
+    "ur": "ذہانت، چمک"
+  },
+  "brisk": {
+    "en": "quick and energetic",
+    "ex": "They took a brisk walk.",
+    "ps": "چټک، تېز",
+    "ur": "تیز، پھرتیلا"
+  },
+  "briskly": {
+    "en": "quickly and energetically",
+    "ex": "He walked briskly to work.",
+    "ps": "په چټکۍ سره",
+    "ur": "تیزی سے"
+  },
+  "brittle": {
+    "en": "hard but easily broken",
+    "ex": "The brittle branch snapped.",
+    "ps": "ماتېدونکی، نازک",
+    "ur": "نازک، جلد ٹوٹنے والا"
+  },
+  "broadcasting": {
+    "en": "sending programmes by radio or television",
+    "ex": "Broadcasting began at dawn.",
+    "ps": "خپرونه",
+    "ur": "نشریات"
+  },
+  "brooding": {
+    "en": "thinking anxiously or sadly for a long time",
+    "ex": "He sat brooding in silence.",
+    "ps": "په فکر کې ډوب، غمجن",
+    "ur": "فکر میں ڈوبا ہوا"
+  },
+  "bruised": {
+    "en": "injured with a dark mark on skin",
+    "ex": "His bruised arm hurt.",
+    "ps": "ټپي، شین شوی",
+    "ur": "چوٹ لگا ہوا"
+  },
+  "brutal": {
+    "en": "very cruel or violent",
+    "ex": "It was a brutal attack.",
+    "ps": "وحشي، ظالمانه",
+    "ur": "وحشیانہ، ظالمانہ"
+  },
+  "brutality": {
+    "en": "great cruelty or violence",
+    "ex": "Police brutality was condemned.",
+    "ps": "وحشت، ظلم",
+    "ur": "وحشت، ظلم"
+  },
+  "brutally": {
+    "en": "in a cruel or violent way",
+    "ex": "He was brutally beaten.",
+    "ps": "په وحشي ډول",
+    "ur": "وحشیانہ طور پر"
+  },
+  "budding": {
+    "en": "beginning to develop",
+    "ex": "She is a budding artist.",
+    "ps": "راټوکېدونکی، نوی",
+    "ur": "ابھرتا ہوا، نیا"
+  },
+  "bulky": {
+    "en": "large and heavy, hard to carry",
+    "ex": "The bulky parcel was heavy.",
+    "ps": "لوی او دروند",
+    "ur": "بھاری بھرکم"
+  },
+  "bulwark": {
+    "en": "a strong defence or protection",
+    "ex": "Education is a bulwark against ignorance.",
+    "ps": "کلک دفاع، دېوال",
+    "ur": "مضبوط دفاع، فصیل"
+  },
+  "bundle": {
+    "en": "a group of things tied together",
+    "ex": "He carried a bundle of sticks.",
+    "ps": "بنډل، ګېډۍ",
+    "ur": "گٹھا، بنڈل"
+  },
+  "burdened": {
+    "en": "carrying a heavy load or worry",
+    "ex": "She was burdened with debt.",
+    "ps": "تر بار لاندې، په غم کې",
+    "ur": "بوجھ تلے دبا ہوا"
+  },
+  "burdensome": {
+    "en": "causing difficulty or worry",
+    "ex": "The tax was burdensome.",
+    "ps": "درانه، ستونزمن",
+    "ur": "بوجھل، مشکل"
+  },
+  "bureaucrat": {
+    "en": "an official in government administration",
+    "ex": "The bureaucrat delayed the file.",
+    "ps": "بيوروکرات، دولتي مامور",
+    "ur": "بیوروکریٹ، سرکاری افسر"
+  },
+  "burial": {
+    "en": "the act of burying a dead body",
+    "ex": "The burial took place at sunset.",
+    "ps": "ښخول، جنازه",
+    "ur": "تدفین"
+  },
+  "buried": {
+    "en": "placed under ground; hidden",
+    "ex": "Treasure was buried under the tree.",
+    "ps": "ښخ شوی، پټ",
+    "ur": "دفن، چھپا ہوا"
+  },
+  "burly": {
+    "en": "large, strong and muscular",
+    "ex": "A burly guard stood at the door.",
+    "ps": "غټ، قوي",
+    "ur": "مضبوط، تنومند"
+  },
+  "bursting": {
+    "en": "breaking open suddenly; full",
+    "ex": "The bag was bursting with books.",
+    "ps": "چاودېدونکی، ډک",
+    "ur": "پھٹتا ہوا، بھرا ہوا"
+  },
+  "bustling": {
+    "en": "full of busy activity",
+    "ex": "The bustling bazaar was noisy.",
+    "ps": "ګڼ ګوڼ، بوخت",
+    "ur": "چہل پہل والا"
+  },
+  "bygone": {
+    "en": "belonging to the past",
+    "ex": "They remembered bygone days.",
+    "ps": "تېر شوی، پخوانی",
+    "ur": "گزرا ہوا، ماضی کا"
+  },
+  "cadaver": {
+    "en": "a dead human body",
+    "ex": "The cadaver was examined by doctors.",
+    "ps": "مړی، جسد",
+    "ur": "لاش، مردہ جسم"
+  },
+  "calculating": {
+    "en": "planning carefully, often selfishly",
+    "ex": "He had a calculating mind.",
+    "ps": "حساب کوونکی، چالاک",
+    "ur": "حساب کتاب والا، چالاک"
+  },
+  "calmly": {
+    "en": "in a peaceful, controlled way",
+    "ex": "She calmly explained the problem.",
+    "ps": "په ارامۍ سره",
+    "ur": "پرسکون انداز میں"
+  },
+  "camouflaged": {
+    "en": "hidden by disguising appearance",
+    "ex": "The soldiers were camouflaged in leaves.",
+    "ps": "پټ شوی، رنګ بدل کړی",
+    "ur": "چھپا ہوا، بھیس بدلا ہوا"
+  },
+  "campaigner": {
+    "en": "a person who works for a cause",
+    "ex": "She is a campaigner for girls' education.",
+    "ps": "مبارز، کمپاین کوونکی",
+    "ur": "مہم چلانے والا"
+  },
+  "cancellation": {
+    "en": "the act of cancelling something",
+    "ex": "The flight cancellation upset passengers.",
+    "ps": "لغوه کول",
+    "ur": "منسوخی"
+  },
+  "candidly": {
+    "en": "honestly and directly",
+    "ex": "He candidly admitted his fault.",
+    "ps": "په ښکاره او رښتیني ډول",
+    "ur": "صاف گوئی سے"
+  },
+  "cannibal": {
+    "en": "a person or animal that eats its own kind",
+    "ex": "The story told of a cannibal tribe.",
+    "ps": "انسان خوړونکی",
+    "ur": "آدم خور"
+  },
+  "canopy": {
+    "en": "a covering overhead, like tree tops or cloth",
+    "ex": "Birds lived under the forest canopy.",
+    "ps": "چتر، د ونو سرپوښ",
+    "ur": "چھتری، درختوں کی چھت"
+  },
+  "canvass": {
+    "en": "to ask people for votes or opinions",
+    "ex": "Volunteers canvass the neighbourhood for votes.",
+    "ps": "رایې غوښتل، نظر پوښتل",
+    "ur": "ووٹ مانگنا، رائے لینا"
+  },
+  "capability": {
+    "en": "the ability to do something",
+    "ex": "The machine has great capability.",
+    "ps": "وړتیا، توان",
+    "ur": "صلاحیت، قابلیت"
+  },
+  "captivating": {
+    "en": "very attractive and interesting",
+    "ex": "She told a captivating story.",
+    "ps": "جذاب، زړه راښکونکی",
+    "ur": "دلکش، مسحور کن"
+  },
+  "captivity": {
+    "en": "the state of being kept prisoner",
+    "ex": "The bird died in captivity.",
+    "ps": "بند، اسارت",
+    "ur": "قید، اسیری"
+  },
+  "captor": {
+    "en": "a person who captures someone",
+    "ex": "He escaped from his captor.",
+    "ps": "نیوونکی، اسیر کوونکی",
+    "ur": "پکڑنے والا"
+  },
+  "carcass": {
+    "en": "the dead body of an animal",
+    "ex": "Vultures fed on the carcass.",
+    "ps": "د حیوان مړی",
+    "ur": "جانور کی لاش"
+  },
+  "carefree": {
+    "en": "without worry or responsibility",
+    "ex": "They lived a carefree life.",
+    "ps": "بې پروا، بې غمه",
+    "ur": "بے فکر"
+  },
+  "caregiver": {
+    "en": "a person who looks after someone ill or old",
+    "ex": "She is her mother's caregiver.",
+    "ps": "پالونکی، ساتونکی",
+    "ur": "دیکھ بھال کرنے والا"
+  },
+  "careless": {
+    "en": "not paying enough attention",
+    "ex": "A careless driver caused the crash.",
+    "ps": "بې پروا، غافل",
+    "ur": "لاپروا"
+  },
+  "carnage": {
+    "en": "killing of many people",
+    "ex": "The battle ended in carnage.",
+    "ps": "وژنه، قتل عام",
+    "ur": "قتل عام، خونریزی"
+  },
+  "carnivorous": {
+    "en": "eating meat",
+    "ex": "Lions are carnivorous animals.",
+    "ps": "غوښه خوړونکی",
+    "ur": "گوشت خور"
+  },
+  "carpentry": {
+    "en": "the work of making things from wood",
+    "ex": "He learned carpentry from his father.",
+    "ps": "ترکاڼي",
+    "ur": "بڑھئی کا کام"
+  },
+  "cartel": {
+    "en": "a group of businesses controlling prices",
+    "ex": "The drug cartel was dismantled.",
+    "ps": "کارټل، د بیو کنټرول ډله",
+    "ur": "کارٹیل"
+  },
+  "cascade": {
+    "en": "a small waterfall; a series falling down",
+    "ex": "Water fell in a cascade.",
+    "ps": "ابشار، پرله پسې بهېدنه",
+    "ur": "آبشار"
+  },
+  "casually": {
+    "en": "in a relaxed, informal way",
+    "ex": "He casually mentioned the news.",
+    "ps": "په عادي ډول",
+    "ur": "عام انداز میں"
+  },
+  "catastrophic": {
+    "en": "causing great damage or suffering",
+    "ex": "The flood was catastrophic.",
+    "ps": "تباه کوونکی",
+    "ur": "تباہ کن"
+  },
+  "categorically": {
+    "en": "clearly and without doubt",
+    "ex": "He categorically denied the charge.",
+    "ps": "په قطعي ډول",
+    "ur": "قطعی طور پر"
+  },
+  "cater": {
+    "en": "to provide food or services for an event",
+    "ex": "They cater for weddings.",
+    "ps": "خواړه برابرول، خدمت کول",
+    "ur": "کھانا فراہم کرنا"
+  },
+  "cavernous": {
+    "en": "like a large cave; huge and empty",
+    "ex": "The cavernous hall echoed.",
+    "ps": "غار ډوله، لوی خالي",
+    "ur": "غار جیسا، وسیع"
+  },
+  "ceaseless": {
+    "en": "continuing without stopping",
+    "ex": "Ceaseless rain flooded fields.",
+    "ps": "بې درېغه، پرله پسې",
+    "ur": "مسلسل، نہ رکنے والا"
+  },
+  "celebrated": {
+    "en": "famous and admired",
+    "ex": "She is a celebrated singer.",
+    "ps": "مشهور، ستایل شوی",
+    "ur": "مشہور، نامور"
+  },
+  "cellar": {
+    "en": "an underground room for storage",
+    "ex": "Wine was kept in the cellar.",
+    "ps": "زېرزمیني، تحه خانه",
+    "ur": "تہ خانہ"
+  },
+  "centennial": {
+    "en": "relating to a 100th anniversary",
+    "ex": "They held a centennial celebration.",
+    "ps": "سل کلن",
+    "ur": "صد سالہ"
+  },
+  "ceramic": {
+    "en": "made of baked clay",
+    "ex": "She bought ceramic bowls.",
+    "ps": "خټين، سیرامیک",
+    "ur": "مٹی کے برتن، سیرامک"
+  },
+  "chained": {
+    "en": "fastened with a chain",
+    "ex": "The dog was chained outside.",
+    "ps": "په زنځیر تړلی",
+    "ur": "زنجیر سے بندھا"
+  },
+  "challenger": {
+    "en": "a person who competes against a champion",
+    "ex": "The challenger lost the match.",
+    "ps": "ننګوونکی، سیال",
+    "ur": "چیلنج کرنے والا"
+  },
+  "changeable": {
+    "en": "likely to change often",
+    "ex": "The weather is changeable.",
+    "ps": "بدلېدونکی",
+    "ur": "بدلنے والا"
+  },
+  "chant": {
+    "en": "to repeat words or sing in rhythm",
+    "ex": "Crowds chant slogans in the square.",
+    "ps": "شعار ورکول، سندرې ویل",
+    "ur": "نعرے لگانا، گانا"
+  },
+  "charmed": {
+    "en": "pleased and attracted; protected by magic",
+    "ex": "She was charmed by his manners.",
+    "ps": "جذب شوی، خوښ شوی",
+    "ur": "مسحور، خوش"
+  },
+  "charred": {
+    "en": "burnt black",
+    "ex": "Charred wood remained after the fire.",
+    "ps": "سوځېدلی تور",
+    "ur": "جلا ہوا کالا"
+  },
+  "chaste": {
+    "en": "pure, not having sex; simple and modest",
+    "ex": "She lived a chaste life.",
+    "ps": "پاک لمنه، عفيفه",
+    "ur": "پاک دامن"
+  },
+  "cheeky": {
+    "en": "rude in a playful way",
+    "ex": "The cheeky boy grinned.",
+    "ps": "بې ادبه خو ټوکي",
+    "ur": "شرارتی، بے باک"
+  },
+  "cheerless": {
+    "en": "sad and without joy",
+    "ex": "It was a cheerless room.",
+    "ps": "غمجن، بې خوښۍ",
+    "ur": "اداس، بے رونق"
+  },
+  "cherish": {
+    "en": "to love and protect something dearly",
+    "ex": "Cherish your memories.",
+    "ps": "ګران ساتل، قدر کول",
+    "ur": "عزیز رکھنا، قدر کرنا"
+  },
+  "childish": {
+    "en": "silly like a child",
+    "ex": "His childish behaviour annoyed her.",
+    "ps": "ماشومانه",
+    "ur": "بچکانہ"
+  },
+  "childlike": {
+    "en": "innocent like a child",
+    "ex": "She had childlike wonder.",
+    "ps": "ماشوم ډوله پاک",
+    "ur": "بچوں جیسی معصومیت"
+  },
+  "chilly": {
+    "en": "cold; unfriendly",
+    "ex": "It was a chilly evening.",
+    "ps": "سړه، یخ",
+    "ur": "ٹھنڈا، سرد"
+  },
+  "chirp": {
+    "en": "a short high sound made by a bird",
+    "ex": "Birds chirp at dawn.",
+    "ps": "چڼېدل، د مرغۍ غږ",
+    "ur": "چہچہانا"
+  },
+  "choking": {
+    "en": "unable to breathe properly",
+    "ex": "Smoke was choking him.",
+    "ps": "ساه بندېدنه",
+    "ur": "دم گھٹنا"
+  },
+  "chord": {
+    "en": "a group of musical notes played together",
+    "ex": "He played a sad chord.",
+    "ps": "د موسیقۍ غږونه",
+    "ur": "سر، تار"
+  },
+  "cinematic": {
+    "en": "related to films",
+    "ex": "The scene had cinematic beauty.",
+    "ps": "سینمايي",
+    "ur": "فلمی"
+  },
+  "circular": {
+    "en": "round in shape; moving in a circle",
+    "ex": "They sat in a circular arrangement.",
+    "ps": "ګرد، دایروي",
+    "ur": "گول، دائرہ نما"
+  },
+  "citizenship": {
+    "en": "the status of being a citizen of a country",
+    "ex": "He applied for citizenship.",
+    "ps": "تابعیت، ښاريتوب",
+    "ur": "شہریت"
+  },
+  "claimant": {
+    "en": "a person who claims something",
+    "ex": "The claimant demanded compensation.",
+    "ps": "ادعا کوونکی، غوښتونکی",
+    "ur": "دعویدار"
+  },
+  "clamour": {
+    "en": "loud noise or shouting",
+    "ex": "The clamour of the crowd grew.",
+    "ps": "شور، چیغې",
+    "ur": "شور، ہنگامہ"
+  },
+  "clarification": {
+    "en": "making something clearer",
+    "ex": "He asked for clarification.",
+    "ps": "څرګندونه، وضاحت",
+    "ur": "وضاحت"
+  },
+  "classified": {
+    "en": "secret; arranged in categories",
+    "ex": "Classified documents were leaked.",
+    "ps": "پټ، محرم",
+    "ur": "خفیہ، درجہ بند"
+  },
+  "cleanse": {
+    "en": "to clean thoroughly",
+    "ex": "Cleanse the wound with water.",
+    "ps": "پاکول",
+    "ur": "صاف کرنا"
+  },
+  "clear-cut": {
+    "en": "clear and definite",
+    "ex": "It was a clear-cut victory.",
+    "ps": "څرګند، قطعي",
+    "ur": "واضح، قطعی"
+  },
+  "clearing": {
+    "en": "an open area in a forest",
+    "ex": "They camped in a clearing.",
+    "ps": "په ځنګل کې خلاص ځای",
+    "ur": "جنگل میں کھلی جگہ"
+  },
+  "clearly": {
+    "en": "in a clear way; obviously",
+    "ex": "She spoke clearly.",
+    "ps": "په څرګند ډول",
+    "ur": "واضح طور پر"
+  },
+  "clerical": {
+    "en": "related to office work or clergy",
+    "ex": "He did clerical work.",
+    "ps": "دفتري، مذهبي مشرانو اړوند",
+    "ur": "دفتری"
+  },
+  "cleverly": {
+    "en": "in a smart way",
+    "ex": "She cleverly solved the puzzle.",
+    "ps": "په هوښیارۍ سره",
+    "ur": "چالاکی سے، ذہانت سے"
+  },
+  "cliffhanger": {
+    "en": "an ending full of suspense",
+    "ex": "The episode ended in a cliffhanger.",
+    "ps": "په ځوړند حالت پای",
+    "ur": "سسپنس بھرا انجام"
+  },
+  "climbing": {
+    "en": "going up something steep",
+    "ex": "Climbing the mountain took hours.",
+    "ps": "ختل",
+    "ur": "چڑھنا"
+  },
+  "clinging": {
+    "en": "holding tightly",
+    "ex": "The child was clinging to her mother.",
+    "ps": "ټینګ نیول",
+    "ur": "چمٹا ہوا"
+  },
+  "clinician": {
+    "en": "a doctor who treats patients directly",
+    "ex": "The clinician examined him.",
+    "ps": "ډاکټر، معالج",
+    "ur": "معالج، ڈاکٹر"
+  },
+  "cloaked": {
+    "en": "covered or hidden",
+    "ex": "The city was cloaked in fog.",
+    "ps": "پټ شوی، پوښل شوی",
+    "ur": "ڈھکا ہوا، چھپا ہوا"
+  },
+  "clockwork": {
+    "en": "regular and precise like a clock",
+    "ex": "The plan worked like clockwork.",
+    "ps": "په منظم او دقیق ډول",
+    "ur": "گھڑی کی طرح باقاعدہ"
+  },
+  "clogged": {
+    "en": "blocked so nothing can pass",
+    "ex": "The drain was clogged.",
+    "ps": "بند شوی",
+    "ur": "بند، اٹکا ہوا"
+  },
+  "cloning": {
+    "en": "making an exact copy of a living thing",
+    "ex": "Cloning animals is controversial.",
+    "ps": "کلون جوړول، کاپي",
+    "ur": "کلوننگ"
+  },
+  "closure": {
+    "en": "the closing of something; emotional completion",
+    "ex": "The factory closure cost jobs.",
+    "ps": "بندېدنه، پای",
+    "ur": "بندش، اختتام"
+  },
+  "clothing": {
+    "en": "clothes",
+    "ex": "Warm clothing is essential in winter.",
+    "ps": "جامې، کالي",
+    "ur": "لباس، کپڑے"
+  },
+  "clouded": {
+    "en": "covered with clouds; unclear",
+    "ex": "His judgment was clouded by anger.",
+    "ps": "ورېځ لرونکی، ګډوډ",
+    "ur": "ابر آلود، دھندلا"
+  },
+  "clown": {
+    "en": "a funny performer; a silly person",
+    "ex": "The clown made children laugh.",
+    "ps": "مسخره، ټوکي",
+    "ur": "مسخرہ، جوکر"
+  },
+  "clueless": {
+    "en": "having no knowledge or understanding",
+    "ex": "He was clueless about computers.",
+    "ps": "بې خبره، نه پوهېدونکی",
+    "ur": "بے خبر، ناواقف"
+  },
+  "clutter": {
+    "en": "untidy things lying around",
+    "ex": "Clutter covered the desk.",
+    "ps": "ګډوډي، بې نظمي",
+    "ur": "بکھرا سامان"
+  },
+  "cluttered": {
+    "en": "filled with untidy things",
+    "ex": "The cluttered room was small.",
+    "ps": "ګډوډ، ډک",
+    "ur": "بکھرا ہوا"
+  },
+  "coaching": {
+    "en": "training or teaching someone",
+    "ex": "He received coaching in cricket.",
+    "ps": "روزنه، لارښوونه",
+    "ur": "تربیت، کوچنگ"
+  },
+  "coastal": {
+    "en": "near the coast or sea",
+    "ex": "Coastal villages depend on fishing.",
+    "ps": "ساحلي",
+    "ur": "ساحلی"
+  },
+  "coax": {
+    "en": "to persuade gently",
+    "ex": "Mothers coax children to eat.",
+    "ps": "په نرمۍ قانع کول",
+    "ur": "بہلا پھسلا کر منانا"
+  },
+  "cobblestone": {
+    "en": "a rounded stone used for paving streets",
+    "ex": "Old cobblestone streets remained.",
+    "ps": "د سړک ډبره",
+    "ur": "پتھر کی سڑک"
+  },
+  "cocky": {
+    "en": "too confident and proud",
+    "ex": "His cocky attitude annoyed others.",
+    "ps": "مغرور، ځان ښودونکی",
+    "ur": "مغرور، خود پسند"
+  },
+  "codify": {
+    "en": "to arrange laws or rules into a system",
+    "ex": "Lawmakers codify customs into law.",
+    "ps": "قانوني بڼه ورکول، منظم کول",
+    "ur": "قانون کی شکل دینا"
+  },
+  "coefficient": {
+    "en": "a number used as a measure in mathematics or science",
+    "ex": "The coefficient of friction is low.",
+    "ps": "ضریب",
+    "ur": "ضریب"
+  },
+  "collaborative": {
+    "en": "working together with others",
+    "ex": "It was a collaborative project.",
+    "ps": "ګډ کار کوونکی",
+    "ur": "مشترکہ، تعاونی"
+  },
+  "collaborator": {
+    "en": "a person who works with others on a task",
+    "ex": "She was his collaborator on the book.",
+    "ps": "همکار",
+    "ur": "ساتھی، معاون"
+  },
+  "collapsed": {
+    "en": "fallen down suddenly",
+    "ex": "The collapsed building trapped people.",
+    "ps": "نړېدلی",
+    "ur": "گرا ہوا، منہدم"
+  },
+  "collector": {
+    "en": "a person who collects things",
+    "ex": "He is a stamp collector.",
+    "ps": "راټولوونکی",
+    "ur": "جمع کرنے والا"
+  },
+  "colonialism": {
+    "en": "control of a country by a foreign power",
+    "ex": "Colonialism exploited local resources.",
+    "ps": "استعمار",
+    "ur": "نوآبادیات، استعمار"
+  },
+  "colonist": {
+    "en": "a person who settles in a colony",
+    "ex": "Each colonist built a new home in the settlement.",
+    "ps": "مېشت شوی استعمارګر",
+    "ur": "نوآبادکار"
+  },
+  "colourless": {
+    "en": "without colour; dull",
+    "ex": "The liquid was colourless.",
+    "ps": "بې رنګه",
+    "ur": "بے رنگ"
+  },
+  "columnist": {
+    "en": "a writer of a regular newspaper column",
+    "ex": "She is a newspaper columnist.",
+    "ps": "کالم لیکونکی",
+    "ur": "کالم نگار"
+  },
+  "combative": {
+    "en": "ready to fight or argue",
+    "ex": "He became combative when criticized.",
+    "ps": "جګړه مار، بحث کوونکی",
+    "ur": "جھگڑالو"
+  },
+  "comforting": {
+    "en": "making someone feel less sad or worried",
+    "ex": "Her comforting words helped.",
+    "ps": "ډاډ ورکوونکی، اراموونکی",
+    "ur": "تسلی دینے والا"
+  },
+  "commander": {
+    "en": "a leader of soldiers or an operation",
+    "ex": "The commander gave orders.",
+    "ps": "قومندان",
+    "ur": "کمانڈر، سپہ سالار"
+  },
+  "commanding": {
+    "en": "having authority; impressive",
+    "ex": "He has a commanding voice.",
+    "ps": "واکمن، اغېزمن",
+    "ur": "با رعب، حاکمانہ"
+  },
+  "commemoration": {
+    "en": "honouring and remembering an event or person",
+    "ex": "A commemoration was held for martyrs.",
+    "ps": "یادونه، درناوی",
+    "ur": "یادگار تقریب"
+  },
+  "commencement": {
+    "en": "the beginning of something",
+    "ex": "At the commencement of term, classes began.",
+    "ps": "پیل",
+    "ur": "آغاز"
+  },
+  "commend": {
+    "en": "to praise formally",
+    "ex": "Teachers commend students for bravery and effort.",
+    "ps": "ستایل",
+    "ur": "سراہنا"
+  },
+  "commendable": {
+    "en": "deserving praise",
+    "ex": "Her effort was commendable.",
+    "ps": "د ستاینې وړ",
+    "ur": "قابلِ تعریف"
+  },
+  "dampen": {
+    "en": "to make slightly wet; to reduce feeling",
+    "ex": "Rain can dampen the ground.",
+    "ps": "لندول، کمول",
+    "ur": "نم کرنا، کم کرنا"
+  },
+  "dangling": {
+    "en": "hanging loosely",
+    "ex": "A lamp was dangling from the ceiling.",
+    "ps": "ځوړند",
+    "ur": "لٹکتا ہوا"
+  },
+  "daredevil": {
+    "en": "a person who enjoys dangerous risks",
+    "ex": "The daredevil jumped from the cliff.",
+    "ps": "بې پروا زړور",
+    "ur": "خطرہ مول لینے والا"
+  },
+  "darken": {
+    "en": "to become or make darker",
+    "ex": "Clouds darken the sky before a storm.",
+    "ps": "تیاره کول",
+    "ur": "اندھیرا کرنا"
+  },
+  "darkly": {
+    "en": "in a dark or threatening way",
+    "ex": "He spoke darkly of revenge.",
+    "ps": "په تیاره او ګواښونکي ډول",
+    "ur": "تاریک انداز میں"
+  },
+  "daunting": {
+    "en": "seeming difficult and frightening",
+    "ex": "It was a daunting task.",
+    "ps": "وېروونکی، سخت",
+    "ur": "مشکل اور خوفناک"
+  },
+  "dauntless": {
+    "en": "fearless and brave",
+    "ex": "She was dauntless in danger.",
+    "ps": "بې وېرې، زړور",
+    "ur": "بے خوف، بہادر"
+  },
+  "dazzling": {
+    "en": "extremely bright or impressive",
+    "ex": "Dazzling lights filled the hall.",
+    "ps": "ځلېدونکی، حیرانوونکی",
+    "ur": "چمکدار، حیران کن"
+  },
+  "deadly": {
+    "en": "causing death; very dangerous",
+    "ex": "It was a deadly poison.",
+    "ps": "وژونکی",
+    "ur": "جان لیوا"
+  },
+  "deafening": {
+    "en": "extremely loud",
+    "ex": "Deafening noise came from the factory.",
+    "ps": "ډېر لوړ شور",
+    "ur": "کان پھاڑنے والا شور"
+  },
+  "dealer": {
+    "en": "a person who buys and sells things",
+    "ex": "He is a car dealer.",
+    "ps": "پلورونکی، سوداګر",
+    "ur": "ڈیلر، تاجر"
+  },
+  "debatable": {
+    "en": "open to argument; not certain",
+    "ex": "The benefit is debatable.",
+    "ps": "د بحث وړ",
+    "ur": "قابلِ بحث"
+  },
+  "debut": {
+    "en": "first public appearance or performance",
+    "ex": "Her debut novel won praise.",
+    "ps": "لومړی ځل راڅرګندېدنه",
+    "ur": "پہلی پیشکش"
+  },
+  "deceit": {
+    "en": "dishonest behaviour to mislead others",
+    "ex": "His deceit was discovered.",
+    "ps": "دوکه، فریب",
+    "ur": "دھوکا، فریب"
+  },
+  "deceiver": {
+    "en": "a person who misleads others",
+    "ex": "He was a clever deceiver.",
+    "ps": "دوکه باز",
+    "ur": "دھوکے باز"
+  },
+  "decency": {
+    "en": "polite, moral and proper behaviour",
+    "ex": "He treated everyone with decency.",
+    "ps": "ادب، شرافت",
+    "ur": "شرافت، تہذیب"
+  },
+  "deceptively": {
+    "en": "in a way that misleads",
+    "ex": "The road was deceptively steep.",
+    "ps": "په دوکه ورکوونکي ډول",
+    "ur": "دھوکا دیتے ہوئے"
+  },
+  "declaration": {
+    "en": "a formal statement",
+    "ex": "He signed a declaration of independence.",
+    "ps": "اعلامیه، بیان",
+    "ur": "اعلان، بیان"
+  },
+  "declining": {
+    "en": "becoming less or worse",
+    "ex": "Declining health worried his family.",
+    "ps": "کمېدونکی، خرابېدونکی",
+    "ur": "گھٹتا ہوا، بگڑتا ہوا"
+  },
+  "decorative": {
+    "en": "used to make something look attractive",
+    "ex": "Decorative lights hung outside.",
+    "ps": "ښکلا ورکوونکی",
+    "ur": "آرائشی"
+  },
+  "dedicated": {
+    "en": "devoted to a purpose or person",
+    "ex": "She is a dedicated teacher.",
+    "ps": "وقف شوی، ژمن",
+    "ur": "وقف، مخلص"
+  },
+  "dedication": {
+    "en": "devotion and hard work for a purpose",
+    "ex": "His dedication inspired students.",
+    "ps": "وقف، ژمنتیا",
+    "ur": "لگن، وقف"
+  },
+  "deductive": {
+    "en": "reasoning from general rules to particular cases",
+    "ex": "Deductive logic starts with principles.",
+    "ps": "استنتاجي",
+    "ur": "استخراجی، قیاسی"
+  },
+  "defamatory": {
+    "en": "harmful to someone's reputation",
+    "ex": "He published defamatory claims.",
+    "ps": "بدناموونکی",
+    "ur": "بدنام کرنے والا"
+  },
+  "defective": {
+    "en": "faulty; not working properly",
+    "ex": "The defective machine was returned.",
+    "ps": "نیمګړی، خراب",
+    "ur": "خراب، ناقص"
+  },
+  "defenceless": {
+    "en": "without protection",
+    "ex": "The defenceless village was attacked.",
+    "ps": "بې دفاع",
+    "ur": "بے دفاع"
+  },
+  "defensively": {
+    "en": "in a way that protects or justifies oneself",
+    "ex": "He spoke defensively.",
+    "ps": "په دفاعي ډول",
+    "ur": "دفاعی انداز میں"
+  },
+  "defiantly": {
+    "en": "openly refusing to obey",
+    "ex": "She defiantly refused the order.",
+    "ps": "په سرکشۍ سره",
+    "ur": "سرکشی سے"
+  },
+  "definitely": {
+    "en": "certainly, without doubt",
+    "ex": "I will definitely come.",
+    "ps": "حتماً، یقیناً",
+    "ur": "یقیناً، ضرور"
+  },
+  "deformed": {
+    "en": "having an unnatural shape",
+    "ex": "His deformed hand hurt.",
+    "ps": "بدشکله، نیمګړی",
+    "ur": "بدشکل"
+  },
+  "deformity": {
+    "en": "an unnatural shape of the body",
+    "ex": "The deformity was present from birth.",
+    "ps": "بدشکلي، نیمګړتیا",
+    "ur": "بدشکلی"
+  },
+  "defraud": {
+    "en": "to cheat someone out of money",
+    "ex": "Criminals defraud investors with false promises.",
+    "ps": "دوکه ورکول، غلا کول",
+    "ur": "دھوکا دے کر لوٹنا"
+  },
+  "defray": {
+    "en": "to pay costs or expenses",
+    "ex": "Grants defray travel costs for students.",
+    "ps": "لګښت ورکول",
+    "ur": "اخراجات ادا کرنا"
+  },
+  "defying": {
+    "en": "refusing to obey or resisting",
+    "ex": "Defying orders, he stayed.",
+    "ps": "سرغړونه کوونکی",
+    "ur": "نافرمانی کرتے ہوئے"
+  },
+  "degrading": {
+    "en": "causing shame and loss of dignity",
+    "ex": "It was degrading work.",
+    "ps": "سپکوونکی، ذلیلوونکی",
+    "ur": "ذلت آمیز"
+  },
+  "dehumanize": {
+    "en": "to treat people as if not human",
+    "ex": "War can dehumanize soldiers.",
+    "ps": "له انسانيت څخه غورځول",
+    "ur": "انسانیت سے محروم کرنا"
+  },
+  "dehydrated": {
+    "en": "having lost too much water from the body",
+    "ex": "He was dehydrated after running.",
+    "ps": "د اوبو کمښت لرونکی",
+    "ur": "پانی کی کمی کا شکار"
+  },
+  "dejected": {
+    "en": "sad and without hope",
+    "ex": "She felt dejected after failing.",
+    "ps": "غمجن، ناهیلی",
+    "ur": "اداس، مایوس"
+  },
+  "delectable": {
+    "en": "delicious; very pleasant",
+    "ex": "They served delectable sweets.",
+    "ps": "خوندور، خوږ",
+    "ur": "لذیذ، مزیدار"
+  },
+  "delegated": {
+    "en": "given a task or authority to another",
+    "ex": "He delegated work to assistants.",
+    "ps": "سپارل شوی",
+    "ur": "سونپا گیا"
+  },
+  "deliberating": {
+    "en": "thinking carefully before deciding",
+    "ex": "The jury was deliberating.",
+    "ps": "غور کوونکی، فکر کوونکی",
+    "ur": "غور کرتے ہوئے"
+  },
+  "delicately": {
+    "en": "gently and carefully",
+    "ex": "She delicately held the glass.",
+    "ps": "په نازکۍ سره",
+    "ur": "نرمی سے، احتیاط سے"
+  },
+  "delighted": {
+    "en": "very pleased and happy",
+    "ex": "We were delighted to see her.",
+    "ps": "ډېر خوشحاله",
+    "ur": "بہت خوش"
+  },
+  "delightful": {
+    "en": "very pleasant and enjoyable",
+    "ex": "It was a delightful evening.",
+    "ps": "خوندور، خوشحالوونکی",
+    "ur": "خوشگوار، دلکش"
+  },
+  "delirious": {
+    "en": "confused and excited, often from illness",
+    "ex": "The delirious patient shouted.",
+    "ps": "بې هوښه، ګډوډ",
+    "ur": "بے ہوش، ہذیان میں"
+  },
+  "delirium": {
+    "en": "a state of confusion and excitement from illness",
+    "ex": "Fever caused delirium.",
+    "ps": "بې هوښي، ګډوډي",
+    "ur": "ہذیان، بے ہوشی"
+  },
+  "deluded": {
+    "en": "believing something false",
+    "ex": "He was deluded about his talent.",
+    "ps": "په غلط باور کې",
+    "ur": "خوش فہمی میں مبتلا"
+  },
+  "delusion": {
+    "en": "a false belief",
+    "ex": "His delusion of grandeur grew.",
+    "ps": "غلط باور، وهم",
+    "ur": "وہم، خوش فہمی"
+  },
+  "delusional": {
+    "en": "having false beliefs",
+    "ex": "Delusional thinking needs treatment.",
+    "ps": "وهمي، غلط باور لرونکی",
+    "ur": "وہمی"
+  },
+  "demeaning": {
+    "en": "causing loss of dignity",
+    "ex": "It was demeaning to beg.",
+    "ps": "سپکوونکی، ذلیلوونکی",
+    "ur": "ذلت آمیز"
+  },
+  "demented": {
+    "en": "mad; suffering from mental illness",
+    "ex": "He acted like a demented man.",
+    "ps": "لېونی، ذهني ناروغ",
+    "ur": "پاگل، ذہنی مریض"
+  },
+  "demise": {
+    "en": "death; the end of something",
+    "ex": "The company's demise shocked workers.",
+    "ps": "مړینه، پای",
+    "ur": "موت، خاتمہ"
+  },
+  "demolish": {
+    "en": "to destroy a building completely",
+    "ex": "Workers demolish old buildings safely.",
+    "ps": "نړول، ویجاړول",
+    "ur": "منہدم کرنا"
+  },
+  "demolition": {
+    "en": "the destruction of a building",
+    "ex": "Demolition began at dawn.",
+    "ps": "نړول، ویجاړونه",
+    "ur": "انہدام"
+  },
+  "demon": {
+    "en": "an evil spirit",
+    "ex": "He feared the demon in the tale.",
+    "ps": "شیطان، پېری",
+    "ur": "شیطان، بدروح"
+  },
+  "demonic": {
+    "en": "like a demon; very evil",
+    "ex": "He gave a demonic laugh.",
+    "ps": "شیطاني",
+    "ur": "شیطانی"
+  },
+  "demonstrator": {
+    "en": "a person who protests publicly",
+    "ex": "Each demonstrator carried a placard in the march.",
+    "ps": "مظاهره کوونکی",
+    "ur": "مظاہرہ کرنے والا"
+  },
+  "demoralize": {
+    "en": "to destroy confidence and hope",
+    "ex": "Constant defeat can demoralize a team.",
+    "ps": "حوصله ماتول",
+    "ur": "حوصلہ پست کرنا"
+  },
+  "demoralized": {
+    "en": "having lost confidence and hope",
+    "ex": "Demoralized soldiers retreated.",
+    "ps": "حوصله بایللی",
+    "ur": "حوصلہ ہارا ہوا"
+  },
+  "deniable": {
+    "en": "able to be denied",
+    "ex": "The claim was deniable.",
+    "ps": "د انکار وړ",
+    "ur": "قابلِ انکار"
+  },
+  "denounced": {
+    "en": "publicly criticized or condemned",
+    "ex": "Leaders denounced the attack.",
+    "ps": "غندل شوی",
+    "ur": "مذمت کی گئی"
+  },
+  "densely": {
+    "en": "closely packed together",
+    "ex": "Densely populated cities face crowding.",
+    "ps": "په ګڼ ډول",
+    "ur": "گنجان طور پر"
+  },
+  "density": {
+    "en": "how closely packed something is; thickness",
+    "ex": "Population density is high here.",
+    "ps": "ګڼوالی، کثافت",
+    "ur": "کثافت، گنجان پن"
+  },
+  "dented": {
+    "en": "having a hollow mark from being hit",
+    "ex": "The dented car was repaired.",
+    "ps": "چونګ شوی، ټپ شوی",
+    "ur": "دبا ہوا، چوٹ لگا"
+  },
+  "deplorable": {
+    "en": "very bad and deserving criticism",
+    "ex": "Living conditions were deplorable.",
+    "ps": "ډېر بد، د غندنې وړ",
+    "ur": "قابلِ مذمت، افسوسناک"
+  },
+  "deploy": {
+    "en": "to move troops or resources into position",
+    "ex": "Generals deploy soldiers to the border.",
+    "ps": "ځای پر ځای کول، لېږل",
+    "ur": "تعینات کرنا"
+  },
+  "deployment": {
+    "en": "moving troops or resources into position",
+    "ex": "Deployment of aid was slow.",
+    "ps": "ځای پر ځای کول",
+    "ur": "تعیناتی"
+  },
+  "depraved": {
+    "en": "morally corrupt and evil",
+    "ex": "It was a depraved act.",
+    "ps": "فاسد، بد اخلاقه",
+    "ur": "بدکردار، فاسد"
+  },
+  "depravity": {
+    "en": "moral corruption",
+    "ex": "Depravity spread in the city.",
+    "ps": "فساد، بد اخلاقي",
+    "ur": "بدکرداری، فساد"
+  },
+  "deprecated": {
+    "en": "disapproved of; no longer recommended",
+    "ex": "The old method is deprecated.",
+    "ps": "ناپسند شوی، زوړ",
+    "ur": "غیر مستحسن، متروک"
+  },
+  "depressing": {
+    "en": "making people feel sad",
+    "ex": "It was depressing news.",
+    "ps": "غمجنوونکی",
+    "ur": "اداس کرنے والا"
+  },
+  "derailed": {
+    "en": "gone off the tracks; spoiled",
+    "ex": "The train derailed near the bridge.",
+    "ps": "له پټلۍ وتلی، خراب شوی",
+    "ur": "پٹری سے اترا ہوا"
+  },
+  "deranged": {
+    "en": "mad and uncontrolled",
+    "ex": "A deranged man attacked people.",
+    "ps": "لېونی، بې کنټروله",
+    "ur": "پاگل، بے قابو"
+  },
+  "deregulation": {
+    "en": "removing government rules from an industry",
+    "ex": "Deregulation increased competition.",
+    "ps": "مقررات لرې کول",
+    "ur": "قوانین میں نرمی"
+  },
+  "derisively": {
+    "en": "in a mocking, contemptuous way",
+    "ex": "He laughed derisively.",
+    "ps": "په ملنډو سره",
+    "ur": "تمسخر سے"
+  },
+  "derivation": {
+    "en": "the origin of a word or thing",
+    "ex": "The word's derivation is Arabic.",
+    "ps": "اصل، سرچینه",
+    "ur": "اشتقاق، ماخذ"
+  },
+  "derogatory": {
+    "en": "showing a low opinion; insulting",
+    "ex": "He used derogatory language.",
+    "ps": "سپکوونکی، توهینونکی",
+    "ur": "توہین آمیز"
+  },
+  "descending": {
+    "en": "going down",
+    "ex": "Descending the stairs, she slipped.",
+    "ps": "ښکته کېدونکی",
+    "ur": "اترتا ہوا"
+  },
+  "descriptive": {
+    "en": "describing something in detail",
+    "ex": "She wrote a descriptive essay.",
+    "ps": "تشریحي، بیانوونکی",
+    "ur": "تفصیلی، بیانیہ"
+  },
+  "desecrate": {
+    "en": "to treat a holy place with disrespect",
+    "ex": "Vandals desecrate holy places.",
+    "ps": "سپکاوی کول، بې حرمتي کول",
+    "ur": "بے حرمتی کرنا"
+  },
+  "desegregation": {
+    "en": "ending separation of races in public life",
+    "ex": "Desegregation changed schools.",
+    "ps": "نژادي جلاتوب پای ته رسول",
+    "ur": "نسلی علیحدگی کا خاتمہ"
+  },
+  "desensitize": {
+    "en": "to make less sensitive to something",
+    "ex": "Violent films can desensitize viewers.",
+    "ps": "بې حسه کول",
+    "ur": "بے حس کرنا"
+  },
+  "deserted": {
+    "en": "empty, with no people; abandoned",
+    "ex": "The deserted village was silent.",
+    "ps": "پرېښودل شوی، خالي",
+    "ur": "ویران، چھوڑا ہوا"
+  },
+  "deserter": {
+    "en": "a soldier who leaves without permission",
+    "ex": "The deserter was arrested.",
+    "ps": "تښتېدلی عسکر",
+    "ur": "بھگوڑا سپاہی"
+  },
+  "desertion": {
+    "en": "leaving a place or duty without permission",
+    "ex": "Desertion was punished severely.",
+    "ps": "تښته، پرېښودنه",
+    "ur": "فرار، چھوڑ جانا"
+  },
+  "deserved": {
+    "en": "earned as a result of actions",
+    "ex": "He got a deserved reward.",
+    "ps": "مستحق، حق لرونکی",
+    "ur": "مستحق"
+  },
+  "deserving": {
+    "en": "worthy of help or reward",
+    "ex": "Deserving students got scholarships.",
+    "ps": "مستحق، وړ",
+    "ur": "مستحق، قابل"
+  },
+  "designated": {
+    "en": "officially chosen for a purpose",
+    "ex": "This is a designated parking area.",
+    "ps": "ټاکل شوی",
+    "ur": "مقرر کردہ"
+  },
+  "designation": {
+    "en": "an official name or title; appointment",
+    "ex": "His designation is manager.",
+    "ps": "نوم، لقب، ټاکنه",
+    "ur": "عہدہ، نام"
+  },
+  "designing": {
+    "en": "planning and creating something; scheming",
+    "ex": "She is designing a new house.",
+    "ps": "ډیزاین کوونکی",
+    "ur": "ڈیزائن کرنا"
+  },
+  "desired": {
+    "en": "wanted or wished for",
+    "ex": "The desired result was achieved.",
+    "ps": "غوښتل شوی، مطلوب",
+    "ur": "مطلوب، چاہا گیا"
+  },
+  "desiring": {
+    "en": "wanting something",
+    "ex": "Desiring peace, they negotiated.",
+    "ps": "غوښتونکی",
+    "ur": "چاہتے ہوئے"
+  },
+  "desolate": {
+    "en": "empty, lonely and sad",
+    "ex": "The desolate landscape stretched far.",
+    "ps": "شاړه، یوازې او غمجن",
+    "ur": "ویران، سنسان"
+  },
+  "desolation": {
+    "en": "emptiness and destruction; great sadness",
+    "ex": "War left desolation behind.",
+    "ps": "ویجاړتیا، غم",
+    "ur": "ویرانی، تباہی"
+  },
+  "despairing": {
+    "en": "without hope",
+    "ex": "She gave a despairing cry.",
+    "ps": "ناهیلی",
+    "ur": "مایوس"
+  },
+  "despatch": {
+    "en": "to send off quickly",
+    "ex": "Aid agencies despatch supplies to villages.",
+    "ps": "لېږل، استول",
+    "ur": "روانہ کرنا، بھیجنا"
+  },
+  "desperation": {
+    "en": "a state of hopelessness causing rash action",
+    "ex": "In desperation, he sold his house.",
+    "ps": "ناهیلتوب، بې چاري",
+    "ur": "مایوسی، بے بسی"
+  },
+  "despicable": {
+    "en": "deserving hatred and contempt",
+    "ex": "It was a despicable crime.",
+    "ps": "کرکجن، سپک",
+    "ur": "قابلِ نفرت، ذلیل"
+  },
+  "despised": {
+    "en": "hated and looked down on",
+    "ex": "He was despised by everyone.",
+    "ps": "کرکجن، سپک ګڼل شوی",
+    "ur": "حقیر سمجھا گیا"
+  },
+  "despising": {
+    "en": "hating and looking down on",
+    "ex": "Despising weakness, he trained hard.",
+    "ps": "کرکه کوونکی",
+    "ur": "حقارت کرتے ہوئے"
+  },
+  "earnest": {
+    "en": "serious and sincere",
+    "ex": "He made an earnest effort.",
+    "ps": "جدي، رښتینی",
+    "ur": "سنجیدہ، مخلص"
+  },
+  "earnestly": {
+    "en": "seriously and sincerely",
+    "ex": "She earnestly asked for help.",
+    "ps": "په جدي ډول",
+    "ur": "سنجیدگی سے"
+  },
+  "earthbound": {
+    "en": "limited to earth; practical and unimaginative",
+    "ex": "His earthbound ideas lacked vision.",
+    "ps": "ځمکې پورې تړلی، عادي",
+    "ur": "زمین سے بندھا، عام"
+  },
+  "earthly": {
+    "en": "related to earth or worldly life",
+    "ex": "Earthly pleasures are temporary.",
+    "ps": "ځمکنی، دنیوي",
+    "ur": "دنیاوی، زمینی"
+  },
+  "earthy": {
+    "en": "like earth; natural and direct",
+    "ex": "The soup had an earthy flavour.",
+    "ps": "خټين، طبیعي",
+    "ur": "مٹی جیسا، قدرتی"
+  },
+  "easement": {
+    "en": "a right to use another's land; relief",
+    "ex": "Farmers had an easement to cross.",
+    "ps": "د تېرېدو حق، اسانتیا",
+    "ur": "گزرنے کا حق، آسانی"
+  },
+  "eastward": {
+    "en": "towards the east",
+    "ex": "They travelled eastward.",
+    "ps": "ختیځ لور ته",
+    "ur": "مشرق کی طرف"
+  },
+  "eavesdropping": {
+    "en": "listening secretly to others' conversation",
+    "ex": "Eavesdropping is rude.",
+    "ps": "پټ غوږ نیول",
+    "ur": "چھپ کر سننا"
+  },
+  "ebb": {
+    "en": "the flow of tide going out; decline",
+    "ex": "His strength was at a low ebb.",
+    "ps": "کمېدنه، شاته تګ",
+    "ur": "کمی، اتار"
+  },
+  "ebony": {
+    "en": "a hard black wood; very black",
+    "ex": "The piano had ebony keys.",
+    "ps": "تور لرګی، تور",
+    "ur": "آبنوس، کالا"
+  },
+  "ecclesiastical": {
+    "en": "related to the church or clergy",
+    "ex": "Ecclesiastical law governed priests.",
+    "ps": "کلیسايي، مذهبي",
+    "ur": "کلیسائی"
+  },
+  "ecological": {
+    "en": "related to the environment and living things",
+    "ex": "Ecological damage is growing.",
+    "ps": "چاپېریالي، ایکولوژیکي",
+    "ur": "ماحولیاتی"
+  },
+  "ecologist": {
+    "en": "a scientist who studies the environment",
+    "ex": "The ecologist studied wetlands.",
+    "ps": "چاپېریال پوه",
+    "ur": "ماحولیات دان"
+  },
+  "economically": {
+    "en": "in a way related to economy or saving money",
+    "ex": "The project is economically viable.",
+    "ps": "اقتصادي لحاظه",
+    "ur": "اقتصادی لحاظ سے"
+  },
+  "economist": {
+    "en": "an expert in economics",
+    "ex": "The economist warned of inflation.",
+    "ps": "اقتصاد پوه",
+    "ur": "ماہرِ معاشیات"
+  },
+  "economize": {
+    "en": "to save money by spending less",
+    "ex": "We must economize on fuel.",
+    "ps": "سپما کول، کم لګښت کول",
+    "ur": "کفایت شعاری کرنا"
+  },
+  "ecstatic": {
+    "en": "extremely happy",
+    "ex": "She was ecstatic about the result.",
+    "ps": "ډېر خوشحاله",
+    "ur": "بے حد خوش"
+  },
+  "edible": {
+    "en": "safe to eat",
+    "ex": "These mushrooms are edible.",
+    "ps": "د خوړلو وړ",
+    "ur": "کھانے کے قابل"
+  },
+  "edict": {
+    "en": "an official order or decree",
+    "ex": "The king issued an edict.",
+    "ps": "فرمان، حکم",
+    "ur": "فرمان، حکم"
+  },
+  "edifice": {
+    "en": "a large impressive building; a complex system",
+    "ex": "The edifice towered over the city.",
+    "ps": "لویه ودانۍ",
+    "ur": "عظیم عمارت"
+  },
+  "editorially": {
+    "en": "in relation to editing or editorial opinion",
+    "ex": "The article was editorially biased.",
+    "ps": "ادارتي لحاظه",
+    "ur": "اداریاتی طور پر"
+  },
+  "educator": {
+    "en": "a person who teaches or educates",
+    "ex": "She is a respected educator.",
+    "ps": "ښوونکی، روزونکی",
+    "ur": "معلم، ماہرِ تعلیم"
+  },
+  "eerie": {
+    "en": "strange and frightening",
+    "ex": "An eerie silence filled the house.",
+    "ps": "وېروونکی، عجیب",
+    "ur": "خوفناک، عجیب"
+  },
+  "eerily": {
+    "en": "in a strange frightening way",
+    "ex": "The wind howled eerily.",
+    "ps": "په وېروونکي ډول",
+    "ur": "خوفناک انداز میں"
+  },
+  "effectiveness": {
+    "en": "the degree to which something works well",
+    "ex": "The drug's effectiveness was proved.",
+    "ps": "اغېزمنتوب",
+    "ur": "اثر، افادیت"
+  },
+  "effortless": {
+    "en": "done easily without effort",
+    "ex": "Her effortless grace charmed all.",
+    "ps": "بې هڅې، اسان",
+    "ur": "بے محنت، آسان"
+  },
+  "effortlessly": {
+    "en": "easily, without effort",
+    "ex": "He effortlessly lifted the box.",
+    "ps": "په اسانۍ سره",
+    "ur": "آسانی سے"
+  },
+  "egalitarianism": {
+    "en": "belief that all people are equal",
+    "ex": "Egalitarianism shaped the constitution.",
+    "ps": "برابرۍ باور",
+    "ur": "مساوات کا نظریہ"
+  },
+  "egocentric": {
+    "en": "thinking only about oneself",
+    "ex": "His egocentric behaviour hurt friends.",
+    "ps": "ځان مرکز ګڼونکی",
+    "ur": "خود مرکز"
+  },
+  "egoism": {
+    "en": "selfish concern for oneself",
+    "ex": "Egoism ruined their friendship.",
+    "ps": "ځان غوښتنه، خود غرضي",
+    "ur": "خود غرضی"
+  },
+  "egoist": {
+    "en": "a selfish person who thinks only of themselves",
+    "ex": "He is a complete egoist.",
+    "ps": "ځان غوښتونکی",
+    "ur": "خود غرض"
+  },
+  "egotism": {
+    "en": "excessive pride in oneself",
+    "ex": "His egotism was tiresome.",
+    "ps": "ځان ستاینه، غرور",
+    "ur": "خود پسندی، غرور"
+  },
+  "egregiously": {
+    "en": "in an extremely bad way",
+    "ex": "He egregiously violated the rules.",
+    "ps": "په ډېر بد ډول",
+    "ur": "انتہائی بری طرح"
+  },
+  "egress": {
+    "en": "a way out; the act of leaving",
+    "ex": "The egress was blocked.",
+    "ps": "وتلو لار، وتل",
+    "ur": "نکلنے کا راستہ"
+  },
+  "eject": {
+    "en": "to force out or expel",
+    "ex": "Officials eject unruly spectators from the hall.",
+    "ps": "بهر کول، شړل",
+    "ur": "نکال باہر کرنا"
+  },
+  "ejection": {
+    "en": "forcing out or expelling",
+    "ex": "Ejection from the game angered him.",
+    "ps": "بهر کول، شړنه",
+    "ur": "اخراج"
+  },
+  "elaborately": {
+    "en": "in a detailed and complex way",
+    "ex": "The gate was elaborately carved.",
+    "ps": "په تفصیلي ډول",
+    "ur": "تفصیل سے، آرائش سے"
+  },
+  "elaboration": {
+    "en": "adding detail or explanation",
+    "ex": "Further elaboration is needed.",
+    "ps": "تفصیل، تشریح",
+    "ur": "تفصیل، وضاحت"
+  },
+  "elapsed": {
+    "en": "passed, of time",
+    "ex": "A year elapsed before they met.",
+    "ps": "تېر شوی وخت",
+    "ur": "گزرا ہوا"
+  },
+  "elasticity": {
+    "en": "ability to stretch and return to shape",
+    "ex": "Rubber has elasticity.",
+    "ps": "لچک، کشش",
+    "ur": "لچک"
+  },
+  "elated": {
+    "en": "very happy and excited",
+    "ex": "She was elated by the victory.",
+    "ps": "ډېر خوشحاله",
+    "ur": "بے حد خوش"
+  },
+  "electrify": {
+    "en": "to supply with electricity; to excite greatly",
+    "ex": "Powerful speeches electrify crowds.",
+    "ps": "برېښنا ورکول، په جوش راوستل",
+    "ur": "بجلی دینا، جوش دلانا"
+  },
+  "electrifying": {
+    "en": "very exciting and thrilling",
+    "ex": "It was an electrifying performance.",
+    "ps": "په جوش راوستونکی",
+    "ur": "جوش انگیز"
+  },
+  "electrode": {
+    "en": "a conductor through which electricity enters or leaves",
+    "ex": "The electrode was attached to the battery.",
+    "ps": "الکترود",
+    "ur": "الیکٹروڈ"
+  },
+  "electronics": {
+    "en": "technology using electric circuits",
+    "ex": "He studied electronics.",
+    "ps": "الکترونیک",
+    "ur": "الیکٹرانکس"
+  },
+  "elegance": {
+    "en": "graceful and stylish beauty",
+    "ex": "She dressed with elegance.",
+    "ps": "ښکلا، وقار",
+    "ur": "نفاست، وقار"
+  },
+  "elegantly": {
+    "en": "in a graceful stylish way",
+    "ex": "She moved elegantly.",
+    "ps": "په ښکلي ډول",
+    "ur": "نفاست سے"
+  },
+  "elegy": {
+    "en": "a sad poem for someone who died",
+    "ex": "He wrote an elegy for his father.",
+    "ps": "مرثیه",
+    "ur": "مرثیہ"
+  },
+  "elemental": {
+    "en": "related to basic natural forces",
+    "ex": "Elemental forces shaped the land.",
+    "ps": "بنسټیز، طبیعي",
+    "ur": "بنیادی، قدرتی"
+  },
+  "elephantine": {
+    "en": "huge and clumsy like an elephant",
+    "ex": "His elephantine steps shook the floor.",
+    "ps": "ډېر لوی او دروند",
+    "ur": "بھاری بھرکم"
+  },
+  "elevated": {
+    "en": "raised up; high in rank or quality",
+    "ex": "They sat on an elevated platform.",
+    "ps": "لوړ شوی",
+    "ur": "بلند، اٹھا ہوا"
+  },
+  "eligibility": {
+    "en": "being qualified or suitable for something",
+    "ex": "Check your eligibility for the grant.",
+    "ps": "وړتیا، اهلیت",
+    "ur": "اہلیت"
+  },
+  "elitism": {
+    "en": "belief that a small elite should rule or is superior",
+    "ex": "Elitism excluded ordinary people.",
+    "ps": "اشرافیت، ځانګړې ډله واک",
+    "ur": "اشرافیہ پرستی"
+  },
+  "elitist": {
+    "en": "believing a small elite is superior",
+    "ex": "His elitist views were criticized.",
+    "ps": "اشراف پال",
+    "ur": "اشرافیہ پسند"
+  },
+  "elixir": {
+    "en": "a magical or medicinal liquid",
+    "ex": "The elixir promised youth.",
+    "ps": "اکسیر، درمل",
+    "ur": "اکسیر"
+  },
+  "elliptical": {
+    "en": "oval-shaped; using few words, unclear",
+    "ex": "The planet has an elliptical orbit.",
+    "ps": "بیضوي، لنډ او مبهم",
+    "ur": "بیضوی"
+  },
+  "elongate": {
+    "en": "to make longer",
+    "ex": "Stretching exercises elongate muscles.",
+    "ps": "اوږدول",
+    "ur": "لمبا کرنا"
+  },
+  "elongated": {
+    "en": "made longer than usual",
+    "ex": "The elongated shadow stretched far.",
+    "ps": "اوږد شوی",
+    "ur": "لمبا کیا گیا"
+  },
+  "elope": {
+    "en": "to run away secretly to marry",
+    "ex": "Young couples sometimes elope to another city.",
+    "ps": "پټ تښتېدل د واده لپاره",
+    "ur": "بھاگ کر شادی کرنا"
+  },
+  "eloquent": {
+    "en": "fluent and persuasive in speech",
+    "ex": "She gave an eloquent speech.",
+    "ps": "فصیح، ژبه ور",
+    "ur": "فصیح، خوش بیان"
+  },
+  "eloquently": {
+    "en": "in a fluent persuasive way",
+    "ex": "He spoke eloquently.",
+    "ps": "په فصاحت سره",
+    "ur": "فصاحت سے"
+  },
+  "elucidated": {
+    "en": "made clear by explanation",
+    "ex": "The teacher elucidated the theory.",
+    "ps": "څرګند شوی، تشریح شوی",
+    "ur": "واضح کیا گیا"
+  },
+  "elude": {
+    "en": "to escape or avoid cleverly",
+    "ex": "Clever thieves elude the police.",
+    "ps": "تښتېدل، ځان ساتل",
+    "ur": "بچ نکلنا"
+  },
+  "elusively": {
+    "en": "in a way hard to catch or understand",
+    "ex": "Truth remained elusively distant.",
+    "ps": "په سخت نیولو ډول",
+    "ur": "گرفت سے باہر"
+  },
+  "emaciation": {
+    "en": "extreme thinness from illness or hunger",
+    "ex": "Emaciation showed his suffering.",
+    "ps": "ډنګرتیا، کمزوري",
+    "ur": "دبلا پن، لاغری"
+  },
+  "emanate": {
+    "en": "to come out from a source",
+    "ex": "Warmth and light emanate from the fire.",
+    "ps": "راوتل، خپرېدل",
+    "ur": "نکلنا، صادر ہونا"
+  },
+  "emanation": {
+    "en": "something that comes out from a source",
+    "ex": "Heat was an emanation of the fire.",
+    "ps": "راوتل، خپرېدنه",
+    "ur": "اخراج، صدور"
+  },
+  "emancipate": {
+    "en": "to free from slavery or oppression",
+    "ex": "Reformers work to emancipate oppressed people.",
+    "ps": "ازادول",
+    "ur": "آزاد کرنا"
+  },
+  "emancipation": {
+    "en": "freedom from slavery or oppression",
+    "ex": "Emancipation changed society.",
+    "ps": "ازادي، خلاصون",
+    "ur": "آزادی، نجات"
+  },
+  "embalm": {
+    "en": "to preserve a dead body with chemicals",
+    "ex": "Specialists embalm bodies to preserve them.",
+    "ps": "مړی ساتل، حنوط کول",
+    "ur": "لاش کو محفوظ کرنا"
+  },
+  "embankment": {
+    "en": "a raised bank of earth or stone",
+    "ex": "The river embankment broke.",
+    "ps": "بند، غاړه",
+    "ur": "بند، پشتہ"
+  },
+  "embargoed": {
+    "en": "placed under an official ban",
+    "ex": "Embargoed goods were seized.",
+    "ps": "بندیز لګول شوی",
+    "ur": "پابندی لگا ہوا"
+  },
+  "embarkation": {
+    "en": "boarding a ship or aircraft",
+    "ex": "Embarkation began at noon.",
+    "ps": "سپرېدنه، روانېدنه",
+    "ur": "سوار ہونا، روانگی"
+  },
+  "embarrassed": {
+    "en": "feeling shy or ashamed",
+    "ex": "She felt embarrassed by the mistake.",
+    "ps": "شرمېدلی",
+    "ur": "شرمندہ"
+  },
+  "embarrassing": {
+    "en": "causing shame or awkwardness",
+    "ex": "It was an embarrassing moment.",
+    "ps": "شرموونکی",
+    "ur": "شرمندگی والا"
+  },
+  "embassy": {
+    "en": "the office of an ambassador in a foreign country",
+    "ex": "He visited the embassy for a visa.",
+    "ps": "سفارت",
+    "ur": "سفارت خانہ"
+  },
+  "embattled": {
+    "en": "surrounded by enemies; in difficulty",
+    "ex": "The embattled leader resigned.",
+    "ps": "محاصره، په ستونزه کې",
+    "ur": "محصور، مشکل میں"
+  },
+  "embedded": {
+    "en": "fixed firmly inside something",
+    "ex": "A stone was embedded in the wall.",
+    "ps": "ننوتلی، ځای شوی",
+    "ur": "جڑا ہوا، پیوست"
+  },
+  "ember": {
+    "en": "a small glowing piece of coal or wood",
+    "ex": "A single ember glowed in the fireplace.",
+    "ps": "سکروټه، اور",
+    "ur": "انگارہ"
+  },
+  "embezzled": {
+    "en": "stole money entrusted to one's care",
+    "ex": "He embezzled company funds.",
+    "ps": "اختلاس کړی، غلا کړی",
+    "ur": "غبن کیا"
+  },
+  "embittered": {
+    "en": "made angry and resentful by suffering",
+    "ex": "Embittered by loss, he withdrew.",
+    "ps": "تريخ شوی، په غوسه",
+    "ur": "تلخ، ناراض"
+  },
+  "emblem": {
+    "en": "a symbol representing something",
+    "ex": "The dove is an emblem of peace.",
+    "ps": "نښه، سمبول",
+    "ur": "علامت، نشان"
+  },
+  "emblematic": {
+    "en": "serving as a symbol",
+    "ex": "The flag is emblematic of unity.",
+    "ps": "سمبوليک، نښه ییز",
+    "ur": "علامتی"
+  },
+  "embodiment": {
+    "en": "a person or thing representing an idea",
+    "ex": "She is the embodiment of kindness.",
+    "ps": "بڼه، تجسم",
+    "ur": "مجسمہ، نمونہ"
+  },
+  "embolden": {
+    "en": "to make braver or more confident",
+    "ex": "Success can embolden a shy speaker.",
+    "ps": "زړور کول، ډاډ ورکول",
+    "ur": "حوصلہ دینا"
+  },
+  "embroider": {
+    "en": "to decorate cloth with needlework; to exaggerate a story",
+    "ex": "Women embroider flowers on dresses.",
+    "ps": "ګلدوزي کول",
+    "ur": "کڑھائی کرنا"
+  },
+  "embroil": {
+    "en": "to involve in conflict or trouble",
+    "ex": "Disputes embroil neighbours in conflict.",
+    "ps": "په شخړه کې ښکېلول",
+    "ur": "الجھانا، پھنسانا"
+  },
+  "embryonic": {
+    "en": "in an early stage of development",
+    "ex": "The plan is still embryonic.",
+    "ps": "لومړنی، نابالغ",
+    "ur": "ابتدائی مرحلے میں"
+  },
+  "emerald": {
+    "en": "a green precious stone; bright green",
+    "ex": "She wore an emerald ring.",
+    "ps": "زمرد، شین",
+    "ur": "زمرد، سبز"
+  },
+  "emergence": {
+    "en": "the process of coming into view or existence",
+    "ex": "The emergence of new technology changed work.",
+    "ps": "راڅرګندېدنه",
+    "ur": "ظہور، ابھرنا"
+  },
+  "emergent": {
+    "en": "beginning to appear or develop",
+    "ex": "Emergent markets grew fast.",
+    "ps": "راپورته کېدونکی",
+    "ur": "ابھرتا ہوا"
+  },
+  "emigrant": {
+    "en": "a person who leaves their country to live elsewhere",
+    "ex": "Each emigrant sent money home to family.",
+    "ps": "مهاجر، کډوال",
+    "ur": "مہاجر"
+  },
+  "emigrate": {
+    "en": "to leave one's country to live elsewhere",
+    "ex": "Many families emigrate in search of safety.",
+    "ps": "کډه کول، مهاجرت کول",
+    "ur": "ہجرت کرنا"
+  },
+  "emigration": {
+    "en": "leaving one's country to live elsewhere",
+    "ex": "Emigration increased during war.",
+    "ps": "مهاجرت، کډوالي",
+    "ur": "ہجرت"
+  },
+  "eminence": {
+    "en": "fame and high rank",
+    "ex": "He achieved eminence in science.",
+    "ps": "لوړ مقام، شهرت",
+    "ur": "بلندی، شہرت"
+  },
+  "eminent": {
+    "en": "famous and respected in a field",
+    "ex": "An eminent scholar visited.",
+    "ps": "نامتو، لوړ رتبه",
+    "ur": "نامور، ممتاز"
+  },
+  "eminently": {
+    "en": "very, to a high degree",
+    "ex": "He is eminently qualified.",
+    "ps": "ډېر، په لوړه کچه",
+    "ur": "انتہائی، بدرجہ اتم"
+  },
+  "emissary": {
+    "en": "a person sent on a special mission",
+    "ex": "The emissary carried a message of peace.",
+    "ps": "استازی، قاصد",
+    "ur": "قاصد، نمائندہ"
+  },
+  "emotionless": {
+    "en": "without showing feeling",
+    "ex": "His emotionless face hid grief.",
+    "ps": "بې احساسه",
+    "ur": "بے جذبات"
+  },
+  "emotive": {
+    "en": "causing strong feelings",
+    "ex": "It was an emotive issue.",
+    "ps": "احساساتي، احساس پاروونکی",
+    "ur": "جذباتی"
+  }
+}

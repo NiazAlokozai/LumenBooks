@@ -12,6 +12,98 @@ let theme=localStorage.getItem("lumen_theme")==="light"?"light":"dark";
 function applyTheme(){document.documentElement.dataset.theme=theme;localStorage.setItem("lumen_theme",theme)}
 function setTheme(t){theme=t==="light"?"light":"dark";applyTheme();render()}
 applyTheme();
+
+/* --- reading position + saved highlights (1.7.2) --- */
+function storedPosition(b){
+  let pos={...(b.position||{})};
+  try{const local=JSON.parse(localStorage.getItem("lumen_pos_"+b.id)||"null");
+    if(local&&(local.updated_at||0)>(pos.updated_at||0))pos=local;}catch(e){}
+  /* Migrate books whose progress saved but position was overwritten to page 1
+     by the old restore race: derive place from progress % (33% of 147 = p49). */
+  const prog=+b.progress||0;
+  if(prog>1&&prog<100){
+    if(b.pages>1&&(!pos.page||pos.page<=1))pos.page=Math.max(1,Math.round(prog/100*b.pages));
+    if((!pos.chapter||pos.chapter<=0)&&!pos.scroll)pos._deriveChapter=prog/100;
+  }
+  return pos;
+}
+function persistPositionLocal(){
+  const r=readerState;if(!r)return;
+  const pos={chapter:r.chapter||0,page:r.page||1,scroll:r.scrollFrac||0,updated_at:Date.now()};
+  r.book.position=pos;
+  try{localStorage.setItem("lumen_pos_"+r.book.id,JSON.stringify(pos))}catch(e){}
+  return pos;
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&readerState){persistPositionLocal();saveProgress()}});
+window.addEventListener("beforeunload",()=>{if(readerState)persistPositionLocal()});
+const normHl=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+function applyChapterHighlights(){
+  const r=readerState,page=document.querySelector("#pageText");if(!r||!page)return;
+  for(const n of r.notes.filter(x=>x.kind==="highlight"&&(x.chapter||0)===r.chapter&&x.quote)){
+    if(page.querySelector(`mark[data-note-id="${n.id}"]`))continue;
+    const needle=normHl(n.quote);if(needle.length<3)continue;
+    const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);let nodes=[];
+    while(walker.nextNode()){if(!walker.currentNode.parentElement.closest("mark.hl-yellow"))nodes.push(walker.currentNode)}
+    /* build normalized stream with node offsets */
+    let stream="",map=[];
+    for(const node of nodes){const t=node.textContent;for(let i=0;i<t.length;i++){
+      const c=t[i].toLowerCase();
+      if(/[\p{L}\p{N}]/u.test(c)){stream+=c;map.push([node,i])}
+      else if(stream&&!stream.endsWith(" ")){stream+=" ";map.push([node,i])}}}
+    const at=stream.indexOf(needle);if(at<0)continue;
+    const segs=new Map();
+    for(let k=at;k<at+needle.length&&k<map.length;k++){const [node,i]=map[k];
+      if(!segs.has(node))segs.set(node,[i,i+1]);else segs.get(node)[1]=i+1}
+    for(const [node,[a,b]] of [...segs].reverse()){
+      const range=document.createRange();range.setStart(node,a);range.setEnd(node,b);
+      const mark=document.createElement("mark");mark.className="hl-yellow saved-hl";
+      mark.dataset.noteId=n.id;mark.title="Tap to remove highlight";
+      try{range.surroundContents(mark)}catch(e){}}
+  }
+}
+function applyPdfHighlights(div,pageNum){
+  const r=readerState;if(!r||!div)return;
+  for(const n of r.notes.filter(x=>x.kind==="highlight"&&x.page===pageNum&&x.quote)){
+    const needle=normHl(n.quote);if(needle.length<3)continue;
+    const spans=[...div.querySelectorAll(".textLayer span")];
+    const joined=spans.map(s=>normHl(s.textContent)).join(" ");
+    if(!joined.includes(needle.slice(0,Math.min(60,needle.length))))continue;
+    /* tag spans whose words appear in quote, in order window */
+    const words=new Set(needle.split(" ").filter(w=>w.length>2));
+    let hit=0;
+    for(const sp of spans){const t=normHl(sp.textContent);
+      if(t&&t.split(" ").some(w=>words.has(w))){sp.classList.add("hl-yellow","saved-hl");
+        sp.dataset.noteId=n.id;sp.title="Tap to remove highlight";hit++}}
+  }
+}
+let lastRemovedHighlight=null;
+async function removeHighlight(id){
+  const r=readerState;const note=r?r.notes.find(n=>n.id===id):null;
+  await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});
+  lastRemovedHighlight=note;
+  if(r)r.notes=r.notes.filter(n=>n.id!==id);
+  document.querySelectorAll(`[data-note-id="${id}"]`).forEach(el=>{
+    if(el.tagName==="MARK"){el.replaceWith(document.createTextNode(el.textContent))}
+    else{el.classList.remove("hl-yellow","saved-hl");delete el.dataset.noteId}});
+  const t=document.querySelector("#toast");
+  t.innerHTML='Highlight removed <button class="toast-undo" onclick="undoRemoveHighlight()">Undo</button>';
+  t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),6000);
+}
+async function undoRemoveHighlight(){
+  const n=lastRemovedHighlight;if(!n)return;lastRemovedHighlight=null;
+  const r=readerState;if(!r)return;
+  const res=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
+    page:n.page||0,chapter:n.chapter||0,quote:n.quote,text:n.text||"",color:n.color||"yellow"}});
+  r.notes.push({...n,id:res.id});
+  if(r.content.kind==="chapters")applyChapterHighlights();
+  else document.querySelectorAll(".pdf-page").forEach(d=>applyPdfHighlights(d,+d.dataset.page));
+  toast("Highlight restored ✓");
+}
+document.addEventListener("click",e=>{
+  const el=e.target.closest&&e.target.closest(".saved-hl[data-note-id]");
+  if(el&&readerState&&!currentReaderSelection()){e.stopPropagation();removeHighlight(+el.dataset.noteId)}
+},true);
+
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3400)}
 async function api(path,opts={}){
   const ctrl=opts.timeoutMs?new AbortController():null;
@@ -1727,20 +1819,54 @@ async function saveBook(id){
   await loadBooks();closeModal();toast("Book saved");openDetail(id);
 }
 /* ---------- Reader: sepia two-page, TOC / bookmarks / notes panels ---------- */
+
+function chooseResumePlace(b,content){
+  return new Promise(resolve=>{
+    const pos=b._pos||{},prog=Math.round(b.progress||0);
+    const isPdf=content.kind==="pdf";
+    const atStart=isPdf?(!pos.page||pos.page<=1):(!pos.chapter&&!pos.scroll&&!pos._deriveChapter);
+    if(prog<=1||atStart||content.kind==="audio")return resolve("continue");
+    const pref=localStorage.getItem("lumen_resume_pref")||"ask";
+    if(pref==="continue"||pref==="start")return resolve(pref);
+    const where=isPdf?("page "+(pos.page||Math.max(1,Math.round(prog/100*(b.pages||content.pages||1)))))
+      :("chapter "+(((pos.chapter||0)+1))+" · "+prog+"% read");
+    const el=document.createElement("div");el.className="modal-back";el.id="resumeModal";
+    el.innerHTML=`<div class="modal" role="dialog" aria-label="Continue reading">
+      <h3>${esc(b.title)}</h3>
+      <p class="muted">You already read ${prog}% of this book.</p>
+      <button class="btn" style="width:100%;padding:13px;margin:8px 0" data-r="continue">▶ Continue from ${esc(where)}</button>
+      <button class="btn ghost" style="width:100%;padding:13px" data-r="start">↺ Start from beginning</button>
+      <label class="small muted" style="display:block;margin-top:14px">
+        <input type="checkbox" id="resumeRemember"> Remember my choice for all books</label></div>`;
+    document.body.appendChild(el);
+    el.querySelectorAll("[data-r]").forEach(btn=>btn.onclick=()=>{
+      const choice=btn.dataset.r;
+      if(el.querySelector("#resumeRemember").checked)
+        localStorage.setItem("lumen_resume_pref",choice);
+      el.remove();resolve(choice);});
+  });
+}
+
 async function openReader(id){
   const b=books.find(x=>x.id===id);if(!b)return;
   toast("Opening book…");
   let content;
   try{content=await api(`/api/books/${id}/content`)}catch(e){return toast(e.message)}
   const prefs=JSON.parse(localStorage.getItem("lumen_reader")||"{}");
-  readerState={book:b,content,chapter:b.position?.chapter||0,page:b.position?.page||1,
+  readerState={book:b,content,chapter:(b._pos=storedPosition(b)).chapter||0,page:b._pos.page||1,
     font:prefs.font||19,family:prefs.family||"Georgia,serif",spacing:prefs.spacing||1.8,
     para:prefs.para??1.05,align:prefs.align||"justify",mode:prefs.mode||"scroll",
-    scrollFrac:b.position?.scroll||0,pageIdx:0,showAa:false,searchQ:"",searchHits:null,
+    scrollFrac:b._pos.scroll||0,pageIdx:0,showAa:false,searchQ:"",searchHits:null,
     margin:prefs.margin||740,rtheme:prefs.rtheme||"sepia",two:prefs.two||false,
     showToc:false,showNotes:false,showThumbs:false,started:Date.now(),notes:[],
     pdf:{mode:prefs.pdfMode||"scroll",zoom:prefs.pdfZoom||"fit-width",rotation:0,outline:[],searchQ:""}};
   readerState.notes=(await api(`/api/books/${id}/notes`)).notes;
+  if(b._pos._deriveChapter&&content.kind==="chapters"&&content.chapters.length){
+    const ws=content.chapters.map(x=>x.words||Math.max(1,(x.html||"").length/6));
+    const total=ws.reduce((a,x)=>a+x,0)||1;let acc=0,target=b._pos._deriveChapter*total;
+    for(let i=0;i<ws.length;i++){if(acc+ws[i]>=target){readerState.chapter=i;readerState.scrollFrac=ws[i]?(target-acc)/ws[i]:0;break}acc+=ws[i]}}
+  const _resumeChoice=await chooseResumePlace(b,content);
+  if(_resumeChoice==="start"){readerState.chapter=0;readerState.page=1;readerState.scrollFrac=0;readerState.pageIdx=0}
   renderReader();
   clearInterval(timerInt);
   timerInt=setInterval(()=>{const el=$("#readTimer");if(el&&readerState){const s=Math.floor((Date.now()-readerState.started)/1000);
@@ -1763,7 +1889,7 @@ async function saveProgress(){
   const wasDone=(b.progress||0)>=100||b.status==="completed";
   prog=Math.max(b.progress||0,prog); /* just opening/closing never loses progress */
   await api(`/api/books/${b.id}/update`,{method:"POST",body:{progress:prog,
-    status:prog>=100?"completed":"reading",position:{chapter:r.chapter,page:r.page,scroll:r.scrollFrac||0}}}).catch(()=>{});
+    status:prog>=100?"completed":"reading",position:persistPositionLocal()}}).catch(()=>{});
   b.progress=prog;
   if(prog>=100&&!wasDone){b.status="completed";maybeCelebrate(b.id,false)}
 }
@@ -2015,12 +2141,13 @@ function setupChapterReader(){
       page.style.columnFill="auto";
       r._pageStep=w+48;
       r._pageCount=Math.max(1,Math.ceil(page.scrollWidth/r._pageStep));
+      if(!r.pageIdx&&r.scrollFrac)r.pageIdx=Math.round(r.scrollFrac*(r._pageCount-1));
       r.pageIdx=Math.min(r.pageIdx||0,r._pageCount-1);
       applyReaderPage();
     });
   }else{
-    const max=pw.scrollHeight-pw.clientHeight;
-    if(max>0&&(r.scrollFrac||0)>0)pw.scrollTop=max*r.scrollFrac;
+    requestAnimationFrame(()=>{const max=pw.scrollHeight-pw.clientHeight;
+      if(max>0&&(r.scrollFrac||0)>0)pw.scrollTop=max*r.scrollFrac;});
     let saveT=null;
     pw.onscroll=()=>{
       const m=pw.scrollHeight-pw.clientHeight;
@@ -2029,6 +2156,7 @@ function setupChapterReader(){
       clearTimeout(saveT);saveT=setTimeout(saveProgress,900);
     };
   }
+  applyChapterHighlights();
   updateReaderProgressLabel();
 }
 function applyReaderPage(){
@@ -2275,7 +2403,7 @@ async function highlightSelection(){
     return toast("First press and hold to select some text, then press Highlight.");
   const range=live?.range||cached?.range||null,r=readerState;
   try{
-    await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
+    const _hlRes=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
       page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:""}});
   }catch(e){return toast("Could not save highlight: "+e.message)}
   highlightRange(range);
@@ -2303,7 +2431,7 @@ document.addEventListener("scroll",()=>{
   selScrollRaf=requestAnimationFrame(()=>{selScrollRaf=0;positionSelToolbar()});
 },{capture:true,passive:true});
 window.addEventListener("resize",()=>positionSelToolbar());
-async function deleteReaderNote(id){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});refreshReaderNotes()}
+async function deleteReaderNote(id){await removeHighlight(id);refreshReaderNotes()}
 /* ---------- Notebook, PDF tools, statistics, backup, settings ---------- */
 async function vNotes(){
   shell(`<div class="card">Loading notes…</div>`,"Notebook");

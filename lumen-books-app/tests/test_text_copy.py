@@ -115,8 +115,8 @@ check("toolbar/menu clicks do not close/open dictionary",
       and '".dict-pop,.sel-toolbar,.reader-ctx"' in APP)
 has("highlight accepts captured selection text", APP,
     "async function highlightSelection(textOverride)")
-has("highlight paints multi-node selections", APP, "function markSelectionVisual()")
-has("highlight tags PDF spans", APP, 'sp.classList.add("hl-yellow")')
+has("highlight paints multi-node selections", APP, "function markSelectionVisual(noteId)")
+has("highlight tags PDF spans", APP, 'sp.classList.add("hl-yellow","saved-hl")')
 has("highlight still saved as note", APP, 'kind:"highlight"')
 
 # --- syntax ----------------------------------------------------------------

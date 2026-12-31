@@ -4,7 +4,7 @@
    Works fully offline inside the installed app. */
 const PdfReader = (() => {
   let doc = null, lib = null, pages = [], observer = null, thumbObserver = null;
-  let rendering = new Set(), searchHits = [], searchIdx = -1, saveTimer = null;
+  let rendering = new Set(), searchHits = [], searchIdx = -1, saveTimer = null, restoring = false;
 
   const root = () => document.getElementById("pdfRoot");
   const scroller = () => document.getElementById("pdfScroll");
@@ -25,8 +25,12 @@ const PdfReader = (() => {
         r.content.pages = doc.numPages;
         state().outline = await loadOutline();
       }
-      buildPages();
+      restoring = true;
+      await buildPages();
       goto(r.page || 1, false);
+      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+      goto(r.page || 1, false);
+      restoring = false;
       renderThumbs();
       const inp = document.getElementById("pdfPageInput");
       if (inp) inp.max = doc.numPages;
@@ -107,7 +111,7 @@ const PdfReader = (() => {
         const n = +en.target.dataset.page;
         if (en.isIntersecting) {
           renderPage(en.target, n);
-          if (s.mode === "scroll" && en.intersectionRatio > 0.35) setCurrent(n);
+          if (!restoring && s.mode === "scroll" && en.intersectionRatio > 0.35) setCurrent(n);
         }
       }
     }, { root: scroller(), rootMargin: "600px 0px", threshold: [0, 0.35, 0.6] });
@@ -150,6 +154,7 @@ const PdfReader = (() => {
           container: tl, viewport: vp });
         await layer.render();
         highlightSearchIn(div);
+        if (window.applyPdfHighlights) applyPdfHighlights(div, n);
       } catch (e) { /* scanned PDF: no text layer, page image still shows */ }
       div.dataset.done = "1";
     } catch (e) { /* keep placeholder; retry on scroll */ }
@@ -168,7 +173,7 @@ const PdfReader = (() => {
     saveTimer = setTimeout(saveProgress, 700);
   }
 
-  function goto(n, save = true) {
+  async function goto(n, save = true) {
     const r = readerState; if (!doc) { r.page = Math.max(1, n); return; }
     n = Math.max(1, Math.min(doc.numPages, n));
     r.page = n;
@@ -178,13 +183,13 @@ const PdfReader = (() => {
       const div = pages.find(p => +p.dataset.page === n);
       if (div) { div.scrollIntoView({ block: "start" }); renderPage(div, n); }
     } else {
-      buildPages();
+      await buildPages();
     }
     if (save) saveProgress();
   }
 
-  function setMode(mode) {
-    state().mode = mode; saveReaderPrefs(); buildPages(); goto(readerState.page, false);
+  async function setMode(mode) {
+    state().mode = mode; saveReaderPrefs(); restoring=true; await buildPages(); await goto(readerState.page, false); restoring=false;
     document.querySelectorAll("[data-pdfmode]").forEach(b =>
       b.classList.toggle("on", b.dataset.pdfmode === mode));
   }
@@ -194,7 +199,7 @@ const PdfReader = (() => {
       const cur = s._scale || 1;
       s.zoom = Math.max(0.25, Math.min(4, cur * (z === "in" ? 1.2 : 1 / 1.2)));
     } else s.zoom = z;
-    saveReaderPrefs(); buildPages(); goto(readerState.page, false);
+    saveReaderPrefs(); restoring=true; buildPages().then(async()=>{await goto(readerState.page,false);restoring=false});
   }
   function updateZoomLabel() {
     const el = document.getElementById("pdfZoomLabel");
@@ -202,7 +207,7 @@ const PdfReader = (() => {
   }
   function rotate() {
     state().rotation = (state().rotation + 90) % 360;
-    buildPages(); goto(readerState.page, false); renderThumbs(true);
+    restoring=true; buildPages().then(async()=>{await goto(readerState.page,false);restoring=false}); renderThumbs(true);
   }
 
   /* thumbnails sidebar */

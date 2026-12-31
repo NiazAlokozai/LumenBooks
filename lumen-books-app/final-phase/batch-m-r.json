@@ -1,0 +1,3002 @@
+{
+  "macabre": {
+    "en": "strange and frightening, connected with death",
+    "ex": "The novel opens with a macabre scene in an abandoned house.",
+    "ps": "وحشتناک، ډاروونکی",
+    "ur": "خوفناک، بھیانک"
+  },
+  "maiden": {
+    "en": "a young unmarried woman; also first of its kind",
+    "ex": "The ship made its maiden voyage across the Atlantic.",
+    "ps": "نجلۍ؛ لومړی",
+    "ur": "کنواری لڑکی؛ پہلا"
+  },
+  "mainstay": {
+    "en": "the most important support of something",
+    "ex": "Agriculture remains the mainstay of the village economy.",
+    "ps": "اصلي تکیه، مهم ملاتړ",
+    "ur": "اصل سہارا، بنیادی ستون"
+  },
+  "malady": {
+    "en": "an illness or a serious problem",
+    "ex": "Poverty is a malady that affects the whole society.",
+    "ps": "ناروغي، ستونزه",
+    "ur": "بیماری، عارضہ"
+  },
+  "malaise": {
+    "en": "a general feeling of unease or weakness",
+    "ex": "A sense of malaise spread through the office after the cuts.",
+    "ps": "ناکراري، بې‌حوصلګي",
+    "ur": "بے چینی، کسالت"
+  },
+  "malice": {
+    "en": "a wish to harm other people",
+    "ex": "He spoke without malice, only from concern.",
+    "ps": "کینه، بد نیت",
+    "ur": "بغض، بدنیتی"
+  },
+  "malignant": {
+    "en": "dangerous and likely to spread, especially a disease",
+    "ex": "Tests showed the tumour was malignant.",
+    "ps": "خطرناک، وژونکی",
+    "ur": "مہلک، خطرناک"
+  },
+  "malnourished": {
+    "en": "weak or ill because of not eating enough good food",
+    "ex": "Many malnourished children need urgent care.",
+    "ps": "خوارځواکی",
+    "ur": "غذائی قلت کا شکار"
+  },
+  "malpractice": {
+    "en": "bad or illegal behaviour by a professional",
+    "ex": "The doctor was accused of medical malpractice.",
+    "ps": "مسلکي غفلت، ناسم چلند",
+    "ur": "پیشہ ورانہ غفلت، بدعنوانی"
+  },
+  "maltreat": {
+    "en": "to treat someone cruelly or badly",
+    "ex": "No prisoner should be maltreated.",
+    "ps": "ناوړه چلند کول",
+    "ur": "بدسلوکی کرنا"
+  },
+  "mammoth": {
+    "en": "extremely large",
+    "ex": "Building the dam was a mammoth task.",
+    "ps": "ډېر لوی",
+    "ur": "بہت بڑا، عظیم"
+  },
+  "manageable": {
+    "en": "easy to control or deal with",
+    "ex": "Break the work into manageable parts.",
+    "ps": "د کنټرول وړ",
+    "ur": "قابلِ انتظام"
+  },
+  "manifold": {
+    "en": "many and of several different types",
+    "ex": "The benefits of reading are manifold.",
+    "ps": "ګڼ، ډېر ډوله",
+    "ur": "متعدد، کئی طرح کا"
+  },
+  "manipulation": {
+    "en": "controlling someone cleverly or unfairly",
+    "ex": "Voters saw through the manipulation of the media.",
+    "ps": "چل، لاسوهنه، کنټرول",
+    "ur": "ہیرا پھیری، چالاکی سے قابو"
+  },
+  "manoeuvre": {
+    "en": "a clever movement or plan",
+    "ex": "The general planned a bold manoeuvre to surround the enemy.",
+    "ps": "چل، تدبیر، حرکت",
+    "ur": "چال، تدبیر، نقل و حرکت"
+  },
+  "manuscript": {
+    "en": "a book or document written by hand or not yet published",
+    "ex": "She sent her manuscript to a publisher.",
+    "ps": "لاس‌لیکل، مسوده",
+    "ur": "مسودہ، قلمی نسخہ"
+  },
+  "marginal": {
+    "en": "small, unimportant, or at the edge",
+    "ex": "There was only a marginal improvement in sales.",
+    "ps": "حاشیوي، لږ، کم مهم",
+    "ur": "معمولی، حاشیائی"
+  },
+  "marginalize": {
+    "en": "to treat a person or group as unimportant",
+    "ex": "Society should not marginalize the poor.",
+    "ps": "څنډې ته کول، بې‌ارزښته کول",
+    "ur": "حاشیے پر دھکیلنا"
+  },
+  "maritime": {
+    "en": "connected with the sea or ships",
+    "ex": "The city has a long maritime history.",
+    "ps": "سمندري",
+    "ur": "سمندری، بحری"
+  },
+  "markedly": {
+    "en": "clearly and noticeably",
+    "ex": "Prices have risen markedly this year.",
+    "ps": "په ښکاره ډول",
+    "ur": "نمایاں طور پر"
+  },
+  "marketable": {
+    "en": "able to be sold easily",
+    "ex": "Computer skills are highly marketable.",
+    "ps": "د پلور وړ",
+    "ur": "فروخت کے قابل"
+  },
+  "marred": {
+    "en": "spoiled or damaged",
+    "ex": "The celebration was marred by heavy rain.",
+    "ps": "خراب شوی، زیانمن",
+    "ur": "خراب، داغدار"
+  },
+  "marrow": {
+    "en": "the soft substance inside bones",
+    "ex": "Bone marrow produces blood cells.",
+    "ps": "د هډوکي مغز",
+    "ur": "گودا"
+  },
+  "marvelous": {
+    "en": "extremely good or impressive",
+    "ex": "We had a marvelous time in the mountains.",
+    "ps": "حیرانوونکی، ډېر ښه",
+    "ur": "شاندار، حیرت انگیز"
+  },
+  "mascot": {
+    "en": "a person, animal or thing used as a symbol of a group",
+    "ex": "The team mascot is a cheerful lion.",
+    "ps": "بخت راوړونکی سمبول",
+    "ur": "خوش قسمتی کی علامت"
+  },
+  "masculinity": {
+    "en": "qualities traditionally associated with men",
+    "ex": "The book questions ideas of masculinity.",
+    "ps": "نارینتوب",
+    "ur": "مردانگی"
+  },
+  "masked": {
+    "en": "wearing a mask or hidden",
+    "ex": "Masked men entered the bank at noon.",
+    "ps": "نقاب اغوستی، پټ",
+    "ur": "نقاب پوش، چھپا ہوا"
+  },
+  "masonry": {
+    "en": "building work made of stone or brick",
+    "ex": "The old mosque is famous for its masonry.",
+    "ps": "خښتې اېښودنه، معماري",
+    "ur": "چنائی، معماری"
+  },
+  "masquerade": {
+    "en": "pretending to be something you are not",
+    "ex": "His kindness was a masquerade for ambition.",
+    "ps": "ځان بل ښودل، نقاب",
+    "ur": "بھیس، دکھاوا"
+  },
+  "massively": {
+    "en": "to a very large degree",
+    "ex": "The project was massively successful.",
+    "ps": "په لویه کچه",
+    "ur": "بڑے پیمانے پر"
+  },
+  "masterful": {
+    "en": "showing great skill or control",
+    "ex": "She gave a masterful performance on stage.",
+    "ps": "ماهر، په مهارت",
+    "ur": "ماہرانہ"
+  },
+  "mastermind": {
+    "en": "the person who plans something clever or criminal",
+    "ex": "Police arrested the mastermind behind the robbery.",
+    "ps": "اصلي پلان جوړوونکی",
+    "ur": "اصل منصوبہ ساز"
+  },
+  "mastery": {
+    "en": "complete skill or knowledge",
+    "ex": "His mastery of English impressed everyone.",
+    "ps": "مهارت، بشپړ پوهه",
+    "ur": "مہارت، عبور"
+  },
+  "matchless": {
+    "en": "better than all others; without equal",
+    "ex": "Her matchless courage inspired the soldiers.",
+    "ps": "بې‌ساری",
+    "ur": "بے مثال"
+  },
+  "materialistic": {
+    "en": "caring too much about money and possessions",
+    "ex": "A materialistic life rarely brings peace.",
+    "ps": "مادي‌پال",
+    "ur": "مادہ پرست"
+  },
+  "materialize": {
+    "en": "to become real or appear",
+    "ex": "The promised help never materialized.",
+    "ps": "رښتیا کېدل، عملي کېدل",
+    "ur": "حقیقت بننا، ظاہر ہونا"
+  },
+  "maternity": {
+    "en": "the state of being a mother; care around childbirth",
+    "ex": "She is on maternity leave.",
+    "ps": "مورولي، زېږون",
+    "ur": "زچگی، مادریت"
+  },
+  "mathematical": {
+    "en": "connected with mathematics",
+    "ex": "He solved the problem with mathematical precision.",
+    "ps": "ریاضيکي",
+    "ur": "ریاضیاتی"
+  },
+  "mathematician": {
+    "en": "a person who studies mathematics",
+    "ex": "The mathematician proved a famous theorem.",
+    "ps": "ریاضي پوه",
+    "ur": "ریاضی دان"
+  },
+  "matriarch": {
+    "en": "an older woman who leads a family or group",
+    "ex": "The matriarch kept the whole family united.",
+    "ps": "د کورنۍ مشره ښځه",
+    "ur": "خاندان کی بزرگ خاتون سربراہ"
+  },
+  "matriarchy": {
+    "en": "a society ruled by women",
+    "ex": "The tribe is often described as a matriarchy.",
+    "ps": "د ښځو واکمني",
+    "ur": "مادری نظام"
+  },
+  "matrix": {
+    "en": "a structure or set of numbers arranged in rows and columns",
+    "ex": "The data is shown in a matrix.",
+    "ps": "چوکاټ، بنسټیز جوړښت",
+    "ur": "سانچہ، بنیادی ڈھانچہ"
+  },
+  "maturation": {
+    "en": "the process of becoming mature",
+    "ex": "Maturation takes time in both body and mind.",
+    "ps": "پخېدنه، بلوغ",
+    "ur": "پختگی، بلوغت"
+  },
+  "maturity": {
+    "en": "the state of being fully grown or sensible",
+    "ex": "He showed great maturity for his age.",
+    "ps": "پخوالی، بلوغ",
+    "ur": "پختگی، بلوغت"
+  },
+  "mausoleum": {
+    "en": "a large building containing a tomb",
+    "ex": "They visited the ancient mausoleum at sunset.",
+    "ps": "مقبره",
+    "ur": "مقبرہ"
+  },
+  "maverick": {
+    "en": "an independent person who does not follow rules",
+    "ex": "The maverick director changed modern cinema.",
+    "ps": "خپلواک فکر لرونکی",
+    "ur": "آزاد خیال، باغی مزاج"
+  },
+  "mayhem": {
+    "en": "violent confusion and disorder",
+    "ex": "The announcement caused mayhem in the market.",
+    "ps": "ګډوډي، تاوتریخوالی",
+    "ur": "افراتفری، ہنگامہ"
+  },
+  "maze": {
+    "en": "a network of paths that is hard to escape from",
+    "ex": "We got lost in the maze of narrow streets.",
+    "ps": "پېچلې لار، لابیرنت",
+    "ur": "بھول بھلیاں"
+  },
+  "meager": {
+    "en": "small in amount and not enough",
+    "ex": "They survived on a meager income.",
+    "ps": "لږ، کم، ناکافي",
+    "ur": "قلیل، ناکافی"
+  },
+  "meandering": {
+    "en": "moving slowly with many turns, without a clear direction",
+    "ex": "A meandering river crossed the plain.",
+    "ps": "کږه وږه، بې‌هدفه",
+    "ur": "بل کھاتا ہوا"
+  },
+  "meaningful": {
+    "en": "important, useful, or full of meaning",
+    "ex": "Reading can lead to meaningful change.",
+    "ps": "معنادار، مهم",
+    "ur": "بامعنی، اہم"
+  },
+  "meaningless": {
+    "en": "having no meaning or purpose",
+    "ex": "Without trust, promises are meaningless.",
+    "ps": "بې‌معنا",
+    "ur": "بے معنی"
+  },
+  "measured": {
+    "en": "careful and controlled; calculated",
+    "ex": "She replied in a measured tone.",
+    "ps": "محتاط، کنټرول شوی؛ اندازه شوی",
+    "ur": "نپا تلا، محتاط"
+  },
+  "mechanical": {
+    "en": "connected with machines; done without thinking",
+    "ex": "The factory uses mechanical arms.",
+    "ps": "ماشیني، میخانیکي",
+    "ur": "مشینی، میکانیکی"
+  },
+  "meddlesome": {
+    "en": "interfering in other people's affairs",
+    "ex": "A meddlesome neighbour asked too many questions.",
+    "ps": "لاسوهونکی، فضول مداخله کوونکی",
+    "ur": "دخل انداز"
+  },
+  "mediocre": {
+    "en": "not very good; average",
+    "ex": "The film received mediocre reviews.",
+    "ps": "منځنی، عادي",
+    "ur": "اوسط، معمولی"
+  },
+  "mediocrity": {
+    "en": "the state of being average or not very good",
+    "ex": "He refused to accept mediocrity in his work.",
+    "ps": "منځني‌والی، عادي‌والی",
+    "ur": "اوسط درجہ، معمولی پن"
+  },
+  "meditative": {
+    "en": "calm and thoughtful",
+    "ex": "She sat in a meditative silence.",
+    "ps": "فکرمن، ارام",
+    "ur": "مراقباتی، پُرسکون"
+  },
+  "meekly": {
+    "en": "quietly and humbly, without arguing",
+    "ex": "He meekly accepted the decision.",
+    "ps": "په عاجزۍ، چوپ",
+    "ur": "عاجزی سے، خاموشی سے"
+  },
+  "melancholic": {
+    "en": "sad and thoughtful",
+    "ex": "A melancholic song played in the background.",
+    "ps": "غمجن، خپه",
+    "ur": "اداس، افسردہ"
+  },
+  "mellow": {
+    "en": "soft, gentle and pleasant; relaxed",
+    "ex": "His voice became mellow with age.",
+    "ps": "نرم، خوږ، ارام",
+    "ur": "نرم، خوشگوار، پُرسکون"
+  },
+  "melodramatic": {
+    "en": "exaggerated and overly emotional",
+    "ex": "Stop being so melodramatic about a small delay.",
+    "ps": "ډېر احساساتي، مبالغه کوونکی",
+    "ur": "جذباتی، مبالغہ آمیز"
+  },
+  "memorial": {
+    "en": "something built to remember a person or event",
+    "ex": "A memorial was built for the fallen soldiers.",
+    "ps": "یادګار",
+    "ur": "یادگار"
+  },
+  "menacing": {
+    "en": "threatening or frightening",
+    "ex": "Dark clouds gave the sky a menacing look.",
+    "ps": "ګواښونکی، ډاروونکی",
+    "ur": "دھمکی آمیز، خوفناک"
+  },
+  "mendacious": {
+    "en": "lying or dishonest",
+    "ex": "The mendacious official denied everything.",
+    "ps": "دروغجن، بې‌صداقته",
+    "ur": "جھوٹا، بے ایمان"
+  },
+  "mentality": {
+    "en": "a way of thinking",
+    "ex": "A growth mentality helps people learn.",
+    "ps": "ذهنیت، فکر",
+    "ur": "ذہنیت، سوچ"
+  },
+  "mercantile": {
+    "en": "connected with trade and merchants",
+    "ex": "The port was a mercantile centre.",
+    "ps": "سوداګریز",
+    "ur": "تجارتی"
+  },
+  "merciful": {
+    "en": "kind and forgiving",
+    "ex": "The judge was merciful to the young offender.",
+    "ps": "رحمدل، مهربان",
+    "ur": "رحم دل، مہربان"
+  },
+  "meritocracy": {
+    "en": "a system where success depends on ability and effort",
+    "ex": "A true meritocracy rewards hard work.",
+    "ps": "وړتیا‌پاله نظام",
+    "ur": "اہلیت کی بنیاد پر نظام"
+  },
+  "meritorious": {
+    "en": "deserving praise or reward",
+    "ex": "She received an award for meritorious service.",
+    "ps": "د ستاینې وړ",
+    "ur": "قابلِ تعریف"
+  },
+  "merriment": {
+    "en": "happiness and laughter",
+    "ex": "The wedding was full of merriment.",
+    "ps": "خوښي، خندا",
+    "ur": "خوشی، ہنسی مذاق"
+  },
+  "mesmerize": {
+    "en": "to hold someone's attention completely",
+    "ex": "The storyteller mesmerized the children.",
+    "ps": "مسحور کول، پام اړول",
+    "ur": "مسحور کرنا"
+  },
+  "messy": {
+    "en": "untidy or complicated",
+    "ex": "His desk was messy but he knew where everything was.",
+    "ps": "ګډوډ، ناپاک",
+    "ur": "بے ترتیب، گندا"
+  },
+  "metallic": {
+    "en": "like metal in appearance or sound",
+    "ex": "The car has a metallic blue colour.",
+    "ps": "فلزي",
+    "ur": "دھاتی"
+  },
+  "metaphorical": {
+    "en": "using a metaphor; not literal",
+    "ex": "His heart of stone is metaphorical, not real.",
+    "ps": "استعاري، مجازي",
+    "ur": "استعاراتی، مجازی"
+  },
+  "metaphysical": {
+    "en": "connected with existence and reality beyond physics",
+    "ex": "They debated metaphysical questions about the soul.",
+    "ps": "ماوراءالطبیعي، فلسفي",
+    "ur": "مابعد الطبیعیاتی"
+  },
+  "meteor": {
+    "en": "a rock from space that burns in the atmosphere",
+    "ex": "A meteor flashed across the night sky.",
+    "ps": "شهاب، اسماني ډبره",
+    "ur": "شہابِ ثاقب"
+  },
+  "meteoric": {
+    "en": "very fast and successful; like a meteor",
+    "ex": "Her meteoric rise surprised everyone.",
+    "ps": "ډېر چټک او بریالی",
+    "ur": "بہت تیز اور کامیاب"
+  },
+  "methodically": {
+    "en": "in a careful, organized way",
+    "ex": "He methodically checked every page.",
+    "ps": "په منظم او محتاط ډول",
+    "ur": "منظم اور محتاط انداز میں"
+  },
+  "microcosm": {
+    "en": "a small place that represents a larger world",
+    "ex": "The village is a microcosm of the country.",
+    "ps": "کوچنۍ نړۍ، نمونه",
+    "ur": "چھوٹی دنیا، نمونہ"
+  },
+  "microscopic": {
+    "en": "extremely small, seen only with a microscope",
+    "ex": "Microscopic organisms live in water.",
+    "ps": "ډېر کوچنی، مایکروسکوپي",
+    "ur": "خردبینی، بہت چھوٹا"
+  },
+  "microwave": {
+    "en": "an oven that cooks food quickly with waves",
+    "ex": "Heat the soup in the microwave.",
+    "ps": "مایکروویو تنور",
+    "ur": "مائیکروویو اوون"
+  },
+  "middle-class": {
+    "en": "belonging to the social class between rich and poor",
+    "ex": "Many middle-class families value education.",
+    "ps": "منځنۍ طبقه",
+    "ur": "متوسط طبقہ"
+  },
+  "midway": {
+    "en": "halfway through something",
+    "ex": "Midway through the book, the hero changes.",
+    "ps": "په نیمايي کې",
+    "ur": "درمیان میں، آدھے راستے پر"
+  },
+  "midwife": {
+    "en": "a person trained to help women give birth",
+    "ex": "The midwife stayed with her all night.",
+    "ps": "دایه، قابله",
+    "ur": "دائی، قابلہ"
+  },
+  "mighty": {
+    "en": "very strong or powerful",
+    "ex": "The mighty river flooded the fields.",
+    "ps": "ځواکمن، پیاوړی",
+    "ur": "طاقتور، زبردست"
+  },
+  "migraine": {
+    "en": "a severe headache, often with nausea",
+    "ex": "Bright light can trigger a migraine.",
+    "ps": "نیم‌سری درد",
+    "ur": "آدھے سر کا درد، دردِ شقیقہ"
+  },
+  "migrant": {
+    "en": "a person who moves to another place to live or work",
+    "ex": "Migrant workers send money home.",
+    "ps": "کډوال، مهاجر",
+    "ur": "مہاجر، نقل مکانی کرنے والا"
+  },
+  "migratory": {
+    "en": "moving from place to place, especially seasonally",
+    "ex": "Migratory birds return in spring.",
+    "ps": "کډه کوونکی، موسمي",
+    "ur": "ہجرت کرنے والا، موسمی"
+  },
+  "mild": {
+    "en": "gentle, not strong or severe",
+    "ex": "We had mild weather this winter.",
+    "ps": "نرم، معتدل",
+    "ur": "نرم، معتدل"
+  },
+  "milestone": {
+    "en": "an important event or achievement",
+    "ex": "Graduation was a milestone in her life.",
+    "ps": "مهم پړاو، لاسته راوړنه",
+    "ur": "سنگِ میل، اہم مرحلہ"
+  },
+  "milieu": {
+    "en": "the social environment in which someone lives",
+    "ex": "He grew up in an artistic milieu.",
+    "ps": "ټولنیز چاپېریال",
+    "ur": "سماجی ماحول"
+  },
+  "militarism": {
+    "en": "belief in strong military power",
+    "ex": "Militarism shaped the country's politics.",
+    "ps": "پوځ‌پالنه",
+    "ur": "عسکریت پسندی"
+  },
+  "militaristic": {
+    "en": "favouring military power and discipline",
+    "ex": "The regime became increasingly militaristic.",
+    "ps": "پوځي‌پال",
+    "ur": "عسکریت پسند"
+  },
+  "millennial": {
+    "en": "a person born around 1981-1996; lasting a thousand years",
+    "ex": "Many millennial readers prefer e-books.",
+    "ps": "د زریزې نسل",
+    "ur": "ہزار سالہ نسل کا فرد"
+  },
+  "mimicry": {
+    "en": "copying the sounds or behaviour of others",
+    "ex": "The parrot is famous for mimicry.",
+    "ps": "تقلید، نقل",
+    "ur": "نقل، تقلید"
+  },
+  "mindful": {
+    "en": "aware and careful about something",
+    "ex": "Be mindful of other people's feelings.",
+    "ps": "پام لرونکی، هوښیار",
+    "ur": "خیال رکھنے والا، آگاہ"
+  },
+  "mindfulness": {
+    "en": "paying calm attention to the present moment",
+    "ex": "Mindfulness can reduce stress.",
+    "ps": "ذهني حضور، پام",
+    "ur": "ذہنی حاضری، توجہ"
+  },
+  "mindless": {
+    "en": "done without thought or care",
+    "ex": "Mindless scrolling wastes hours.",
+    "ps": "بې‌فکره، بې‌پامه",
+    "ur": "بے سوچے سمجھے"
+  },
+  "mindset": {
+    "en": "a fixed way of thinking",
+    "ex": "A positive mindset helps you persist.",
+    "ps": "ذهنیت، فکر",
+    "ur": "ذہنیت، سوچ کا انداز"
+  },
+  "miniature": {
+    "en": "very small, like a tiny copy",
+    "ex": "She collects miniature houses.",
+    "ps": "کوچنی، وړوکی نمونه",
+    "ur": "چھوٹا، مختصر نمونہ"
+  },
+  "minimalism": {
+    "en": "a style using only simple, essential elements",
+    "ex": "Minimalism influenced modern architecture.",
+    "ps": "لږ‌پالنه، ساده‌ګي",
+    "ur": "سادگی پسندی، کم از کم انداز"
+  },
+  "minimalist": {
+    "en": "using very few elements; a follower of minimalism",
+    "ex": "The room has a minimalist design.",
+    "ps": "ساده، لږ‌پال",
+    "ur": "سادہ، کم از کم پسند"
+  },
+  "minuscule": {
+    "en": "extremely small",
+    "ex": "The difference was minuscule.",
+    "ps": "ډېر کوچنی",
+    "ur": "بہت چھوٹا"
+  },
+  "miraculous": {
+    "en": "wonderful and seeming impossible",
+    "ex": "He made a miraculous recovery.",
+    "ps": "معجزانه، حیرانوونکی",
+    "ur": "معجزانہ، حیرت انگیز"
+  },
+  "mirage": {
+    "en": "an illusion, especially water seen in a desert",
+    "ex": "The lake in the desert was only a mirage.",
+    "ps": "سراب",
+    "ur": "سراب"
+  },
+  "mirthful": {
+    "en": "full of happiness and laughter",
+    "ex": "Mirthful voices filled the hall.",
+    "ps": "خوښ، خندونکی",
+    "ur": "خوش، ہنسنے والا"
+  },
+  "misadventure": {
+    "en": "an unlucky or unfortunate event",
+    "ex": "Their journey ended in misadventure.",
+    "ps": "بدبخته پېښه",
+    "ur": "بدقسمتی کا واقعہ"
+  },
+  "misanthropic": {
+    "en": "disliking or distrusting people",
+    "ex": "The misanthropic hermit avoided the village.",
+    "ps": "انسان‌بدګڼونکی",
+    "ur": "انسان بیزار"
+  },
+  "misbehave": {
+    "en": "to behave badly",
+    "ex": "Children sometimes misbehave when tired.",
+    "ps": "بد چلند کول",
+    "ur": "بدتمیزی کرنا"
+  },
+  "miscalculate": {
+    "en": "to calculate or judge wrongly",
+    "ex": "They miscalculated the cost of the project.",
+    "ps": "غلط حساب کول",
+    "ur": "غلط حساب لگانا"
+  },
+  "miscarriage": {
+    "en": "loss of a baby before birth; failure of justice",
+    "ex": "She suffered a miscarriage last year.",
+    "ps": "سقط، ماشوم له لاسه ورکول",
+    "ur": "اسقاطِ حمل"
+  },
+  "miscellaneous": {
+    "en": "of various kinds, mixed together",
+    "ex": "The box contains miscellaneous items.",
+    "ps": "ډول ډول، ګډ",
+    "ur": "متنوع، متفرق"
+  },
+  "misconception": {
+    "en": "a wrong idea or belief",
+    "ex": "It is a misconception that money always brings happiness.",
+    "ps": "غلط فکر، ناسم باور",
+    "ur": "غلط فہمی، غلط تصور"
+  },
+  "misconduct": {
+    "en": "bad or dishonest behaviour",
+    "ex": "The officer was punished for misconduct.",
+    "ps": "بد چلند، ناسم عمل",
+    "ur": "بدسلوکی، بدعنوانی"
+  },
+  "misconstrue": {
+    "en": "to understand something wrongly",
+    "ex": "Do not misconstrue my silence as agreement.",
+    "ps": "غلط پوهېدل",
+    "ur": "غلط سمجھنا"
+  },
+  "misdeed": {
+    "en": "a bad or illegal action",
+    "ex": "He was ashamed of his past misdeeds.",
+    "ps": "بد عمل، ګناه",
+    "ur": "برا عمل، گناہ"
+  },
+  "misdemeanor": {
+    "en": "a minor crime or wrongdoing",
+    "ex": "He was charged with a misdemeanor.",
+    "ps": "کوچنی جرم",
+    "ur": "معمولی جرم"
+  },
+  "miser": {
+    "en": "a person who hoards money and spends little",
+    "ex": "The miser hid his gold under the floor.",
+    "ps": "بخیل، کنجوس",
+    "ur": "کنجوس، بخیل"
+  },
+  "miserably": {
+    "en": "in a very unhappy or poor way",
+    "ex": "The plan failed miserably.",
+    "ps": "په ډېر بد ډول",
+    "ur": "بہت بری طرح"
+  },
+  "misfit": {
+    "en": "a person who does not fit in with others",
+    "ex": "At school he felt like a misfit.",
+    "ps": "ناجوړ، بې‌ځایه کس",
+    "ur": "بے جوڑ، الگ تھلگ شخص"
+  },
+  "mishap": {
+    "en": "a small unlucky accident",
+    "ex": "Apart from a minor mishap, the trip went well.",
+    "ps": "کوچنۍ بدبخته پېښه",
+    "ur": "چھوٹا حادثہ، بدقسمتی"
+  },
+  "misinterpretation": {
+    "en": "understanding something in the wrong way",
+    "ex": "The conflict began with a misinterpretation.",
+    "ps": "غلط تعبیر",
+    "ur": "غلط تشریح"
+  },
+  "misjudgment": {
+    "en": "a wrong opinion or decision",
+    "ex": "His misjudgment cost the company dearly.",
+    "ps": "غلط قضاوت",
+    "ur": "غلط فیصلہ"
+  },
+  "misled": {
+    "en": "given wrong information or a false impression",
+    "ex": "Voters felt misled by the promise.",
+    "ps": "ګمراه شوی",
+    "ur": "گمراہ کیا گیا"
+  },
+  "mismanagement": {
+    "en": "bad management",
+    "ex": "Mismanagement led to heavy losses.",
+    "ps": "ناسم مدیریت",
+    "ur": "بدانتظامی"
+  },
+  "mismatch": {
+    "en": "things that do not match or suit each other",
+    "ex": "There is a mismatch between skills and jobs.",
+    "ps": "نه برابرېدنه، ناجوړتیا",
+    "ur": "عدم مطابقت"
+  },
+  "misogyny": {
+    "en": "hatred or prejudice against women",
+    "ex": "The novel exposes misogyny in society.",
+    "ps": "ښځه‌بدګڼنه",
+    "ur": "عورت دشمنی"
+  },
+  "misplaced": {
+    "en": "lost or put in the wrong place; wrongly directed",
+    "ex": "His trust was misplaced.",
+    "ps": "ورک شوی؛ ناسم ځای کې",
+    "ur": "کھویا ہوا؛ غلط جگہ پر"
+  },
+  "misprint": {
+    "en": "a printing mistake",
+    "ex": "A misprint changed the date in the book.",
+    "ps": "د چاپ تېروتنه",
+    "ur": "چھپائی کی غلطی"
+  },
+  "misquote": {
+    "en": "to quote someone incorrectly",
+    "ex": "Newspapers sometimes misquote politicians.",
+    "ps": "غلط نقل کول",
+    "ur": "غلط نقل کرنا"
+  },
+  "misread": {
+    "en": "to read or understand wrongly",
+    "ex": "I misread the sign and took the wrong road.",
+    "ps": "غلط لوستل، غلط پوهېدل",
+    "ur": "غلط پڑھنا، غلط سمجھنا"
+  },
+  "misrepresent": {
+    "en": "to give a false account of something",
+    "ex": "The report misrepresents our views.",
+    "ps": "غلط ښودل، تحریف کول",
+    "ur": "غلط پیش کرنا، تحریف کرنا"
+  },
+  "misrepresentation": {
+    "en": "a false or misleading account",
+    "ex": "The advertisement was a misrepresentation.",
+    "ps": "غلط ښودنه، تحریف",
+    "ur": "غلط بیانی، تحریف"
+  },
+  "misshapen": {
+    "en": "having an ugly or abnormal shape",
+    "ex": "A misshapen tree stood by the road.",
+    "ps": "بې‌شکله، کږ",
+    "ur": "بدشکل، ٹیڑھا"
+  },
+  "missile": {
+    "en": "a weapon that is fired or thrown; a rocket weapon",
+    "ex": "The missile was launched at dawn.",
+    "ps": "توغندی",
+    "ur": "میزائل"
+  },
+  "missing": {
+    "en": "not present or not found",
+    "ex": "One page is missing from the book.",
+    "ps": "ورک، نشته",
+    "ur": "غائب، لاپتہ"
+  },
+  "missive": {
+    "en": "a formal letter",
+    "ex": "He received a missive from the king.",
+    "ps": "رسمي لیک",
+    "ur": "رسمی خط"
+  },
+  "misspell": {
+    "en": "to spell a word wrongly",
+    "ex": "Many people misspell his name.",
+    "ps": "غلط املا لیکل",
+    "ur": "غلط ہجے لکھنا"
+  },
+  "misstep": {
+    "en": "a mistake or wrong step",
+    "ex": "One misstep can ruin a negotiation.",
+    "ps": "غلط ګام، تېروتنه",
+    "ur": "غلط قدم، غلطی"
+  },
+  "mistakenly": {
+    "en": "wrongly, by mistake",
+    "ex": "She mistakenly thought he was angry.",
+    "ps": "په تېروتنې سره",
+    "ur": "غلطی سے"
+  },
+  "mistreat": {
+    "en": "to treat badly or cruelly",
+    "ex": "Never mistreat animals.",
+    "ps": "ناوړه چلند کول",
+    "ur": "بدسلوکی کرنا"
+  },
+  "mistreatment": {
+    "en": "bad or cruel treatment",
+    "ex": "Workers protested against mistreatment.",
+    "ps": "ناوړه چلند",
+    "ur": "بدسلوکی"
+  },
+  "mistrustful": {
+    "en": "not trusting; suspicious",
+    "ex": "He is mistrustful of strangers.",
+    "ps": "بې‌باوره، شکمن",
+    "ur": "بدگمان، بے اعتماد"
+  },
+  "misunderstand": {
+    "en": "to understand wrongly",
+    "ex": "I think you misunderstand my point.",
+    "ps": "غلط پوهېدل",
+    "ur": "غلط سمجھنا"
+  },
+  "misunderstood": {
+    "en": "not understood correctly",
+    "ex": "She felt misunderstood by her family.",
+    "ps": "غلط پوه شوی",
+    "ur": "غلط سمجھا گیا"
+  },
+  "misuse": {
+    "en": "wrong or harmful use",
+    "ex": "Misuse of power harms democracy.",
+    "ps": "ناوړه کارونه",
+    "ur": "غلط استعمال"
+  },
+  "mitigation": {
+    "en": "reducing the harm or seriousness of something",
+    "ex": "Climate mitigation requires global action.",
+    "ps": "کمونه، راکمول",
+    "ur": "کمی، تخفیف"
+  },
+  "mixed": {
+    "en": "combined from different things; varied",
+    "ex": "The book received mixed reviews.",
+    "ps": "ګډ، مخلوط",
+    "ur": "ملا جلا، مخلوط"
+  },
+  "moat": {
+    "en": "a deep ditch around a castle, often filled with water",
+    "ex": "A moat protected the castle.",
+    "ps": "خندق، کندې",
+    "ur": "خندق"
+  },
+  "mobilization": {
+    "en": "organizing people or resources for action",
+    "ex": "The mobilization of volunteers saved many lives.",
+    "ps": "راټولونه، بسیج",
+    "ur": "متحرک کرنا، بسیج"
+  },
+  "mockery": {
+    "en": "making fun of someone; a ridiculous imitation",
+    "ex": "The trial was a mockery of justice.",
+    "ps": "ملنډې، مسخره",
+    "ur": "مذاق اڑانا، تمسخر"
+  },
+  "modestly": {
+    "en": "in a humble or moderate way",
+    "ex": "She modestly declined the praise.",
+    "ps": "په عاجزۍ، په لږ ډول",
+    "ur": "عاجزی سے، معمولی طور پر"
+  },
+  "modesty": {
+    "en": "humility; not showing off",
+    "ex": "His modesty won him respect.",
+    "ps": "عاجزي، حیا",
+    "ur": "عاجزی، حیا"
+  },
+  "modification": {
+    "en": "a change made to something",
+    "ex": "The plan needs a small modification.",
+    "ps": "بدلون، اصلاح",
+    "ur": "تبدیلی، ترمیم"
+  },
+  "modular": {
+    "en": "made of separate parts that can be combined",
+    "ex": "Modular furniture fits small rooms.",
+    "ps": "برخې برخې جوړ",
+    "ur": "حصوں پر مشتمل"
+  },
+  "moisten": {
+    "en": "to make slightly wet",
+    "ex": "Moisten the soil before planting.",
+    "ps": "لندول، نم کول",
+    "ur": "نمی دینا، گیلا کرنا"
+  },
+  "moldy": {
+    "en": "covered with mold; stale",
+    "ex": "Throw away the moldy bread.",
+    "ps": "پوپنک وهلی",
+    "ur": "پھپھوندی لگا ہوا"
+  },
+  "molten": {
+    "en": "melted by heat, especially metal or rock",
+    "ex": "Molten lava flowed down the mountain.",
+    "ps": "ویلي شوی",
+    "ur": "پگھلا ہوا"
+  },
+  "momentary": {
+    "en": "lasting for a very short time",
+    "ex": "There was a momentary silence.",
+    "ps": "لنډمهاله، شېبه‌یي",
+    "ur": "لمحاتی، عارضی"
+  },
+  "momentous": {
+    "en": "very important",
+    "ex": "Signing the treaty was a momentous event.",
+    "ps": "ډېر مهم",
+    "ur": "نہایت اہم"
+  },
+  "monastic": {
+    "en": "connected with monks or a monastery",
+    "ex": "He lived a quiet monastic life.",
+    "ps": "راهبانه، خانقاهي",
+    "ur": "راہبانہ، خانقاہی"
+  },
+  "monetize": {
+    "en": "to make money from something",
+    "ex": "Creators monetize their videos online.",
+    "ps": "پیسې ترې ګټل",
+    "ur": "آمدنی کا ذریعہ بنانا"
+  },
+  "moneylender": {
+    "en": "a person who lends money, often at high interest",
+    "ex": "The farmer borrowed from a moneylender.",
+    "ps": "پور ورکوونکی، سودخور",
+    "ur": "ساہوکار، سود خور"
+  },
+  "mongrel": {
+    "en": "a dog of mixed breed; mixed origin",
+    "ex": "Their mongrel dog is loyal and clever.",
+    "ps": "ګډ نسل سپی",
+    "ur": "مخلوط نسل کا کتا"
+  },
+  "monogamy": {
+    "en": "marriage to only one person at a time",
+    "ex": "Monogamy is the norm in many societies.",
+    "ps": "یوازې یوې ښځې/مېړه سره واده",
+    "ur": "ایک ہی شریکِ حیات کا اصول"
+  },
+  "monolith": {
+    "en": "a large single stone; a huge uniform organization",
+    "ex": "The party became a monolith.",
+    "ps": "لویه یوټوټه ډبره؛ لوی یووالی",
+    "ur": "بڑا یک سنگ؛ بڑی یکساں تنظیم"
+  },
+  "monopolize": {
+    "en": "to control something completely",
+    "ex": "One company should not monopolize the market.",
+    "ps": "انحصار کول",
+    "ur": "اجارہ داری قائم کرنا"
+  },
+  "monotonous": {
+    "en": "boring because always the same",
+    "ex": "The monotonous work tired him.",
+    "ps": "یوډوله، ستړی کوونکی",
+    "ur": "یکساں، اکتا دینے والا"
+  },
+  "monotony": {
+    "en": "boring sameness",
+    "ex": "Music broke the monotony of the journey.",
+    "ps": "یوډولتوب، ستړیا",
+    "ur": "یکسانیت، اکتاہٹ"
+  },
+  "monstrous": {
+    "en": "horrible, cruel, or extremely large",
+    "ex": "It was a monstrous crime.",
+    "ps": "وحشي، ډېر بد",
+    "ur": "بھیانک، ظالمانہ"
+  },
+  "monumental": {
+    "en": "very important or very large",
+    "ex": "Writing the book was a monumental achievement.",
+    "ps": "ډېر مهم، لوی",
+    "ur": "عظیم، نہایت اہم"
+  },
+  "moonlight": {
+    "en": "the light of the moon",
+    "ex": "They walked home in the moonlight.",
+    "ps": "د سپوږمۍ رڼا",
+    "ur": "چاندنی"
+  },
+  "moonlit": {
+    "en": "lit by the moon",
+    "ex": "The moonlit lake looked silver.",
+    "ps": "سپوږمۍ روښانه کړی",
+    "ur": "چاندنی سے روشن"
+  },
+  "morality": {
+    "en": "principles of right and wrong behaviour",
+    "ex": "The story questions the morality of war.",
+    "ps": "اخلاق",
+    "ur": "اخلاقیات"
+  },
+  "moratorium": {
+    "en": "a temporary stopping of an activity",
+    "ex": "They declared a moratorium on executions.",
+    "ps": "لنډمهاله بندېز",
+    "ur": "عارضی پابندی، التوا"
+  },
+  "morbid": {
+    "en": "interested in death or unpleasant things; diseased",
+    "ex": "He has a morbid fear of illness.",
+    "ps": "مرګ ته لېوال؛ ناروغ",
+    "ur": "موت سے دلچسپی رکھنے والا؛ بیمار"
+  },
+  "mordant": {
+    "en": "sharply critical or humorous",
+    "ex": "Her mordant wit made everyone laugh.",
+    "ps": "تیز، نیوکه کوونکی",
+    "ur": "تیز، طنزیہ"
+  },
+  "moribund": {
+    "en": "dying or coming to an end",
+    "ex": "The moribund industry needs reform.",
+    "ps": "مړ کېدونکی، ختمېدونکی",
+    "ur": "مرتا ہوا، ختم ہوتا ہوا"
+  },
+  "morphology": {
+    "en": "the study of forms, especially of words or organisms",
+    "ex": "Morphology helps explain word structure.",
+    "ps": "بڼه‌پوهنه",
+    "ur": "صرف، ساخت کا مطالعہ"
+  },
+  "mortally": {
+    "en": "in a way that causes death; extremely",
+    "ex": "The soldier was mortally wounded.",
+    "ps": "وژونکي ډول",
+    "ur": "جان لیوا طور پر"
+  },
+  "mortar": {
+    "en": "a mixture for building; a weapon that fires shells",
+    "ex": "Workers mixed mortar for the wall.",
+    "ps": "ګل، مساله؛ هاوان",
+    "ur": "گارا؛ مارٹر"
+  },
+  "mortification": {
+    "en": "great embarrassment or shame",
+    "ex": "To her mortification, she forgot his name.",
+    "ps": "شرم، خجالت",
+    "ur": "شرمندگی، خجالت"
+  },
+  "mortify": {
+    "en": "to embarrass greatly",
+    "ex": "He was mortified by his mistake.",
+    "ps": "شرمول، خجالت کول",
+    "ur": "شرمندہ کرنا"
+  },
+  "mortuary": {
+    "en": "a place where dead bodies are kept",
+    "ex": "The body was taken to the mortuary.",
+    "ps": "مړه‌خونه",
+    "ur": "مردہ خانہ"
+  },
+  "mosque": {
+    "en": "a Muslim place of worship",
+    "ex": "The mosque was built centuries ago.",
+    "ps": "جومات",
+    "ur": "مسجد"
+  },
+  "mossy": {
+    "en": "covered with moss",
+    "ex": "Mossy stones lined the stream.",
+    "ps": "خزه لرونکی",
+    "ur": "کائی سے ڈھکا ہوا"
+  },
+  "moth": {
+    "en": "an insect similar to a butterfly, active at night",
+    "ex": "A moth flew around the lamp.",
+    "ps": "پتنګ",
+    "ur": "پروانہ، پتنگا"
+  },
+  "motherhood": {
+    "en": "the state of being a mother",
+    "ex": "Motherhood changed her priorities.",
+    "ps": "مورولي",
+    "ur": "مادریت، ماں ہونا"
+  },
+  "motherland": {
+    "en": "the country where a person was born",
+    "ex": "He longed to return to his motherland.",
+    "ps": "مورنی ټاټوبی، وطن",
+    "ur": "وطن، مادرِ وطن"
+  },
+  "motherly": {
+    "en": "kind and caring like a mother",
+    "ex": "She gave him a motherly hug.",
+    "ps": "مورانه، مهربانه",
+    "ur": "مادرانہ، مہربان"
+  },
+  "motionless": {
+    "en": "not moving",
+    "ex": "The cat sat motionless, watching the bird.",
+    "ps": "بې‌حرکته",
+    "ur": "بے حرکت"
+  },
+  "motivational": {
+    "en": "giving encouragement to achieve something",
+    "ex": "He read a motivational book every morning.",
+    "ps": "هڅوونکی",
+    "ur": "حوصلہ افزائی کرنے والا"
+  },
+  "motto": {
+    "en": "a short phrase expressing a belief or aim",
+    "ex": "The school motto is 'Learn and Serve'.",
+    "ps": "شعار",
+    "ur": "نعرہ، مقولہ"
+  },
+  "mount": {
+    "en": "to climb or get on; to increase",
+    "ex": "Tension began to mount before the election.",
+    "ps": "ختل، سپرېدل؛ زیاتېدل",
+    "ur": "چڑھنا، سوار ہونا؛ بڑھنا"
+  },
+  "mountaineer": {
+    "en": "a person who climbs mountains",
+    "ex": "The mountaineer reached the summit at dawn.",
+    "ps": "غره ختونکی",
+    "ur": "کوہ پیما"
+  },
+  "mountainous": {
+    "en": "having many mountains; huge",
+    "ex": "Afghanistan is a mountainous country.",
+    "ps": "غرنی",
+    "ur": "پہاڑی"
+  },
+  "mourn": {
+    "en": "to feel or show sadness for a death or loss",
+    "ex": "The nation mourned its leader.",
+    "ps": "غم کول، ویر کول",
+    "ur": "سوگ منانا، غم کرنا"
+  },
+  "mournful": {
+    "en": "sad, especially because of a loss",
+    "ex": "A mournful song echoed in the valley.",
+    "ps": "غمجن",
+    "ur": "غمگین، سوگوار"
+  },
+  "mouth": {
+    "en": "the opening in the face used for eating and speaking",
+    "ex": "Open your mouth and say 'ah'.",
+    "ps": "خوله",
+    "ur": "منہ"
+  },
+  "movable": {
+    "en": "able to be moved",
+    "ex": "The shelf is movable, so we can rearrange the room.",
+    "ps": "د خوځېدو وړ",
+    "ur": "قابلِ حرکت، منقولہ"
+  },
+  "movie": {
+    "en": "a film shown in a cinema or on a screen",
+    "ex": "We watched a movie about Afghan history.",
+    "ps": "فلم",
+    "ur": "فلم"
+  },
+  "moving": {
+    "en": "causing strong emotion; in motion",
+    "ex": "It was a moving speech about forgiveness.",
+    "ps": "احساساتي؛ خوځېدونکی",
+    "ur": "جذباتی؛ حرکت کرتا ہوا"
+  },
+  "muddle": {
+    "en": "a confused state or mixture",
+    "ex": "His notes were in a muddle.",
+    "ps": "ګډوډي",
+    "ur": "گڑبڑ، الجھن"
+  },
+  "muddy": {
+    "en": "covered with mud; unclear",
+    "ex": "His boots were muddy after the rain.",
+    "ps": "خټین، ګډوډ",
+    "ur": "کیچڑ بھرا، گدلا"
+  },
+  "muffle": {
+    "en": "to make a sound quieter",
+    "ex": "Snow muffled the sounds of the city.",
+    "ps": "غږ کمول، پټول",
+    "ur": "آواز دبانا"
+  },
+  "muffled": {
+    "en": "quiet and unclear, as if covered",
+    "ex": "We heard muffled voices behind the door.",
+    "ps": "ټیټ او ناسم اورېدونکی",
+    "ur": "دبی ہوئی، غیر واضح"
+  },
+  "multilateral": {
+    "en": "involving several countries or groups",
+    "ex": "They signed a multilateral trade agreement.",
+    "ps": "څو اړخیز",
+    "ur": "کثیر فریقی"
+  },
+  "multilingual": {
+    "en": "speaking or using several languages",
+    "ex": "Kabul is a multilingual city.",
+    "ps": "څو ژبې ویونکی",
+    "ur": "کثیر اللسان"
+  },
+  "multimedia": {
+    "en": "using text, images, sound and video together",
+    "ex": "The lesson uses multimedia to teach science.",
+    "ps": "څو رسنۍ",
+    "ur": "ملٹی میڈیا"
+  },
+  "multiplication": {
+    "en": "the process of multiplying numbers; increase",
+    "ex": "Children learn multiplication at school.",
+    "ps": "ضرب، زیاتېدنه",
+    "ur": "ضرب، افزائش"
+  },
+  "multiplicity": {
+    "en": "a large number or variety",
+    "ex": "A multiplicity of opinions filled the debate.",
+    "ps": "ګڼ شمېر، ډول ډول",
+    "ur": "کثرت، تنوع"
+  },
+  "mummy": {
+    "en": "a dead body preserved in ancient Egypt; mother (informal)",
+    "ex": "The museum displays an Egyptian mummy.",
+    "ps": "مومیايي شوی مړی؛ مور",
+    "ur": "ممی؛ ماں"
+  },
+  "munitions": {
+    "en": "weapons and ammunition",
+    "ex": "The army stored munitions in the depot.",
+    "ps": "وسلې او مهمات",
+    "ur": "اسلحہ اور گولہ بارود"
+  },
+  "murderer": {
+    "en": "a person who kills someone unlawfully",
+    "ex": "The murderer was sentenced to life in prison.",
+    "ps": "وژونکی، قاتل",
+    "ur": "قاتل"
+  },
+  "murderous": {
+    "en": "intending to kill; very violent",
+    "ex": "He gave her a murderous look.",
+    "ps": "وژونکی، خطرناک",
+    "ur": "قاتلانہ، خطرناک"
+  },
+  "murky": {
+    "en": "dark, dirty or unclear",
+    "ex": "Fish hid in the murky water.",
+    "ps": "تور، ناپاک، ناسم",
+    "ur": "گدلا، تاریک، غیر واضح"
+  },
+  "muse": {
+    "en": "to think deeply; a source of artistic inspiration",
+    "ex": "She mused over the meaning of the poem.",
+    "ps": "ژور فکر کول؛ الهام",
+    "ur": "گہری سوچ؛ الہام"
+  },
+  "musical": {
+    "en": "connected with music; a play with songs",
+    "ex": "He has great musical talent.",
+    "ps": "موسیقي اړوند",
+    "ur": "موسیقی سے متعلق"
+  },
+  "musing": {
+    "en": "deep thought or reflection",
+    "ex": "His musings were published as essays.",
+    "ps": "ژور فکرونه",
+    "ur": "گہری سوچیں"
+  },
+  "muster": {
+    "en": "to gather courage, strength or people",
+    "ex": "He mustered the courage to speak.",
+    "ps": "راټولول، زړه کول",
+    "ur": "جمع کرنا، ہمت جٹانا"
+  },
+  "musty": {
+    "en": "smelling old and damp",
+    "ex": "The musty room had not been opened for years.",
+    "ps": "زوړ بوی لرونکی، نمجن",
+    "ur": "باسی بو والا، نم دار"
+  },
+  "mutable": {
+    "en": "able to change",
+    "ex": "Human nature is mutable.",
+    "ps": "بدلېدونکی",
+    "ur": "قابلِ تبدیلی"
+  },
+  "mutate": {
+    "en": "to change in form or genetic structure",
+    "ex": "Viruses can mutate quickly.",
+    "ps": "بدلېدل، بڼه بدلول",
+    "ur": "تبدیل ہونا، شکل بدلنا"
+  },
+  "mute": {
+    "en": "unable or unwilling to speak; silent",
+    "ex": "He remained mute throughout the meeting.",
+    "ps": "ګونګ، چوپ",
+    "ur": "گونگا، خاموش"
+  },
+  "mutilate": {
+    "en": "to damage or cut severely",
+    "ex": "War can mutilate both body and mind.",
+    "ps": "سخت زیان رسول، پرې کول",
+    "ur": "شدید زخمی کرنا، کاٹنا"
+  },
+  "mutinous": {
+    "en": "rebelling against authority",
+    "ex": "Mutinous sailors seized the ship.",
+    "ps": "باغي، سرکش",
+    "ur": "باغی، سرکش"
+  },
+  "mutually": {
+    "en": "in a way shared by both sides",
+    "ex": "They mutually agreed to end the dispute.",
+    "ps": "په دوه اړخیز ډول",
+    "ur": "باہمی طور پر"
+  },
+  "muzzle": {
+    "en": "the nose and mouth of an animal; to silence",
+    "ex": "The dog wore a muzzle in public.",
+    "ps": "خوله بند؛ چوپ کول",
+    "ur": "منہ بند؛ خاموش کرنا"
+  },
+  "myriad": {
+    "en": "a very large number",
+    "ex": "A myriad of stars filled the sky.",
+    "ps": "بې‌شمېره، ډېر زیات",
+    "ur": "بے شمار"
+  },
+  "mystic": {
+    "en": "a person seeking spiritual truth; mysterious",
+    "ex": "The mystic wrote poems about divine love.",
+    "ps": "صوفي، عارف",
+    "ur": "صوفی، عارف"
+  },
+  "mystical": {
+    "en": "connected with mystery or spiritual experience",
+    "ex": "The place has a mystical atmosphere.",
+    "ps": "روحاني، اسراري",
+    "ur": "روحانی، پراسرار"
+  },
+  "mysticism": {
+    "en": "belief in spiritual experience beyond reason",
+    "ex": "Sufi poetry is rich in mysticism.",
+    "ps": "تصوف، عرفان",
+    "ur": "تصوف، عرفان"
+  },
+  "mystify": {
+    "en": "to confuse or puzzle someone",
+    "ex": "His sudden departure mystified everyone.",
+    "ps": "حیرانول، ګډوډول",
+    "ur": "حیران کرنا، الجھانا"
+  },
+  "mythical": {
+    "en": "existing in myths, not real",
+    "ex": "Dragons are mythical creatures.",
+    "ps": "افسانوي، اسطوره‌یي",
+    "ur": "افسانوی، دیومالائی"
+  },
+  "nameless": {
+    "en": "without a name; not named",
+    "ex": "A nameless fear gripped him.",
+    "ps": "بې‌نومه",
+    "ur": "بے نام"
+  },
+  "narrow-minded": {
+    "en": "unwilling to accept new or different ideas",
+    "ex": "Narrow-minded people fear change.",
+    "ps": "تنګ‌نظره",
+    "ur": "تنگ نظر"
+  },
+  "nationwide": {
+    "en": "across the whole country",
+    "ex": "The campaign went nationwide.",
+    "ps": "په ټول هېواد کې",
+    "ur": "ملک گیر"
+  },
+  "naturalism": {
+    "en": "realistic representation of nature in art or literature",
+    "ex": "Naturalism shaped the novel's harsh realism.",
+    "ps": "طبیعت‌پالنه، واقعیت‌پالنه",
+    "ur": "فطرت پسندی، حقیقت نگاری"
+  },
+  "naturalist": {
+    "en": "a person who studies nature",
+    "ex": "The naturalist recorded every bird in the valley.",
+    "ps": "طبیعت پوه",
+    "ur": "ماہرِ فطرت"
+  },
+  "nauseating": {
+    "en": "causing a feeling of sickness or disgust",
+    "ex": "The nauseating smell filled the room.",
+    "ps": "زړه بدوونکی",
+    "ur": "متلی پیدا کرنے والا، ناگوار"
+  },
+  "navigation": {
+    "en": "finding the way, especially for ships or aircraft",
+    "ex": "Navigation was difficult in the fog.",
+    "ps": "لار موندنه، بېړۍ چلونه",
+    "ur": "رہنمائی، جہاز رانی"
+  },
+  "navigator": {
+    "en": "a person who finds the way for a ship or aircraft",
+    "ex": "The navigator plotted the course carefully.",
+    "ps": "لارښود، ملاح",
+    "ur": "رہنما، ملاح"
+  },
+  "necessarily": {
+    "en": "as a necessary result; inevitably",
+    "ex": "Wealth does not necessarily bring happiness.",
+    "ps": "ضرور، حتماً",
+    "ur": "ضروری طور پر، لازمی"
+  },
+  "negation": {
+    "en": "denial; the opposite of something",
+    "ex": "His silence was a negation of the charge.",
+    "ps": "انکار، نفي",
+    "ur": "انکار، نفی"
+  },
+  "neglectful": {
+    "en": "not giving enough care or attention",
+    "ex": "Neglectful parents harm their children.",
+    "ps": "غافل، بې‌پامه",
+    "ur": "غافل، لاپروا"
+  },
+  "negligent": {
+    "en": "failing to take proper care",
+    "ex": "The negligent driver caused the accident.",
+    "ps": "غافل، بې‌احتیاطه",
+    "ur": "غافل، لاپروا"
+  },
+  "negotiable": {
+    "en": "open to discussion or change",
+    "ex": "The price is negotiable.",
+    "ps": "د خبرو وړ، بدلېدونکی",
+    "ur": "قابلِ گفت و شنید"
+  },
+  "neighbourhood": {
+    "en": "an area of a town and the people living there",
+    "ex": "She grew up in a quiet neighbourhood.",
+    "ps": "ګاونډ، سیمه",
+    "ur": "محلہ، علاقہ"
+  },
+  "neighbouring": {
+    "en": "nearby; next to",
+    "ex": "Neighbouring villages shared the water.",
+    "ps": "ګاونډی، نږدې",
+    "ur": "پڑوسی، قریبی"
+  },
+  "neoclassical": {
+    "en": "reviving classical Greek or Roman style",
+    "ex": "The building has neoclassical columns.",
+    "ps": "نوی کلاسیکي",
+    "ur": "نو کلاسیکی"
+  },
+  "neocolonial": {
+    "en": "using economic or political power to control former colonies",
+    "ex": "Critics called the policy neocolonial.",
+    "ps": "نوی استعماري",
+    "ur": "نو آبادیاتی"
+  },
+  "neolithic": {
+    "en": "relating to the later Stone Age",
+    "ex": "Neolithic farmers first grew wheat.",
+    "ps": "نوي ډبرې دور",
+    "ur": "نیا سنگی دور"
+  },
+  "nervousness": {
+    "en": "anxiety or worry",
+    "ex": "His nervousness showed in his shaking hands.",
+    "ps": "اندېښنه، وېره",
+    "ur": "گھبراہٹ، اضطراب"
+  },
+  "nestle": {
+    "en": "to settle comfortably in a sheltered place",
+    "ex": "The village nestles between two mountains.",
+    "ps": "په ارام ځای کې اوسېدل",
+    "ur": "آرام سے بسنا، چھپا ہونا"
+  },
+  "networking": {
+    "en": "building professional or social connections",
+    "ex": "Networking helped her find a job.",
+    "ps": "اړیکې جوړونه",
+    "ur": "رابطے بنانا"
+  },
+  "neurology": {
+    "en": "the study of the nervous system",
+    "ex": "Neurology explains how the brain controls movement.",
+    "ps": "عصبي پوهنه",
+    "ur": "عصبیات"
+  },
+  "neuroscience": {
+    "en": "the scientific study of the brain and nerves",
+    "ex": "Neuroscience is changing how we understand memory.",
+    "ps": "دماغ او اعصابو پوهنه",
+    "ur": "اعصابی سائنس"
+  },
+  "neutrality": {
+    "en": "not supporting either side in a conflict",
+    "ex": "The country maintained neutrality during the war.",
+    "ps": "بې‌طرفي",
+    "ur": "غیر جانبداری"
+  },
+  "neutralize": {
+    "en": "to make something ineffective or harmless",
+    "ex": "The chemical neutralizes acid.",
+    "ps": "بې‌اغېزې کول، خنثی کول",
+    "ur": "بے اثر کرنا"
+  },
+  "newborn": {
+    "en": "recently born",
+    "ex": "The newborn baby slept in her arms.",
+    "ps": "نوی زېږېدلی",
+    "ur": "نوزائیدہ"
+  },
+  "newsroom": {
+    "en": "the office where journalists work",
+    "ex": "The newsroom was busy before the election.",
+    "ps": "د خبرونو دفتر",
+    "ur": "خبر رساں دفتر"
+  },
+  "nickname": {
+    "en": "an informal name for a person",
+    "ex": "His nickname at school was 'Professor'.",
+    "ps": "لقب، مستعار نوم",
+    "ur": "عرفیت، لقب"
+  },
+  "nimble": {
+    "en": "quick and light in movement; clever",
+    "ex": "The nimble goat climbed the rocks.",
+    "ps": "چټک، سپک حرکت کوونکی",
+    "ur": "پھرتیلا، چست"
+  },
+  "nobly": {
+    "en": "in an honourable or generous way",
+    "ex": "He nobly refused to betray his friend.",
+    "ps": "په شرافت سره",
+    "ur": "شرافت سے"
+  },
+  "nocturnal": {
+    "en": "active at night",
+    "ex": "Owls are nocturnal hunters.",
+    "ps": "شپنی، د شپې فعال",
+    "ur": "شب بیدار، رات کو فعال"
+  },
+  "node": {
+    "en": "a point where lines or networks meet",
+    "ex": "Each node in the network stores data.",
+    "ps": "ټکی، غوټه",
+    "ur": "نقطہ، گرہ"
+  },
+  "nomadic": {
+    "en": "moving from place to place without a fixed home",
+    "ex": "Nomadic herders follow the seasons.",
+    "ps": "کوچي، ګرځنده",
+    "ur": "خانہ بدوش"
+  },
+  "nomination": {
+    "en": "officially suggesting someone for a position or award",
+    "ex": "Her nomination was announced yesterday.",
+    "ps": "نومونه، کاندیدول",
+    "ur": "نامزدگی"
+  },
+  "nonconformist": {
+    "en": "a person who does not follow accepted rules or customs",
+    "ex": "The nonconformist artist shocked the public.",
+    "ps": "له دود څخه سرغړوونکی",
+    "ur": "روایت شکن"
+  },
+  "nondescript": {
+    "en": "ordinary and not easily described",
+    "ex": "They lived in a nondescript building.",
+    "ps": "عادي، بې‌ځانګړتیا",
+    "ur": "معمولی، بے خصوصیت"
+  },
+  "nonexistent": {
+    "en": "not existing or not present",
+    "ex": "Support from the government was nonexistent.",
+    "ps": "نشته، موجود نه",
+    "ur": "غیر موجود"
+  },
+  "nonprofit": {
+    "en": "not operating to make a profit",
+    "ex": "She works for a nonprofit organization.",
+    "ps": "غیر انتفاعي",
+    "ur": "غیر منافع بخش"
+  },
+  "nonsensical": {
+    "en": "having no meaning; foolish",
+    "ex": "His argument was nonsensical.",
+    "ps": "بې‌معنا، بې‌عقله",
+    "ur": "بے معنی، احمقانہ"
+  },
+  "normalcy": {
+    "en": "the state of being normal",
+    "ex": "Life slowly returned to normalcy.",
+    "ps": "عادي حالت",
+    "ur": "معمول کی حالت"
+  },
+  "normalize": {
+    "en": "to make something normal or standard",
+    "ex": "The two countries normalized relations.",
+    "ps": "عادي کول، معیاري کول",
+    "ur": "معمول پر لانا، معیاری بنانا"
+  },
+  "normative": {
+    "en": "setting standards or rules for behaviour",
+    "ex": "Law has a normative role in society.",
+    "ps": "معیاري، قاعده ټاکونکی",
+    "ur": "معیاری، ضابطہ ساز"
+  },
+  "nostalgic": {
+    "en": "feeling longing for the past",
+    "ex": "Old songs make him nostalgic.",
+    "ps": "د تېر یاد کوونکی",
+    "ur": "ماضی کی یاد میں مبتلا"
+  },
+  "notably": {
+    "en": "especially; in a noticeable way",
+    "ex": "Several writers, notably Rumi, influenced her.",
+    "ps": "په ځانګړي ډول",
+    "ur": "خاص طور پر، نمایاں طور پر"
+  },
+  "notation": {
+    "en": "a system of symbols for writing numbers or music",
+    "ex": "Musical notation uses five lines.",
+    "ps": "نښه‌لیک، سمبول نظام",
+    "ur": "علامتی نظام، اشارے"
+  },
+  "noteworthy": {
+    "en": "important or interesting enough to notice",
+    "ex": "It is noteworthy that prices fell.",
+    "ps": "د یادونې وړ، مهم",
+    "ur": "قابلِ ذکر، اہم"
+  },
+  "notional": {
+    "en": "existing only in theory or imagination",
+    "ex": "The notional value differs from the real price.",
+    "ps": "فرضي، نظري",
+    "ur": "فرضی، نظریاتی"
+  },
+  "notoriety": {
+    "en": "fame for something bad",
+    "ex": "The criminal gained notoriety across the country.",
+    "ps": "بدنامي",
+    "ur": "بدنامی"
+  },
+  "nourishment": {
+    "en": "food needed for health and growth",
+    "ex": "Children need proper nourishment.",
+    "ps": "خوراک، تغذیه",
+    "ur": "غذا، تغذیہ"
+  },
+  "novelist": {
+    "en": "a writer of novels",
+    "ex": "The novelist spent ten years on one book.",
+    "ps": "ناول لیکونکی",
+    "ur": "ناول نگار"
+  },
+  "novice": {
+    "en": "a beginner with little experience",
+    "ex": "As a novice, she asked many questions.",
+    "ps": "نوی زده کوونکی، بې‌تجربې",
+    "ur": "نو آموز، مبتدی"
+  },
+  "nuance": {
+    "en": "a subtle difference in meaning or feeling",
+    "ex": "Translation must capture every nuance.",
+    "ps": "نازک توپیر",
+    "ur": "باریک فرق"
+  },
+  "nuanced": {
+    "en": "showing subtle differences",
+    "ex": "She gave a nuanced answer.",
+    "ps": "نازک توپیر لرونکی",
+    "ur": "باریک بینی والا"
+  },
+  "null": {
+    "en": "having no value or legal force",
+    "ex": "The contract was declared null and void.",
+    "ps": "بې‌ارزښته، باطل",
+    "ur": "کالعدم، باطل"
+  },
+  "numb": {
+    "en": "without feeling, physically or emotionally",
+    "ex": "My fingers went numb in the cold.",
+    "ps": "بې‌حسه، ویده",
+    "ur": "سن، بے حس"
+  },
+  "numbness": {
+    "en": "loss of feeling",
+    "ex": "Numbness in his leg worried the doctor.",
+    "ps": "بې‌حسي",
+    "ur": "سن ہونا، بے حسی"
+  },
+  "numerical": {
+    "en": "relating to numbers",
+    "ex": "The data is in numerical form.",
+    "ps": "عددي",
+    "ur": "عددی"
+  },
+  "nurturing": {
+    "en": "caring for and encouraging growth",
+    "ex": "A nurturing home helps children thrive.",
+    "ps": "پالونکی، روزونکی",
+    "ur": "پرورش کرنے والا"
+  },
+  "nutritional": {
+    "en": "relating to nutrition",
+    "ex": "Rice has high nutritional value.",
+    "ps": "تغذیه‌یي",
+    "ur": "غذائی"
+  },
+  "nutshell": {
+    "en": "in a few words; the hard shell of a nut",
+    "ex": "In a nutshell, the plan failed.",
+    "ps": "په لنډ ډول؛ د مغز پوستکی",
+    "ur": "مختصراً؛ چھلکا"
+  },
+  "objection": {
+    "en": "a reason for disagreeing or disapproving",
+    "ex": "She raised an objection to the plan.",
+    "ps": "اعتراض",
+    "ur": "اعتراض"
+  },
+  "objectionable": {
+    "en": "unpleasant or offensive",
+    "ex": "The advertisement was objectionable to many viewers.",
+    "ps": "د اعتراض وړ، بد",
+    "ur": "قابلِ اعتراض، ناگوار"
+  },
+  "objectivity": {
+    "en": "judging fairly without personal feelings",
+    "ex": "Journalists should maintain objectivity.",
+    "ps": "بې‌طرفي، عینیت",
+    "ur": "غیر جانبداری، معروضیت"
+  },
+  "obligate": {
+    "en": "to force someone by law or duty",
+    "ex": "The contract obligates us to pay monthly.",
+    "ps": "مجبورول، مکلف کول",
+    "ur": "پابند کرنا، مجبور کرنا"
+  },
+  "oblique": {
+    "en": "not direct; slanted",
+    "ex": "He made an oblique reference to the scandal.",
+    "ps": "غیر مستقیم، کږ",
+    "ur": "بالواسطہ، ترچھا"
+  },
+  "obliterate": {
+    "en": "to destroy completely",
+    "ex": "The flood obliterated the village.",
+    "ps": "په بشپړ ډول له منځه وړل",
+    "ur": "مکمل تباہ کرنا"
+  },
+  "oblivion": {
+    "en": "the state of being forgotten or unaware",
+    "ex": "Many great writers fell into oblivion.",
+    "ps": "هېرېدنه، بې‌خبري",
+    "ur": "فراموشی، بے خبری"
+  },
+  "oblivious": {
+    "en": "not aware of what is happening",
+    "ex": "He was oblivious to the danger.",
+    "ps": "بې‌خبره، غافل",
+    "ur": "بے خبر، غافل"
+  },
+  "obnoxious": {
+    "en": "very unpleasant or rude",
+    "ex": "His obnoxious behaviour annoyed everyone.",
+    "ps": "ډېر بد، کرکجن",
+    "ur": "نہایت ناگوار، بدتمیز"
+  },
+  "obscurity": {
+    "en": "the state of being unknown or unclear",
+    "ex": "The poet lived in obscurity.",
+    "ps": "ګمنامي، تیاره",
+    "ur": "گمنامی، ابہام"
+  },
+  "observable": {
+    "en": "able to be seen or noticed",
+    "ex": "There was no observable change.",
+    "ps": "د لیدو وړ",
+    "ur": "قابلِ مشاہدہ"
+  },
+  "observatory": {
+    "en": "a building for studying stars and weather",
+    "ex": "The observatory sits on a high mountain.",
+    "ps": "رصدخانه",
+    "ur": "رصد گاہ"
+  },
+  "observer": {
+    "en": "a person who watches something",
+    "ex": "International observers monitored the election.",
+    "ps": "څارونکی، لیدونکی",
+    "ur": "مبصر، دیکھنے والا"
+  },
+  "obsessed": {
+    "en": "thinking about something all the time",
+    "ex": "He is obsessed with football.",
+    "ps": "لیونی مینه‌وال، ډېر بوخت",
+    "ur": "جنون کی حد تک دلچسپی رکھنے والا"
+  },
+  "obsessive": {
+    "en": "thinking too much about something; compulsive",
+    "ex": "Her obsessive attention to detail slowed the work.",
+    "ps": "ډېر زیات بوخت، وسواسي",
+    "ur": "وسواسی، حد سے زیادہ"
+  },
+  "obstruction": {
+    "en": "something that blocks or hinders",
+    "ex": "The fallen tree was an obstruction on the road.",
+    "ps": "خنډ، بندېز",
+    "ur": "رکاوٹ"
+  },
+  "obtuse": {
+    "en": "slow to understand; not sharp",
+    "ex": "He was too obtuse to notice her anger.",
+    "ps": "کم‌فهمه؛ پڅ",
+    "ur": "کند ذہن؛ کند"
+  },
+  "occupant": {
+    "en": "a person who lives in or uses a place",
+    "ex": "The occupant of the house was away.",
+    "ps": "اوسېدونکی",
+    "ur": "رہائشی، قابض"
+  },
+  "occupational": {
+    "en": "relating to a job or profession",
+    "ex": "Occupational hazards include dust and noise.",
+    "ps": "مسلکي، دندې اړوند",
+    "ur": "پیشہ ورانہ"
+  },
+  "occurrence": {
+    "en": "an event or incident",
+    "ex": "Earthquakes are a common occurrence here.",
+    "ps": "پېښه",
+    "ur": "واقعہ، وقوع"
+  },
+  "oceanic": {
+    "en": "relating to the ocean",
+    "ex": "Oceanic currents affect the climate.",
+    "ps": "سمندري",
+    "ur": "سمندری"
+  },
+  "oddity": {
+    "en": "a strange person or thing",
+    "ex": "The old clock is an oddity in the museum.",
+    "ps": "عجیبه شی",
+    "ur": "عجیب چیز"
+  },
+  "oddly": {
+    "en": "in a strange way",
+    "ex": "Oddly, nobody answered the phone.",
+    "ps": "په عجیبه ډول",
+    "ur": "عجیب طور پر"
+  },
+  "offender": {
+    "en": "a person who breaks a law or rule",
+    "ex": "First-time offenders may receive a warning.",
+    "ps": "جرم کوونکی",
+    "ur": "مجرم، قانون شکن"
+  },
+  "offensive": {
+    "en": "causing anger or hurt; attacking",
+    "ex": "His offensive remarks offended the guests.",
+    "ps": "سپکاوی کوونکی؛ برید کوونکی",
+    "ur": "توہین آمیز؛ حملہ آور"
+  },
+  "offering": {
+    "en": "something given as a gift or sacrifice",
+    "ex": "They brought an offering of flowers.",
+    "ps": "ډالۍ، قرباني",
+    "ur": "نذرانہ، پیشکش"
+  },
+  "old-fashioned": {
+    "en": "not modern; traditional",
+    "ex": "He has old-fashioned views on marriage.",
+    "ps": "زوړ دودیز",
+    "ur": "پرانے طرز کا"
+  },
+  "oligarchy": {
+    "en": "rule by a small powerful group",
+    "ex": "The country became an oligarchy of wealthy families.",
+    "ps": "د لږو واکمني",
+    "ur": "چند افراد کی حکومت"
+  },
+  "omnipresent": {
+    "en": "present everywhere",
+    "ex": "Mobile phones are omnipresent today.",
+    "ps": "هر چېرته موجود",
+    "ur": "ہر جگہ موجود"
+  },
+  "oncoming": {
+    "en": "approaching; coming towards you",
+    "ex": "Watch out for oncoming traffic.",
+    "ps": "راون، مخ ته راتلونکی",
+    "ur": "سامنے سے آنے والا"
+  },
+  "onslaught": {
+    "en": "a fierce attack",
+    "ex": "The city survived an onslaught of bombs.",
+    "ps": "سخت برید",
+    "ur": "شدید حملہ"
+  },
+  "onward": {
+    "en": "moving forward",
+    "ex": "From that day onward, he never looked back.",
+    "ps": "مخکې، پرمخ",
+    "ur": "آگے، پیش قدمی"
+  },
+  "open-minded": {
+    "en": "willing to consider new ideas",
+    "ex": "An open-minded reader learns from every book.",
+    "ps": "خلاص فکر لرونکی",
+    "ur": "کشادہ ذہن"
+  },
+  "openness": {
+    "en": "willingness to share ideas or feelings",
+    "ex": "Openness builds trust in a team.",
+    "ps": "خلاصون، رښتینولي",
+    "ur": "کھلا پن، صاف گوئی"
+  },
+  "opine": {
+    "en": "to express an opinion",
+    "ex": "Experts opine that prices will fall.",
+    "ps": "نظر څرګندول",
+    "ur": "رائے دینا"
+  },
+  "opinionated": {
+    "en": "holding strong opinions and unwilling to change",
+    "ex": "An opinionated man rarely listens.",
+    "ps": "خپل نظر ټینګ نیونکی",
+    "ur": "اپنی رائے پر اڑا ہوا"
+  },
+  "opportune": {
+    "en": "happening at a good or suitable time",
+    "ex": "It was an opportune moment to ask for help.",
+    "ps": "مناسب وخت",
+    "ur": "مناسب وقت، موقع"
+  },
+  "opportunism": {
+    "en": "using chances for personal gain without principles",
+    "ex": "Opportunism damaged his reputation.",
+    "ps": "فرصت‌طلبي",
+    "ur": "موقع پرستی"
+  },
+  "opportunist": {
+    "en": "a person who uses chances for personal gain",
+    "ex": "He is an opportunist, not a true friend.",
+    "ps": "فرصت‌طلب",
+    "ur": "موقع پرست"
+  },
+  "oppressed": {
+    "en": "treated cruelly and unfairly by those in power",
+    "ex": "The oppressed people demanded freedom.",
+    "ps": "مظلوم، ځپل شوی",
+    "ur": "مظلوم، دبا ہوا"
+  },
+  "oppressive": {
+    "en": "cruel and unfair, using power harshly",
+    "ex": "People resisted the oppressive regime.",
+    "ps": "ظالم، جابرانه",
+    "ur": "ظالمانہ، جابرانہ"
+  },
+  "optical": {
+    "en": "relating to sight or light",
+    "ex": "Optical fibres carry internet data.",
+    "ps": "بصري، نوري",
+    "ur": "بصری، نوری"
+  },
+  "optimize": {
+    "en": "to make as good or effective as possible",
+    "ex": "Optimize your time by planning ahead.",
+    "ps": "غوره کول، ښه کول",
+    "ur": "بہترین بنانا"
+  },
+  "optimum": {
+    "en": "the best or most favourable condition",
+    "ex": "Plants grow at an optimum temperature.",
+    "ps": "غوره حالت",
+    "ur": "بہترین حالت"
+  },
+  "orally": {
+    "en": "by speaking, not writing",
+    "ex": "The agreement was made orally.",
+    "ps": "په خوله، شفاهي",
+    "ur": "زبانی طور پر"
+  },
+  "orbital": {
+    "en": "relating to an orbit in space",
+    "ex": "The satellite entered orbital flight.",
+    "ps": "مداري",
+    "ur": "مداری"
+  },
+  "orchard": {
+    "en": "land where fruit trees grow",
+    "ex": "An apple orchard surrounded the house.",
+    "ps": "باغ، مېوه باغ",
+    "ur": "باغ، پھلوں کا باغ"
+  },
+  "orchestrate": {
+    "en": "to organize carefully; to arrange music",
+    "ex": "She orchestrated the whole campaign.",
+    "ps": "په مهارت تنظیمول",
+    "ur": "منظم کرنا، ترتیب دینا"
+  },
+  "ordain": {
+    "en": "to officially make someone a priest; to decree",
+    "ex": "He was ordained as a priest.",
+    "ps": "مذهبي مشر ټاکل؛ حکم کول",
+    "ur": "پادری مقرر کرنا؛ حکم دینا"
+  },
+  "orderly": {
+    "en": "neat and organized; peaceful",
+    "ex": "Keep your desk orderly.",
+    "ps": "منظم، مرتب",
+    "ur": "منظم، ترتیب سے"
+  },
+  "ordinance": {
+    "en": "an official rule or law",
+    "ex": "A city ordinance bans smoking indoors.",
+    "ps": "رسمي قانون، فرمان",
+    "ur": "آرڈیننس، ضابطہ"
+  },
+  "organizational": {
+    "en": "relating to an organization",
+    "ex": "Organizational skills are essential for managers.",
+    "ps": "سازماني، تنظیمي",
+    "ur": "تنظیمی"
+  },
+  "organizer": {
+    "en": "a person who arranges events or activities",
+    "ex": "The organizer welcomed every guest.",
+    "ps": "تنظیموونکی",
+    "ur": "منتظم"
+  },
+  "orientation": {
+    "en": "direction; introduction to a new place or idea",
+    "ex": "New students attend an orientation session.",
+    "ps": "لوری؛ پېژندنه",
+    "ur": "سمت؛ تعارفی تربیت"
+  },
+  "ornamental": {
+    "en": "used for decoration, not practical use",
+    "ex": "Ornamental trees line the street.",
+    "ps": "ښکلا لپاره، زینتي",
+    "ur": "آرائشی"
+  },
+  "ornate": {
+    "en": "richly decorated",
+    "ex": "The palace has ornate ceilings.",
+    "ps": "ښکلی سينګار شوی",
+    "ur": "مزین، آراستہ"
+  },
+  "orphanage": {
+    "en": "a home for children without parents",
+    "ex": "She grew up in an orphanage.",
+    "ps": "یتیم‌خانه",
+    "ur": "یتیم خانہ"
+  },
+  "orthodox": {
+    "en": "following traditional or accepted beliefs",
+    "ex": "He holds orthodox views on religion.",
+    "ps": "دودیز، منل شوی",
+    "ur": "روایتی، راسخ العقیدہ"
+  },
+  "orthodoxy": {
+    "en": "traditional or accepted beliefs",
+    "ex": "He challenged the orthodoxy of his time.",
+    "ps": "دودیز باورونه",
+    "ur": "روایتی عقائد"
+  },
+  "ostensibly": {
+    "en": "apparently, but perhaps not really",
+    "ex": "Ostensibly, he came to help.",
+    "ps": "په ښکاره ډول",
+    "ur": "بظاہر"
+  },
+  "otherworldly": {
+    "en": "strange, as if from another world",
+    "ex": "Her voice had an otherworldly beauty.",
+    "ps": "بلې نړۍ ته ورته",
+    "ur": "ماورائی، دوسری دنیا جیسا"
+  },
+  "outdated": {
+    "en": "old and no longer useful",
+    "ex": "The textbook is outdated.",
+    "ps": "زوړ، له وخته تېر",
+    "ur": "فرسودہ، پرانا"
+  },
+  "outdoor": {
+    "en": "outside, in the open air",
+    "ex": "Outdoor exercise is good for health.",
+    "ps": "بهر، خلاصه هوا",
+    "ur": "بیرونی، کھلی فضا"
+  },
+  "outgrow": {
+    "en": "to grow too big for something; to stop a habit",
+    "ex": "Children quickly outgrow their clothes.",
+    "ps": "ترې لویېدل، پرېښودل",
+    "ur": "بڑا ہو جانا، عادت چھوڑنا"
+  },
+  "outlast": {
+    "en": "to last longer than something else",
+    "ex": "Stone outlasts wood.",
+    "ps": "تر بل زیات پاتې کېدل",
+    "ur": "زیادہ دیر قائم رہنا"
+  },
+  "pacifist": {
+    "en": "a person who opposes war and violence",
+    "ex": "The pacifist refused to carry a weapon.",
+    "ps": "سوله‌پال",
+    "ur": "امن پسند"
+  },
+  "painstaking": {
+    "en": "very careful and thorough",
+    "ex": "Painstaking research revealed the truth.",
+    "ps": "ډېر محتاط او دقیق",
+    "ur": "نہایت محتاط اور محنت طلب"
+  },
+  "palpable": {
+    "en": "able to be felt; clear and obvious",
+    "ex": "A palpable tension filled the room.",
+    "ps": "د احساس وړ، ښکاره",
+    "ur": "محسوس ہونے والا، واضح"
+  },
+  "pandemonium": {
+    "en": "wild confusion and noise",
+    "ex": "Pandemonium broke out when the goal was scored.",
+    "ps": "سخته ګډوډي او شور",
+    "ur": "ہنگامہ، افراتفری"
+  },
+  "paramount": {
+    "en": "more important than anything else",
+    "ex": "Safety is paramount.",
+    "ps": "تر ټولو مهم",
+    "ur": "سب سے اہم"
+  },
+  "paranoia": {
+    "en": "unreasonable fear that others want to harm you",
+    "ex": "Paranoia made him distrust his friends.",
+    "ps": "بې‌ځایه وېره، شک",
+    "ur": "بدگمانی، وہم"
+  },
+  "parody": {
+    "en": "a humorous imitation of something",
+    "ex": "The film is a parody of action movies.",
+    "ps": "طنزي نقل",
+    "ur": "مزاحیہ نقل، پیروڈی"
+  },
+  "passionate": {
+    "en": "having strong feelings or enthusiasm",
+    "ex": "She is passionate about poetry.",
+    "ps": "لیواله، احساساتي",
+    "ur": "پرجوش، جذباتی"
+  },
+  "pastoral": {
+    "en": "relating to country life or caring for people",
+    "ex": "The pastoral landscape calmed him.",
+    "ps": "کلیوالي؛ پالونکی",
+    "ur": "دیہی؛ نگہداشت والا"
+  },
+  "pedigree": {
+    "en": "family history, especially of an animal; background",
+    "ex": "The horse has an excellent pedigree.",
+    "ps": "نسب، کورنۍ شالید",
+    "ur": "نسب نامہ، خاندانی پس منظر"
+  },
+  "peerless": {
+    "en": "better than all others",
+    "ex": "Her peerless skill amazed the audience.",
+    "ps": "بې‌ساری",
+    "ur": "بے مثال"
+  },
+  "pensive": {
+    "en": "deeply thoughtful, often sad",
+    "ex": "He sat in a pensive mood by the window.",
+    "ps": "فکرمن، غمجن",
+    "ur": "سوچ میں ڈوبا، اداس"
+  },
+  "perilous": {
+    "en": "very dangerous",
+    "ex": "The perilous journey crossed high mountains.",
+    "ps": "ډېر خطرناک",
+    "ur": "نہایت خطرناک"
+  },
+  "permeate": {
+    "en": "to spread through something",
+    "ex": "The smell of bread permeated the house.",
+    "ps": "خپرېدل، ننوتل",
+    "ur": "سرایت کرنا، پھیلنا"
+  },
+  "perpetrate": {
+    "en": "to commit a crime or harmful act",
+    "ex": "Who perpetrated this crime?",
+    "ps": "جرم کول",
+    "ur": "جرم کرنا"
+  },
+  "perpetual": {
+    "en": "continuing forever or for a long time",
+    "ex": "They lived in perpetual fear.",
+    "ps": "تلپاتې، دوامدار",
+    "ur": "دائمی، مسلسل"
+  },
+  "perplex": {
+    "en": "to confuse or puzzle",
+    "ex": "The riddle perplexed everyone.",
+    "ps": "حیرانول، ګډوډول",
+    "ur": "الجھانا، حیران کرنا"
+  },
+  "perseverance": {
+    "en": "continuing despite difficulty",
+    "ex": "Perseverance is the key to success.",
+    "ps": "ټینګار، استقامت",
+    "ur": "استقامت، ثابت قدمی"
+  },
+  "persona": {
+    "en": "the character a person presents to others",
+    "ex": "His public persona differs from his private self.",
+    "ps": "ښکاره شخصیت",
+    "ur": "ظاہری شخصیت"
+  },
+  "persuasive": {
+    "en": "able to convince others",
+    "ex": "She made a persuasive argument.",
+    "ps": "قانع کوونکی",
+    "ur": "قائل کرنے والا"
+  },
+  "perturb": {
+    "en": "to worry or disturb",
+    "ex": "The news perturbed him deeply.",
+    "ps": "اندېښمن کول، ګډوډول",
+    "ur": "پریشان کرنا"
+  },
+  "petrify": {
+    "en": "to frighten greatly; to turn to stone",
+    "ex": "The loud explosion petrified the children.",
+    "ps": "ډېر وېرول؛ ډبره کېدل",
+    "ur": "خوفزدہ کرنا؛ پتھر بن جانا"
+  },
+  "petty": {
+    "en": "small and unimportant; mean",
+    "ex": "Do not waste time on petty quarrels.",
+    "ps": "کوچنی، بې‌ارزښته",
+    "ur": "معمولی، چھوٹا"
+  },
+  "phantom": {
+    "en": "a ghost; something imagined",
+    "ex": "A phantom appeared in the old castle.",
+    "ps": "روح، خیالي بڼه",
+    "ur": "بھوت، خیالی صورت"
+  },
+  "philanthropist": {
+    "en": "a person who gives money to help others",
+    "ex": "The philanthropist built schools for girls.",
+    "ps": "خیرات کوونکی، انسان‌دوست",
+    "ur": "فلاحی کام کرنے والا، انسان دوست"
+  },
+  "phobia": {
+    "en": "an extreme fear of something",
+    "ex": "He has a phobia of heights.",
+    "ps": "سخته وېره",
+    "ur": "شدید خوف"
+  },
+  "picturesque": {
+    "en": "pretty, like a picture",
+    "ex": "They stayed in a picturesque village.",
+    "ps": "ښکلی، انځوریز",
+    "ur": "دلکش، تصویری"
+  },
+  "pious": {
+    "en": "deeply religious",
+    "ex": "The pious man prayed every dawn.",
+    "ps": "دیندار، پرهېزګار",
+    "ur": "دیندار، پرہیزگار"
+  },
+  "placid": {
+    "en": "calm and peaceful",
+    "ex": "The placid lake reflected the mountains.",
+    "ps": "ارام، سوله‌ییز",
+    "ur": "پُرسکون"
+  },
+  "plight": {
+    "en": "a difficult or sad situation",
+    "ex": "The plight of refugees moved the world.",
+    "ps": "سخت حالت، کړاو",
+    "ur": "مشکل حالت، مصیبت"
+  },
+  "plunder": {
+    "en": "to steal goods by force; stolen goods",
+    "ex": "Soldiers plundered the city.",
+    "ps": "لوټ کول؛ لوټ",
+    "ur": "لوٹنا؛ لوٹ کا مال"
+  },
+  "poise": {
+    "en": "calm confidence and graceful control",
+    "ex": "She answered with poise.",
+    "ps": "ارام باور، وقار",
+    "ur": "وقار، پُرسکون اعتماد"
+  },
+  "poisonous": {
+    "en": "containing poison; harmful",
+    "ex": "Some mushrooms are poisonous.",
+    "ps": "زهرجن",
+    "ur": "زہریلا"
+  },
+  "polarize": {
+    "en": "to divide into opposing groups",
+    "ex": "The issue polarized the nation.",
+    "ps": "په مخالفو ډلو وېشل",
+    "ur": "مخالف گروہوں میں تقسیم کرنا"
+  },
+  "pontiff": {
+    "en": "the Pope; a high religious leader",
+    "ex": "The pontiff addressed the crowd.",
+    "ps": "پاپ، مذهبي مشر",
+    "ur": "پوپ، مذہبی رہنما"
+  },
+  "populist": {
+    "en": "appealing to ordinary people against elites",
+    "ex": "The populist leader promised lower taxes.",
+    "ps": "ولس‌پال",
+    "ur": "عوام پسند"
+  },
+  "porous": {
+    "en": "having small holes that let liquid or air pass",
+    "ex": "Porous rock absorbs water.",
+    "ps": "سوري لرونکی",
+    "ur": "مسام دار"
+  },
+  "posterity": {
+    "en": "future generations",
+    "ex": "We must protect nature for posterity.",
+    "ps": "راتلونکي نسلونه",
+    "ur": "آنے والی نسلیں"
+  },
+  "potent": {
+    "en": "powerful or effective",
+    "ex": "The medicine is very potent.",
+    "ps": "ځواکمن، اغېزمن",
+    "ur": "طاقتور، مؤثر"
+  },
+  "precipice": {
+    "en": "a very steep cliff; a dangerous situation",
+    "ex": "He stood on the precipice looking down.",
+    "ps": "لوړه څنډه، ګړنګ",
+    "ur": "کھڑی چٹان، کھائی کا کنارہ"
+  },
+  "preconception": {
+    "en": "an idea formed before knowing the facts",
+    "ex": "Travel challenges our preconceptions.",
+    "ps": "مخکې جوړ شوی فکر",
+    "ur": "پہلے سے قائم تصور"
+  },
+  "preeminent": {
+    "en": "most important or famous in a field",
+    "ex": "She is a preeminent historian.",
+    "ps": "تر ټولو مشهور او مهم",
+    "ur": "سب سے نمایاں اور اہم"
+  },
+  "preoccupied": {
+    "en": "thinking about something so much you ignore other things",
+    "ex": "He was preoccupied with his exam results.",
+    "ps": "ډېر بوخت فکر",
+    "ur": "خیالوں میں گم، مصروفِ فکر"
+  },
+  "prerequisite": {
+    "en": "something required before something else",
+    "ex": "English is a prerequisite for the course.",
+    "ps": "اړین شرط",
+    "ur": "لازمی شرط"
+  },
+  "prerogative": {
+    "en": "a special right or privilege",
+    "ex": "It is the president's prerogative to pardon.",
+    "ps": "ځانګړی حق",
+    "ur": "خصوصی حق، استحقاق"
+  },
+  "presage": {
+    "en": "to be a sign of a future event",
+    "ex": "Dark clouds presage a storm.",
+    "ps": "نښه کېدل، وړاندوینه",
+    "ur": "پیش خیمہ ہونا"
+  },
+  "presuppose": {
+    "en": "to assume something is true before proof",
+    "ex": "The argument presupposes free will.",
+    "ps": "مخکې فرض کول",
+    "ur": "پہلے سے فرض کرنا"
+  },
+  "pretentious": {
+    "en": "trying to appear more important or cultured than you are",
+    "ex": "His pretentious speech bored everyone.",
+    "ps": "ځان ښودونکی، مغرور",
+    "ur": "دکھاوا کرنے والا"
+  },
+  "primordial": {
+    "en": "existing from the beginning of time",
+    "ex": "Primordial forests cover the island.",
+    "ps": "لومړنی، ازلي",
+    "ur": "ابتدائی، ازلی"
+  },
+  "principled": {
+    "en": "acting according to moral principles",
+    "ex": "A principled leader refuses bribes.",
+    "ps": "اصول‌پال",
+    "ur": "اصول پسند"
+  },
+  "pristine": {
+    "en": "clean, fresh and untouched",
+    "ex": "The pristine snow sparkled in sunlight.",
+    "ps": "پاک، تازه، نالمس شوی",
+    "ur": "صاف ستھرا، اچھوتا"
+  },
+  "probability": {
+    "en": "how likely something is to happen",
+    "ex": "The probability of rain is high.",
+    "ps": "احتمال",
+    "ur": "امکان"
+  },
+  "problematic": {
+    "en": "causing problems or difficulty",
+    "ex": "The new policy is problematic.",
+    "ps": "ستونزمن",
+    "ur": "مسئلہ پیدا کرنے والا"
+  },
+  "procrastinate": {
+    "en": "to delay doing something",
+    "ex": "Do not procrastinate; start today.",
+    "ps": "ځنډول، نن سبا کول",
+    "ur": "ٹال مٹول کرنا"
+  },
+  "prodigy": {
+    "en": "a young person with exceptional talent",
+    "ex": "The child prodigy played piano brilliantly.",
+    "ps": "نابغه ماشوم",
+    "ur": "غیر معمولی ذہین بچہ"
+  },
+  "profuse": {
+    "en": "plentiful; given generously",
+    "ex": "She offered profuse thanks.",
+    "ps": "ډېر زیات، پرېمانه",
+    "ur": "کثرت سے، بے حد"
+  },
+  "prominence": {
+    "en": "importance or fame",
+    "ex": "The issue gained prominence in the media.",
+    "ps": "شهرت، اهمیت",
+    "ur": "شہرت، اہمیت"
+  },
+  "promising": {
+    "en": "showing signs of future success",
+    "ex": "He is a promising young writer.",
+    "ps": "هیله‌بښونکی",
+    "ur": "امید افزا"
+  },
+  "propagate": {
+    "en": "to spread ideas or reproduce plants",
+    "ex": "They propagate their beliefs through books.",
+    "ps": "خپرول، زیاتول",
+    "ur": "پھیلانا، افزائش کرنا"
+  },
+  "psyche": {
+    "en": "the mind or soul",
+    "ex": "War leaves scars on the human psyche.",
+    "ps": "ذهن، روح",
+    "ur": "ذہن، روح"
+  },
+  "pulp": {
+    "en": "soft wet material from fruit or wood",
+    "ex": "Paper is made from wood pulp.",
+    "ps": "نرم مواد، ګودا",
+    "ur": "گودا"
+  },
+  "punitive": {
+    "en": "intended as punishment",
+    "ex": "Punitive taxes hurt small businesses.",
+    "ps": "سزايي",
+    "ur": "تعزیری، سزا والا"
+  },
+  "purify": {
+    "en": "to make clean or pure",
+    "ex": "Boiling purifies water.",
+    "ps": "پاکول، تصفیه کول",
+    "ur": "صاف کرنا، پاک کرنا"
+  },
+  "pyramid": {
+    "en": "a structure with a square base and triangular sides",
+    "ex": "The pyramid was built thousands of years ago.",
+    "ps": "اهرام",
+    "ur": "اہرام"
+  },
+  "quell": {
+    "en": "to stop or suppress something",
+    "ex": "Police quelled the riot.",
+    "ps": "درول، ځپل",
+    "ur": "دبانا، ختم کرنا"
+  },
+  "quench": {
+    "en": "to satisfy thirst; to extinguish",
+    "ex": "Water quenched his thirst.",
+    "ps": "تنده ماتول؛ مړ کول",
+    "ur": "پیاس بجھانا؛ بجھانا"
+  },
+  "quest": {
+    "en": "a long search for something important",
+    "ex": "His quest for knowledge took him abroad.",
+    "ps": "لټون، هڅه",
+    "ur": "تلاش، جستجو"
+  },
+  "questionable": {
+    "en": "doubtful; possibly wrong or dishonest",
+    "ex": "His methods are questionable.",
+    "ps": "شکمن، د پوښتنې وړ",
+    "ur": "مشکوک، قابلِ سوال"
+  },
+  "quilt": {
+    "en": "a warm bed cover made of stitched cloth",
+    "ex": "Grandmother sewed a colourful quilt.",
+    "ps": "بړستن، لحاف",
+    "ur": "رضائی، لحاف"
+  },
+  "quiver": {
+    "en": "to shake slightly; a case for arrows",
+    "ex": "Her voice quivered with emotion.",
+    "ps": "رېږدېدل؛ د غشو کڅوړه",
+    "ur": "کانپنا؛ ترکش"
+  },
+  "quorum": {
+    "en": "the minimum number needed for a meeting to be valid",
+    "ex": "Without a quorum, the vote was postponed.",
+    "ps": "اړین شمېر، نصاب",
+    "ur": "کورم، نصاب"
+  },
+  "radiant": {
+    "en": "bright and shining; very happy",
+    "ex": "She gave a radiant smile.",
+    "ps": "روښانه، ځلېدونکی",
+    "ur": "روشن، چمکتا ہوا"
+  },
+  "rampant": {
+    "en": "spreading unchecked and harmful",
+    "ex": "Corruption was rampant in the system.",
+    "ps": "بې‌کنټروله خپور",
+    "ur": "بے قابو پھیلا ہوا"
+  },
+  "rapture": {
+    "en": "intense joy or delight",
+    "ex": "He listened to the music in rapture.",
+    "ps": "سخته خوښي، وجد",
+    "ur": "شدید خوشی، وجد"
+  },
+  "rationale": {
+    "en": "the reason or logic behind something",
+    "ex": "Explain the rationale for your decision.",
+    "ps": "دلیل، منطق",
+    "ur": "وجہ، منطق"
+  },
+  "rationality": {
+    "en": "the quality of being logical and reasonable",
+    "ex": "Rationality should guide policy.",
+    "ps": "عقلانیت، منطق",
+    "ur": "عقلیت، منطق"
+  },
+  "rattle": {
+    "en": "to shake and make noise; to worry",
+    "ex": "The windows rattled in the wind.",
+    "ps": "شرنګېدل؛ وېرول",
+    "ur": "کھڑکھڑانا؛ پریشان کرنا"
+  },
+  "ravage": {
+    "en": "to destroy or damage badly",
+    "ex": "War ravaged the countryside.",
+    "ps": "ویجاړول، خرابول",
+    "ur": "تباہ کرنا، برباد کرنا"
+  },
+  "ravenous": {
+    "en": "extremely hungry; greedy",
+    "ex": "After the hike, we were ravenous.",
+    "ps": "ډېر وږی",
+    "ur": "بہت بھوکا"
+  },
+  "reassurance": {
+    "en": "words that remove doubt or fear",
+    "ex": "She needed reassurance before the exam.",
+    "ps": "ډاډ، تسلي",
+    "ur": "تسلی، یقین دہانی"
+  },
+  "reassure": {
+    "en": "to make someone feel less worried",
+    "ex": "He reassured her that all was well.",
+    "ps": "ډاډ ورکول",
+    "ur": "تسلی دینا"
+  },
+  "rebirth": {
+    "en": "being born again; renewal",
+    "ex": "Spring symbolizes rebirth.",
+    "ps": "بیا زېږېدنه، نوی پیل",
+    "ur": "دوبارہ جنم، تجدید"
+  },
+  "rebound": {
+    "en": "to bounce back; to recover",
+    "ex": "The economy rebounded after the crisis.",
+    "ps": "بېرته راګرځېدل، ښه کېدل",
+    "ur": "واپس اچھلنا، بحال ہونا"
+  },
+  "rebuke": {
+    "en": "to criticize sharply",
+    "ex": "The teacher rebuked him for lying.",
+    "ps": "رټل، ملامتول",
+    "ur": "سرزنش کرنا، ڈانٹنا"
+  },
+  "rebuttal": {
+    "en": "an argument that refutes another",
+    "ex": "She published a rebuttal to the criticism.",
+    "ps": "رد، ځواب",
+    "ur": "رد، جواب"
+  },
+  "recede": {
+    "en": "to move back or become less",
+    "ex": "Flood waters slowly receded.",
+    "ps": "شا ته تلل، کمېدل",
+    "ur": "پیچھے ہٹنا، کم ہونا"
+  },
+  "reclaim": {
+    "en": "to get back something lost",
+    "ex": "They reclaimed land from the sea.",
+    "ps": "بېرته ترلاسه کول",
+    "ur": "واپس حاصل کرنا"
+  },
+  "recluse": {
+    "en": "a person who lives alone away from society",
+    "ex": "The recluse rarely left his house.",
+    "ps": "ګوښه‌نشین",
+    "ur": "گوشہ نشین"
+  },
+  "reconsider": {
+    "en": "to think again about a decision",
+    "ex": "Please reconsider your resignation.",
+    "ps": "بیا فکر کول",
+    "ur": "دوبارہ غور کرنا"
+  },
+  "reconstruct": {
+    "en": "to build again; to recreate from evidence",
+    "ex": "They reconstruct the city after the war.",
+    "ps": "بیا جوړول",
+    "ur": "دوبارہ تعمیر کرنا"
+  },
+  "recount": {
+    "en": "to tell a story; to count again",
+    "ex": "She recounted her journey in detail.",
+    "ps": "بیانول؛ بیا شمېرل",
+    "ur": "بیان کرنا؛ دوبارہ گننا"
+  },
+  "recreation": {
+    "en": "enjoyable activity done for relaxation",
+    "ex": "Reading is her favourite recreation.",
+    "ps": "تفریح، ساعت تېری",
+    "ur": "تفریح"
+  },
+  "rectify": {
+    "en": "to correct something wrong",
+    "ex": "We must rectify this mistake.",
+    "ps": "سمول، اصلاح کول",
+    "ur": "درست کرنا"
+  },
+  "recycle": {
+    "en": "to process waste so it can be used again",
+    "ex": "Recycle paper and plastic.",
+    "ps": "بیا کارول، بازیافت",
+    "ur": "دوبارہ قابلِ استعمال بنانا"
+  },
+  "redeem": {
+    "en": "to save from sin or error; to exchange for value",
+    "ex": "He redeemed himself by helping others.",
+    "ps": "ژغورل، خلاصول",
+    "ur": "نجات دلانا، چھڑانا"
+  },
+  "redemption": {
+    "en": "being saved from sin, error or evil",
+    "ex": "The novel is about redemption and forgiveness.",
+    "ps": "خلاصون، نجات",
+    "ur": "نجات، خلاصی"
+  },
+  "redress": {
+    "en": "to correct an injustice; compensation",
+    "ex": "Victims seek redress for their losses.",
+    "ps": "جبران، اصلاح",
+    "ur": "ازالہ، تلافی"
+  },
+  "reel": {
+    "en": "a spool for thread or film; to stagger",
+    "ex": "He reeled from the shocking news.",
+    "ps": "رول، قرقره؛ ټکان خوړل",
+    "ur": "ریل، چرخی؛ لڑکھڑانا"
+  },
+  "refinery": {
+    "en": "a factory that purifies oil or sugar",
+    "ex": "The oil refinery employs thousands.",
+    "ps": "تصفیه‌خانه",
+    "ur": "ریفائنری، صاف کرنے کا کارخانہ"
+  },
+  "refresh": {
+    "en": "to make fresh again; to update",
+    "ex": "Refresh the page to see new results.",
+    "ps": "تازه کول",
+    "ur": "تازہ کرنا"
+  },
+  "refusal": {
+    "en": "saying no to something",
+    "ex": "His refusal surprised everyone.",
+    "ps": "انکار، رد",
+    "ur": "انکار"
+  },
+  "regal": {
+    "en": "royal; like a king or queen",
+    "ex": "She walked with regal dignity.",
+    "ps": "شاهي، شاهانه",
+    "ur": "شاہی، شاہانہ"
+  },
+  "regimen": {
+    "en": "a planned system of diet, exercise or treatment",
+    "ex": "He follows a strict exercise regimen.",
+    "ps": "منظم برنامه، پرهېز",
+    "ur": "منظم معمول، پرہیز"
+  },
+  "regression": {
+    "en": "returning to an earlier, worse state",
+    "ex": "Regression in learning worried teachers.",
+    "ps": "شا ته تګ، خرابېدنه",
+    "ur": "تنزلی، واپسی"
+  },
+  "rehabilitate": {
+    "en": "to restore health or reputation",
+    "ex": "The centre rehabilitates injured soldiers.",
+    "ps": "بیا رغول، ښه کول",
+    "ur": "بحال کرنا"
+  },
+  "rejoice": {
+    "en": "to feel or show great joy",
+    "ex": "They rejoiced at the good news.",
+    "ps": "خوښي کول",
+    "ur": "خوشی منانا"
+  },
+  "relapse": {
+    "en": "returning to illness or bad behaviour",
+    "ex": "He suffered a relapse after recovery.",
+    "ps": "بیا ناروغېدنه",
+    "ur": "دوبارہ بیماری، عود"
+  },
+  "relentless": {
+    "en": "never stopping; harsh and persistent",
+    "ex": "Relentless rain flooded the streets.",
+    "ps": "بې‌درېغه، دوامدار",
+    "ur": "مسلسل، بے رحم"
+  },
+  "remnant": {
+    "en": "a small remaining part",
+    "ex": "Only a remnant of the old wall remains.",
+    "ps": "پاتې شونی",
+    "ur": "باقی ماندہ حصہ"
+  },
+  "rendezvous": {
+    "en": "a meeting at an agreed time and place",
+    "ex": "Their rendezvous was at the old bridge.",
+    "ps": "ټاکلې لیدنه",
+    "ur": "طے شدہ ملاقات"
+  },
+  "renowned": {
+    "en": "famous and respected",
+    "ex": "She is a renowned poet.",
+    "ps": "مشهور، نوموتی",
+    "ur": "مشہور، نامور"
+  },
+  "renunciation": {
+    "en": "giving up something formally",
+    "ex": "His renunciation of wealth surprised many.",
+    "ps": "پرېښودنه، ترک",
+    "ur": "ترک، دستبرداری"
+  },
+  "reorganize": {
+    "en": "to organize again in a new way",
+    "ex": "They reorganized the company.",
+    "ps": "بیا تنظیمول",
+    "ur": "دوبارہ منظم کرنا"
+  },
+  "repeal": {
+    "en": "to officially cancel a law",
+    "ex": "Parliament repealed the old law.",
+    "ps": "لغوه کول",
+    "ur": "منسوخ کرنا"
+  },
+  "repel": {
+    "en": "to drive back; to disgust",
+    "ex": "The spray repels insects.",
+    "ps": "شا ته تمبول؛ کرکه کول",
+    "ur": "پیچھے دھکیلنا؛ نفرت دلانا"
+  },
+  "repertoire": {
+    "en": "the range of works or skills a person can perform",
+    "ex": "The singer's repertoire includes folk songs.",
+    "ps": "د کارونو ټولګه",
+    "ur": "فن کا ذخیرہ، مجموعہ"
+  },
+  "repetition": {
+    "en": "doing or saying something again",
+    "ex": "Repetition helps memorize vocabulary.",
+    "ps": "تکرار",
+    "ur": "تکرار"
+  },
+  "replica": {
+    "en": "an exact copy",
+    "ex": "This is a replica of the ancient statue.",
+    "ps": "کټ مټ کاپي",
+    "ur": "ہو بہو نقل"
+  },
+  "repository": {
+    "en": "a place where things are stored",
+    "ex": "The library is a repository of knowledge.",
+    "ps": "زېرمه، مخزن",
+    "ur": "ذخیرہ، مخزن"
+  },
+  "reprieve": {
+    "en": "a temporary delay of punishment or suffering",
+    "ex": "The prisoner received a reprieve.",
+    "ps": "لنډمهاله ځنډ، مهلت",
+    "ur": "عارضی مہلت"
+  },
+  "reprimand": {
+    "en": "an official scolding",
+    "ex": "He received a reprimand for lateness.",
+    "ps": "رسمي رټنه",
+    "ur": "سرکاری سرزنش"
+  },
+  "reproach": {
+    "en": "criticism for a fault; blame",
+    "ex": "She looked at him with reproach.",
+    "ps": "ملامت، نیوکه",
+    "ur": "ملامت، سرزنش"
+  },
+  "republic": {
+    "en": "a country governed by elected representatives",
+    "ex": "The republic held free elections.",
+    "ps": "جمهوریت",
+    "ur": "جمہوریہ"
+  },
+  "repugnant": {
+    "en": "extremely disgusting or unacceptable",
+    "ex": "Cruelty to children is repugnant.",
+    "ps": "کرکجن، ناوړه",
+    "ur": "قابلِ نفرت"
+  },
+  "repulsive": {
+    "en": "causing strong disgust",
+    "ex": "The repulsive smell made her ill.",
+    "ps": "کرکجن",
+    "ur": "نفرت انگیز"
+  },
+  "resemblance": {
+    "en": "similarity in appearance",
+    "ex": "He bears a strong resemblance to his father.",
+    "ps": "ورته والی",
+    "ur": "مشابہت"
+  },
+  "residual": {
+    "en": "remaining after most has gone",
+    "ex": "Residual effects lasted for weeks.",
+    "ps": "پاتې شونی",
+    "ur": "باقی ماندہ"
+  },
+  "resilience": {
+    "en": "ability to recover from difficulty",
+    "ex": "Resilience helps people survive hardship.",
+    "ps": "زغم، بیا رغېدنه",
+    "ur": "لچک، بحالی کی صلاحیت"
+  },
+  "resolute": {
+    "en": "firm and determined",
+    "ex": "She was resolute in her decision.",
+    "ps": "ټینګ، هوډمن",
+    "ur": "پختہ ارادے والا"
+  },
+  "resonance": {
+    "en": "deep echoing sound; emotional effect",
+    "ex": "The poem has deep resonance for Afghans.",
+    "ps": "انګازه، ژور اغېز",
+    "ur": "گونج، گہرا اثر"
+  },
+  "respite": {
+    "en": "a short rest from difficulty",
+    "ex": "Rain brought respite from the heat.",
+    "ps": "لنډ ارام، مهلت",
+    "ur": "عارضی آرام، مہلت"
+  },
+  "resplendent": {
+    "en": "shining brilliantly; splendid",
+    "ex": "She looked resplendent in her dress.",
+    "ps": "ځلېدونکی، ښکلی",
+    "ur": "چمکتا ہوا، شاندار"
+  },
+  "responsive": {
+    "en": "quick to react or answer",
+    "ex": "A responsive government listens to citizens.",
+    "ps": "ځواب ویونکی، چټک غبرګون",
+    "ur": "جوابدہ، فوری ردعمل دینے والا"
+  },
+  "restoration": {
+    "en": "returning something to its original condition",
+    "ex": "Restoration of the mosque took years.",
+    "ps": "بیا رغونه",
+    "ur": "بحالی، مرمت"
+  },
+  "restructure": {
+    "en": "to organize in a new way",
+    "ex": "They restructured the debt.",
+    "ps": "بیا جوړول، بدلون",
+    "ur": "دوبارہ تشکیل دینا"
+  },
+  "resurgence": {
+    "en": "revival or increase after decline",
+    "ex": "There is a resurgence of interest in poetry.",
+    "ps": "بیا راژوندي کېدنه",
+    "ur": "دوبارہ عروج، احیا"
+  },
+  "resurrect": {
+    "en": "to bring back to life or use again",
+    "ex": "They resurrected an old tradition.",
+    "ps": "بیا ژوندی کول",
+    "ur": "دوبارہ زندہ کرنا"
+  },
+  "retaliate": {
+    "en": "to attack in return for an attack",
+    "ex": "He retaliated against his critics.",
+    "ps": "غچ اخیستل، ځواب ورکول",
+    "ur": "جوابی کارروائی کرنا"
+  },
+  "retract": {
+    "en": "to withdraw a statement",
+    "ex": "He retracted his false claim.",
+    "ps": "بېرته اخیستل، انکار کول",
+    "ur": "واپس لینا"
+  },
+  "retribution": {
+    "en": "punishment for wrongdoing",
+    "ex": "He feared retribution for his crimes.",
+    "ps": "سزا، غچ",
+    "ur": "سزا، انتقام"
+  }
+}

@@ -596,3 +596,4 @@ mark.tts-hl{background:#f2b04e;color:#241a0f;border-radius:3px;padding:0 2px}
 .job-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent,#e08a2e),var(--accent2,#f2b04e));
   border-radius:99px;transition:width .25s}
 @media(max-width:640px){.job-stats{grid-template-columns:repeat(3,1fr)}}
+.saved-hl{cursor:pointer}.toast-undo{background:#f2b04e;border:0;border-radius:6px;padding:2px 10px;margin-left:8px;font-weight:700;cursor:pointer}

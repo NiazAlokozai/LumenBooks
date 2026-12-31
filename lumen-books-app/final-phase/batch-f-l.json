@@ -1,0 +1,3002 @@
+{
+  "fabricate": {
+    "en": "to invent something false; to make something",
+    "ex": "He tried to fabricate an excuse for being late.",
+    "ps": "جعل کول، جوړول",
+    "ur": "من گھڑت بنانا، تیار کرنا"
+  },
+  "facade": {
+    "en": "the front of a building; a false appearance",
+    "ex": "Behind his cheerful facade, he felt lonely.",
+    "ps": "د ودانۍ مخ، ظاهري بڼه",
+    "ur": "اگواڑا، ظاہری روپ"
+  },
+  "facet": {
+    "en": "one side or aspect of something",
+    "ex": "Poverty is only one facet of the problem.",
+    "ps": "اړخ، مخ",
+    "ur": "پہلو، رخ"
+  },
+  "factional": {
+    "en": "relating to small groups within a larger group that disagree",
+    "ex": "Factional fighting weakened the party.",
+    "ps": "ډله‌ییز",
+    "ur": "گروہی"
+  },
+  "fallible": {
+    "en": "able to make mistakes",
+    "ex": "Even experts are fallible and can be wrong.",
+    "ps": "خطا کېدونکی",
+    "ur": "غلطی کرنے والا"
+  },
+  "fallout": {
+    "en": "bad results after an event; harmful dust after a nuclear explosion",
+    "ex": "The fallout from the scandal damaged the company.",
+    "ps": "بدې پایلې",
+    "ur": "برے نتائج"
+  },
+  "falsify": {
+    "en": "to change something to make it false",
+    "ex": "He tried to falsify records to hide the money.",
+    "ps": "جعل کول",
+    "ur": "جھوٹا بنانا، جعل سازی کرنا"
+  },
+  "familiarize": {
+    "en": "to learn about something or teach someone about it",
+    "ex": "Please familiarize yourself with the rules before you start.",
+    "ps": "بلد کول، اشنا کول",
+    "ur": "واقف کرانا، آشنا کرنا"
+  },
+  "fanatic": {
+    "en": "a person with extreme, uncritical enthusiasm or belief",
+    "ex": "He is a football fanatic who never misses a match.",
+    "ps": "سخت پلوی",
+    "ur": "کٹر حامی، جنونی"
+  },
+  "fascination": {
+    "en": "very strong interest or attraction",
+    "ex": "Her fascination with stars began in childhood.",
+    "ps": "دلچسپي، جذب",
+    "ur": "کشش، دلچسپی"
+  },
+  "favorable": {
+    "en": "good, helpful, or showing approval",
+    "ex": "The weather was favorable for travelling.",
+    "ps": "مناسب، په ګټه",
+    "ur": "موافق، سازگار"
+  },
+  "fearless": {
+    "en": "not afraid; brave",
+    "ex": "The fearless girl spoke in front of the crowd.",
+    "ps": "بې وېرې، زړور",
+    "ur": "بے خوف، بہادر"
+  },
+  "fearsome": {
+    "en": "frightening; causing fear",
+    "ex": "The dog gave a fearsome growl.",
+    "ps": "وېروونکی",
+    "ur": "خوفناک"
+  },
+  "feign": {
+    "en": "to pretend to have a feeling or illness",
+    "ex": "He tried to feign illness to avoid work.",
+    "ps": "ځان ښودل، تمثیل کول",
+    "ur": "بہانہ کرنا، ظاہر کرنا"
+  },
+  "feral": {
+    "en": "wild, not tame",
+    "ex": "Feral cats lived behind the old building.",
+    "ps": "وحشي",
+    "ur": "جنگلی"
+  },
+  "ferment": {
+    "en": "to change by yeast or bacteria; to cause excitement or unrest",
+    "ex": "Ideas of freedom began to ferment in the city.",
+    "ps": "خمېرېدل، جوش راوستل",
+    "ur": "خمیر اٹھنا، ابال آنا"
+  },
+  "ferocity": {
+    "en": "fierce violence or intensity",
+    "ex": "The storm struck with great ferocity.",
+    "ps": "وحشت، سختي",
+    "ur": "درندگی، شدت"
+  },
+  "fervor": {
+    "en": "very strong feeling or enthusiasm",
+    "ex": "She spoke with fervor about education for girls.",
+    "ps": "جوش، ولوله",
+    "ur": "جوش، ولولہ"
+  },
+  "fester": {
+    "en": "to become worse over time; for a wound to become infected",
+    "ex": "Old anger can fester if it is never discussed.",
+    "ps": "خرابېدل، زور اخیستل",
+    "ur": "بگڑنا، بڑھنا"
+  },
+  "fiasco": {
+    "en": "a complete failure",
+    "ex": "The party ended in a fiasco when the lights went out.",
+    "ps": "بشپړه ناکامي",
+    "ur": "مکمل ناکامی"
+  },
+  "fictional": {
+    "en": "invented in a story, not real",
+    "ex": "Sherlock Holmes is a fictional character.",
+    "ps": "خیالي، افسانوي",
+    "ur": "افسانوی، خیالی"
+  },
+  "fiduciary": {
+    "en": "trusted to manage money or property for another person",
+    "ex": "A fiduciary must act in the client's interest.",
+    "ps": "امانتدار",
+    "ur": "امانت دار"
+  },
+  "figurative": {
+    "en": "using words in a non-literal, imaginative way",
+    "ex": "In figurative language, time can fly.",
+    "ps": "مجازي",
+    "ur": "مجازی"
+  },
+  "filibuster": {
+    "en": "a long speech used to delay a decision in parliament",
+    "ex": "The senator used a filibuster to block the vote.",
+    "ps": "اوږده وینا د ځنډ لپاره",
+    "ur": "تاخیری تقریر"
+  },
+  "finale": {
+    "en": "the last part of a show, story, or event",
+    "ex": "The finale of the novel surprised every reader.",
+    "ps": "وروستۍ برخه",
+    "ur": "اختتامی حصہ"
+  },
+  "firearm": {
+    "en": "a gun or other weapon that shoots bullets",
+    "ex": "Police seized an illegal firearm from the house.",
+    "ps": "وسله، ټوپک",
+    "ur": "آتشیں اسلحہ"
+  },
+  "firmness": {
+    "en": "strength and determination; hardness",
+    "ex": "She spoke with firmness and calm.",
+    "ps": "ټینګتیا",
+    "ur": "مضبوطی، استقامت"
+  },
+  "fissure": {
+    "en": "a long narrow crack or split",
+    "ex": "A fissure opened in the dry earth.",
+    "ps": "درز",
+    "ur": "دراڑ"
+  },
+  "fitful": {
+    "en": "starting and stopping; irregular",
+    "ex": "He had a fitful sleep all night.",
+    "ps": "وقفه‌یي، بې نظمه",
+    "ur": "وقفے وقفے سے"
+  },
+  "fixture": {
+    "en": "something fixed in place; a regular sports match",
+    "ex": "The old lamp is a fixture in the hall.",
+    "ps": "ثابت شی، لوبه",
+    "ur": "مستقل چیز، مقابلہ"
+  },
+  "flabbergasted": {
+    "en": "extremely surprised",
+    "ex": "I was flabbergasted by the unexpected news.",
+    "ps": "حیران پاتې",
+    "ur": "حیران رہ جانا"
+  },
+  "flaccid": {
+    "en": "soft and weak, not firm",
+    "ex": "The plant's leaves became flaccid in the heat.",
+    "ps": "نرم، سست",
+    "ur": "ڈھیلا، کمزور"
+  },
+  "flair": {
+    "en": "natural talent or stylish quality",
+    "ex": "She has a flair for languages.",
+    "ps": "ځانګړی استعداد، ذوق",
+    "ur": "خاص صلاحیت، ذوق"
+  },
+  "flamboyant": {
+    "en": "very bright, showy, and confident",
+    "ex": "He wore a flamboyant red jacket.",
+    "ps": "ښکاره، رنګین",
+    "ur": "بھڑکیلا، نمایاں"
+  },
+  "flattery": {
+    "en": "praise that is not sincere, used to please someone",
+    "ex": "Flattery will not change my decision.",
+    "ps": "چاپلوسي",
+    "ur": "خوشامد"
+  },
+  "flawless": {
+    "en": "perfect, without any fault",
+    "ex": "She gave a flawless performance.",
+    "ps": "بې عیبه",
+    "ur": "بے عیب"
+  },
+  "fleeting": {
+    "en": "lasting only a very short time",
+    "ex": "He caught a fleeting glimpse of her face.",
+    "ps": "لنډمهالی",
+    "ur": "عارضی، مختصر"
+  },
+  "flicker": {
+    "en": "to shine or move unsteadily; a small unsteady light",
+    "ex": "The candle began to flicker in the wind.",
+    "ps": "ځلېدل، ټمټم کول",
+    "ur": "ٹمٹمانا"
+  },
+  "flimsy": {
+    "en": "weak, thin, and easily broken; not convincing",
+    "ex": "He gave a flimsy excuse for missing class.",
+    "ps": "کمزوری، نازک",
+    "ur": "کمزور، نازک"
+  },
+  "flinch": {
+    "en": "to move back suddenly from pain or fear",
+    "ex": "She did not flinch when the doctor cleaned the wound.",
+    "ps": "شاته کېدل له وېرې",
+    "ur": "جھجکنا، پیچھے ہٹنا"
+  },
+  "flippant": {
+    "en": "not serious enough about something important",
+    "ex": "His flippant remark annoyed the teacher.",
+    "ps": "بې پروا، سپک",
+    "ur": "غیر سنجیدہ"
+  },
+  "flog": {
+    "en": "to beat someone with a whip or stick",
+    "ex": "In the old story, prisoners were flogged in public.",
+    "ps": "وهل",
+    "ur": "کوڑے مارنا"
+  },
+  "flounder": {
+    "en": "to struggle clumsily or be in difficulty",
+    "ex": "Without a plan, the business began to flounder.",
+    "ps": "لاس پښې وهل، ناکامېدل",
+    "ur": "جدوجہد کرنا، ناکام ہونا"
+  },
+  "fluke": {
+    "en": "a lucky result that happens by chance",
+    "ex": "His win was a fluke, not skill.",
+    "ps": "ناڅاپي بخت",
+    "ur": "اتفاقی کامیابی"
+  },
+  "flutter": {
+    "en": "to move quickly and lightly up and down",
+    "ex": "Butterflies flutter over the flowers.",
+    "ps": "رپېدل، الوتل",
+    "ur": "پھڑپھڑانا"
+  },
+  "focal": {
+    "en": "central and most important",
+    "ex": "Education is the focal point of her speech.",
+    "ps": "مرکزي",
+    "ur": "مرکزی"
+  },
+  "foil": {
+    "en": "to prevent something from succeeding; thin metal sheet",
+    "ex": "Police foiled the robbery plan.",
+    "ps": "ناکامول، ورق",
+    "ur": "ناکام بنانا، ورق"
+  },
+  "foliage": {
+    "en": "the leaves of a plant or tree",
+    "ex": "Autumn foliage covered the garden in gold.",
+    "ps": "پاڼې",
+    "ur": "پتے"
+  },
+  "folly": {
+    "en": "foolish behaviour or a foolish idea",
+    "ex": "It would be folly to ignore the warning.",
+    "ps": "حماقت",
+    "ur": "حماقت"
+  },
+  "foolhardy": {
+    "en": "brave in a foolish, risky way",
+    "ex": "It was foolhardy to cross the river at night.",
+    "ps": "بې احتیاطه زړور",
+    "ur": "لاپرواہ بہادر"
+  },
+  "foray": {
+    "en": "a short attack or a first attempt at something",
+    "ex": "It was her first foray into business.",
+    "ps": "برید، لومړۍ هڅه",
+    "ur": "حملہ، پہلی کوشش"
+  },
+  "forbear": {
+    "en": "to stop yourself from doing something; to be patient",
+    "ex": "Please forbear from judging him too quickly.",
+    "ps": "زغم کول، ځان ساتل",
+    "ur": "صبر کرنا، باز رہنا"
+  },
+  "forbidden": {
+    "en": "not allowed",
+    "ex": "Smoking is forbidden inside the hospital.",
+    "ps": "منع شوی",
+    "ur": "ممنوع"
+  },
+  "forceful": {
+    "en": "strong and powerful in effect",
+    "ex": "She made a forceful argument for change.",
+    "ps": "ځواکمن، اغېزمن",
+    "ur": "طاقتور، مؤثر"
+  },
+  "foreboding": {
+    "en": "a feeling that something bad will happen",
+    "ex": "A sense of foreboding filled the silent house.",
+    "ps": "بد احساس، وېره",
+    "ur": "برا اندیشہ، خوف"
+  },
+  "foreclose": {
+    "en": "to take property because a loan was not paid",
+    "ex": "The bank may foreclose on the house.",
+    "ps": "بندول، ضبط کول",
+    "ur": "بند کرنا، ضبط کرنا"
+  },
+  "foregone": {
+    "en": "certain to happen; already decided",
+    "ex": "The result was a foregone conclusion.",
+    "ps": "له مخکې ټاکل شوی",
+    "ur": "پہلے سے طے شدہ"
+  },
+  "foreground": {
+    "en": "the part of a picture or scene nearest to the viewer",
+    "ex": "Flowers filled the foreground of the painting.",
+    "ps": "مخکینۍ برخه",
+    "ur": "پیش منظر"
+  },
+  "foreshadow": {
+    "en": "to give a sign of something that will happen later",
+    "ex": "Dark clouds foreshadow a storm.",
+    "ps": "مخکې اشاره کول",
+    "ur": "پیشگی اشارہ کرنا"
+  },
+  "foresight": {
+    "en": "the ability to plan for the future",
+    "ex": "With foresight, he saved money for hard times.",
+    "ps": "دوراندېشي، وړاندوینه",
+    "ur": "دور اندیشی"
+  },
+  "foretell": {
+    "en": "to say what will happen in the future",
+    "ex": "No one can foretell the future exactly.",
+    "ps": "وړاندوینه کول",
+    "ur": "پیش گوئی کرنا"
+  },
+  "forfeit": {
+    "en": "to lose something as a punishment",
+    "ex": "If you break the rules, you may forfeit your prize.",
+    "ps": "له لاسه ورکول",
+    "ur": "ضبط ہونا، کھونا"
+  },
+  "forgo": {
+    "en": "to give up something you want",
+    "ex": "She decided to forgo dessert to save money.",
+    "ps": "پرېښودل",
+    "ur": "چھوڑ دینا"
+  },
+  "forlorn": {
+    "en": "lonely and sad; abandoned",
+    "ex": "The forlorn house stood empty on the hill.",
+    "ps": "یوازې، غمجن",
+    "ur": "تنہا، اداس"
+  },
+  "formalize": {
+    "en": "to make something official or follow a set form",
+    "ex": "They signed papers to formalize the agreement.",
+    "ps": "رسمي کول",
+    "ur": "رسمی شکل دینا"
+  },
+  "forsake": {
+    "en": "to leave or abandon someone or something",
+    "ex": "He promised never to forsake his family.",
+    "ps": "پرېښودل",
+    "ur": "ترک کرنا"
+  },
+  "fortify": {
+    "en": "to make stronger or protect with defences",
+    "ex": "Walls were built to fortify the city.",
+    "ps": "ټینګول، مضبوطول",
+    "ur": "مضبوط کرنا، قلعہ بندی کرنا"
+  },
+  "frankness": {
+    "en": "honesty and directness in speaking",
+    "ex": "I admire her frankness and courage.",
+    "ps": "رښتینولي، صفایي",
+    "ur": "صاف گوئی"
+  },
+  "fraught": {
+    "en": "filled with danger, trouble, or worry",
+    "ex": "The journey was fraught with danger.",
+    "ps": "ډک له خطر",
+    "ur": "خطرے سے بھرا ہوا"
+  },
+  "frenetic": {
+    "en": "very busy, fast, and excited",
+    "ex": "The office had a frenetic pace before Eid.",
+    "ps": "ډېر بوخت، ګډوډ",
+    "ur": "بہت مصروف، بے چین"
+  },
+  "frenzy": {
+    "en": "wild excitement or uncontrolled activity",
+    "ex": "The crowd went into a frenzy after the goal.",
+    "ps": "لېونتوب، سخت جوش",
+    "ur": "جنون، شدت"
+  },
+  "freshness": {
+    "en": "the quality of being new or fresh",
+    "ex": "The freshness of the bread pleased everyone.",
+    "ps": "تازه‌توب",
+    "ur": "تازگی"
+  },
+  "fret": {
+    "en": "to worry or be anxious",
+    "ex": "Do not fret about things you cannot change.",
+    "ps": "اندېښنه کول",
+    "ur": "پریشان ہونا"
+  },
+  "friendliness": {
+    "en": "kind and pleasant behaviour toward others",
+    "ex": "Her friendliness made guests feel welcome.",
+    "ps": "دوستانه چلند",
+    "ur": "دوستانہ رویہ"
+  },
+  "fright": {
+    "en": "a sudden feeling of fear",
+    "ex": "She gave a cry of fright in the dark.",
+    "ps": "وېره",
+    "ur": "خوف"
+  },
+  "frigid": {
+    "en": "very cold; unfriendly",
+    "ex": "A frigid wind blew from the mountains.",
+    "ps": "ډېر یخ",
+    "ur": "سخت سرد"
+  },
+  "frill": {
+    "en": "an extra decoration; an unnecessary extra",
+    "ex": "He likes simple clothes without frills.",
+    "ps": "اضافي ښکلا",
+    "ur": "اضافی سجاوٹ"
+  },
+  "frolic": {
+    "en": "to play happily and energetically",
+    "ex": "Children frolic in the park after school.",
+    "ps": "لوبې کول، خوښي",
+    "ur": "کھیل کود، خوشی"
+  },
+  "frostbite": {
+    "en": "injury to skin caused by extreme cold",
+    "ex": "Climbers risk frostbite in the mountains.",
+    "ps": "یخ وهنه",
+    "ur": "سردی سے جمنا"
+  },
+  "fruitful": {
+    "en": "producing good results",
+    "ex": "It was a fruitful meeting for both sides.",
+    "ps": "ګټور، حاصل ورکوونکی",
+    "ur": "نتیجہ خیز"
+  },
+  "fruitless": {
+    "en": "producing no good result",
+    "ex": "Their search for water was fruitless.",
+    "ps": "بې ګټې",
+    "ur": "بے نتیجہ"
+  },
+  "fully": {
+    "en": "completely",
+    "ex": "I fully understand your problem.",
+    "ps": "په بشپړه توګه",
+    "ur": "مکمل طور پر"
+  },
+  "fulsome": {
+    "en": "too much praise, so it seems insincere",
+    "ex": "His fulsome praise embarrassed her.",
+    "ps": "ډېر زیات ستاینه",
+    "ur": "حد سے زیادہ تعریف"
+  },
+  "fumble": {
+    "en": "to handle something clumsily; to make a mistake",
+    "ex": "He began to fumble with the keys in the dark.",
+    "ps": "لاس وهل، تېروتنه کول",
+    "ur": "ٹٹولنا، غلطی کرنا"
+  },
+  "functional": {
+    "en": "practical and useful; working",
+    "ex": "The design is simple but functional.",
+    "ps": "عملي، کارکوونکی",
+    "ur": "عملی، کارآمد"
+  },
+  "fungi": {
+    "en": "living things like mushrooms and mould",
+    "ex": "Fungi grow well in damp places.",
+    "ps": "فنګس، مرخیړي",
+    "ur": "پھپھوندی، کھمبیاں"
+  },
+  "funnel": {
+    "en": "a tube wide at the top and narrow at the bottom; to direct through a narrow space",
+    "ex": "Use a funnel to pour oil into the bottle.",
+    "ps": "قیف",
+    "ur": "قیف"
+  },
+  "furtherance": {
+    "en": "the act of helping something progress",
+    "ex": "He worked for the furtherance of peace.",
+    "ps": "پرمختګ، مرسته",
+    "ur": "پیش رفت، مدد"
+  },
+  "fusion": {
+    "en": "joining together into one; a mixture of styles",
+    "ex": "The dish is a fusion of Afghan and Indian flavours.",
+    "ps": "یوځای کېدل، ګډېدل",
+    "ur": "انضمام، ملاپ"
+  },
+  "futile": {
+    "en": "useless; having no chance of success",
+    "ex": "It is futile to argue with him when he is angry.",
+    "ps": "بې ګټې",
+    "ur": "بے فائدہ"
+  },
+  "gallant": {
+    "en": "brave and polite, especially toward women",
+    "ex": "The gallant soldier helped the old woman cross the street.",
+    "ps": "زړور، مهذب",
+    "ur": "بہادر، شائستہ"
+  },
+  "galore": {
+    "en": "in large amounts",
+    "ex": "There were flowers galore at the wedding.",
+    "ps": "ډېر زیات",
+    "ur": "بہت زیادہ، بھر مار"
+  },
+  "galvanize": {
+    "en": "to shock or encourage people into action",
+    "ex": "The speech will galvanize young people to vote.",
+    "ps": "هڅول، راپارول",
+    "ur": "ابھارنا، تحریک دینا"
+  },
+  "gambler": {
+    "en": "a person who bets money on games or events",
+    "ex": "The gambler lost all his money in one night.",
+    "ps": "قمارباز",
+    "ur": "جواری"
+  },
+  "gamut": {
+    "en": "the whole range of something",
+    "ex": "Her emotions ran the gamut from joy to grief.",
+    "ps": "ټول لړۍ",
+    "ur": "پورا سلسلہ"
+  },
+  "gape": {
+    "en": "to stare with an open mouth in surprise",
+    "ex": "Children gape at the magician's tricks.",
+    "ps": "خوله خلاصول، حیران کتل",
+    "ur": "منہ کھولنا، گھورنا"
+  },
+  "garb": {
+    "en": "clothing of a particular type",
+    "ex": "He wore traditional garb for the festival.",
+    "ps": "جامې",
+    "ur": "لباس"
+  },
+  "garish": {
+    "en": "too bright and showy",
+    "ex": "The garish sign hurt our eyes.",
+    "ps": "ډېر ځلېدونکی",
+    "ur": "بھڑکیلا"
+  },
+  "garner": {
+    "en": "to collect or earn something gradually",
+    "ex": "She worked hard to garner support for her plan.",
+    "ps": "راټولول",
+    "ur": "جمع کرنا"
+  },
+  "gastronomy": {
+    "en": "the art and science of good food and cooking",
+    "ex": "Gastronomy is part of French culture.",
+    "ps": "د خوړو هنر",
+    "ur": "کھانے پکانے کا فن"
+  },
+  "gaudy": {
+    "en": "too bright and showy in a tasteless way",
+    "ex": "She wore gaudy jewellery to the party.",
+    "ps": "ډېر ځلېدونکی",
+    "ur": "بھڑکیلا"
+  },
+  "gauge": {
+    "en": "to measure or judge something",
+    "ex": "It is hard to gauge his true feelings.",
+    "ps": "اندازه کول",
+    "ur": "ناپنا، اندازہ لگانا"
+  },
+  "gaunt": {
+    "en": "very thin and tired-looking",
+    "ex": "His gaunt face showed months of hunger.",
+    "ps": "ډنګر، ستړی",
+    "ur": "دبلا پتلا، تھکا ہوا"
+  },
+  "generalize": {
+    "en": "to make a general statement from particular facts",
+    "ex": "Do not generalize from one example.",
+    "ps": "عمومي کول",
+    "ur": "عمومی بنانا"
+  },
+  "genesis": {
+    "en": "the beginning or origin of something",
+    "ex": "The genesis of the idea was a childhood memory.",
+    "ps": "پیل، اصل",
+    "ur": "آغاز، اصل"
+  },
+  "genetics": {
+    "en": "the study of genes and inheritance",
+    "ex": "Genetics explains why children resemble parents.",
+    "ps": "جنتیک، وراثت پوهنه",
+    "ur": "جینیات"
+  },
+  "genial": {
+    "en": "friendly and pleasant",
+    "ex": "He gave us a genial welcome.",
+    "ps": "مهربان، خوش اخلاق",
+    "ur": "خوش اخلاق"
+  },
+  "geographical": {
+    "en": "relating to geography or the features of a place",
+    "ex": "Afghanistan has great geographical diversity.",
+    "ps": "جغرافیایي",
+    "ur": "جغرافیائی"
+  },
+  "ghastly": {
+    "en": "horrible and frightening; very pale",
+    "ex": "He told a ghastly story about ghosts.",
+    "ps": "وېروونکی",
+    "ur": "خوفناک"
+  },
+  "ghost": {
+    "en": "the spirit of a dead person appearing to the living",
+    "ex": "Children feared a ghost in the old house.",
+    "ps": "روح، پیری",
+    "ur": "بھوت، روح"
+  },
+  "ghostly": {
+    "en": "like a ghost; pale and frightening",
+    "ex": "A ghostly figure appeared in the fog.",
+    "ps": "روح ته ورته",
+    "ur": "بھوت جیسا"
+  },
+  "gibberish": {
+    "en": "meaningless or nonsense talk",
+    "ex": "The baby's gibberish made everyone laugh.",
+    "ps": "بې مانا خبرې",
+    "ur": "بے معنی باتیں"
+  },
+  "giddy": {
+    "en": "feeling dizzy; silly with excitement",
+    "ex": "She felt giddy after spinning around.",
+    "ps": "سرګرځېدونکی",
+    "ur": "چکر آنا"
+  },
+  "gigantic": {
+    "en": "extremely large",
+    "ex": "A gigantic tree stood in the village square.",
+    "ps": "ډېر لوی",
+    "ur": "بہت بڑا"
+  },
+  "gild": {
+    "en": "to cover with a thin layer of gold",
+    "ex": "Artists gild the frame to make it shine.",
+    "ps": "زرین کول",
+    "ur": "سنہرا کرنا"
+  },
+  "gimmick": {
+    "en": "a trick used to attract attention",
+    "ex": "The free gift was just a marketing gimmick.",
+    "ps": "چل، تبلیغي چل",
+    "ur": "حربہ، چال"
+  },
+  "gingerly": {
+    "en": "very carefully, to avoid harm",
+    "ex": "He gingerly picked up the broken glass.",
+    "ps": "په احتیاط",
+    "ur": "احتیاط سے"
+  },
+  "gist": {
+    "en": "the main point or general meaning",
+    "ex": "I understood the gist of his speech.",
+    "ps": "اصلي مطلب",
+    "ur": "خلاصہ، اصل بات"
+  },
+  "glacial": {
+    "en": "very cold and slow; relating to glaciers",
+    "ex": "Progress was glacial and frustrating.",
+    "ps": "یخ، ډېر ورو",
+    "ur": "برفانی، سست"
+  },
+  "gladly": {
+    "en": "with pleasure and willingness",
+    "ex": "I will gladly help you.",
+    "ps": "په خوښۍ",
+    "ur": "خوشی سے"
+  },
+  "glaring": {
+    "en": "very obvious; shining brightly",
+    "ex": "There is a glaring mistake in the report.",
+    "ps": "ښکاره، ځلېدونکی",
+    "ur": "نمایاں، چمکدار"
+  },
+  "glean": {
+    "en": "to collect information or grain gradually",
+    "ex": "She tried to glean facts from old letters.",
+    "ps": "راټولول",
+    "ur": "جمع کرنا، چننا"
+  },
+  "gleeful": {
+    "en": "very happy and excited",
+    "ex": "The gleeful children opened their gifts.",
+    "ps": "خوشحاله",
+    "ur": "خوش"
+  },
+  "glen": {
+    "en": "a narrow valley",
+    "ex": "A river ran through the quiet glen.",
+    "ps": "دره",
+    "ur": "وادی"
+  },
+  "glimmer": {
+    "en": "a faint light; a small sign of hope",
+    "ex": "A glimmer of hope remained in her heart.",
+    "ps": "کمه رڼا، هیله",
+    "ur": "ہلکی روشنی، امید"
+  },
+  "glint": {
+    "en": "a small flash of light",
+    "ex": "A glint of sunlight hit the window.",
+    "ps": "ځلا",
+    "ur": "چمک"
+  },
+  "glisten": {
+    "en": "to shine with reflected light",
+    "ex": "Dewdrops glisten in the morning sun.",
+    "ps": "ځلېدل",
+    "ur": "چمکنا"
+  },
+  "glitch": {
+    "en": "a small technical problem",
+    "ex": "A glitch in the system delayed the payments.",
+    "ps": "تخنیکي ستونزه",
+    "ur": "تکنیکی خرابی"
+  },
+  "gloat": {
+    "en": "to show pleasure at someone else's misfortune",
+    "ex": "Do not gloat over your rival's failure.",
+    "ps": "په بدۍ خوښېدل",
+    "ur": "دوسرے کی تکلیف پر خوش ہونا"
+  },
+  "glorify": {
+    "en": "to praise greatly or make something seem noble",
+    "ex": "Movies should not glorify violence.",
+    "ps": "ستایل، لوی کول",
+    "ur": "تعظیم کرنا"
+  },
+  "gloss": {
+    "en": "shine on a surface; a brief explanation",
+    "ex": "The gloss on the table reflected light.",
+    "ps": "ځلا، لنډه تشریح",
+    "ur": "چمک، مختصر تشریح"
+  },
+  "glossary": {
+    "en": "a list of difficult words with meanings",
+    "ex": "Check the glossary at the end of the book.",
+    "ps": "لغت لېست",
+    "ur": "فرہنگ"
+  },
+  "glossy": {
+    "en": "smooth and shiny",
+    "ex": "She printed the photo on glossy paper.",
+    "ps": "ځلېدونکی",
+    "ur": "چمکدار"
+  },
+  "glow": {
+    "en": "a soft steady light or warmth",
+    "ex": "The lamp gave a warm glow.",
+    "ps": "رڼا، تودوخه",
+    "ur": "روشنی، چمک"
+  },
+  "gluttony": {
+    "en": "greedy eating or drinking too much",
+    "ex": "Gluttony harms health and character.",
+    "ps": "ډېر خوړل، حرص",
+    "ur": "پیٹو پن، حرص"
+  },
+  "gnaw": {
+    "en": "to bite something repeatedly; to worry someone",
+    "ex": "Hunger began to gnaw at him during the journey.",
+    "ps": "ژوول، ځورول",
+    "ur": "کترنا، ستانا"
+  },
+  "goad": {
+    "en": "to provoke or encourage someone to do something",
+    "ex": "His friends goad him into taking risks.",
+    "ps": "هڅول، مجبورول",
+    "ur": "اکسانا"
+  },
+  "gobble": {
+    "en": "to eat quickly and greedily",
+    "ex": "Children gobble sweets at Eid.",
+    "ps": "ژر او په حرص خوړل",
+    "ur": "جلدی جلدی کھانا"
+  },
+  "goblet": {
+    "en": "a cup for wine, usually with a stem",
+    "ex": "The king drank from a golden goblet.",
+    "ps": "جام",
+    "ur": "جام، پیالہ"
+  },
+  "godlike": {
+    "en": "like a god in power or beauty",
+    "ex": "The statue had a godlike calm.",
+    "ps": "خدای ته ورته",
+    "ur": "خدا جیسا"
+  },
+  "godsend": {
+    "en": "something very helpful that comes unexpectedly",
+    "ex": "The rain was a godsend for farmers.",
+    "ps": "نعمت، مرسته",
+    "ur": "نعمت، مدد"
+  },
+  "gory": {
+    "en": "involving a lot of blood and violence",
+    "ex": "The film was too gory for children.",
+    "ps": "وینې ډک",
+    "ur": "خون آلود"
+  },
+  "governance": {
+    "en": "the way a country or organization is governed",
+    "ex": "Good governance builds public trust.",
+    "ps": "حکومتولي",
+    "ur": "حکمرانی"
+  },
+  "graft": {
+    "en": "to join plant tissue; dishonest use of power for money",
+    "ex": "Corruption and graft weakened the state.",
+    "ps": "پیوند، رشوت",
+    "ur": "پیوند، رشوت"
+  },
+  "grandiose": {
+    "en": "impressive but too grand or showy",
+    "ex": "He had grandiose plans that never worked.",
+    "ps": "لوی ښودونکی",
+    "ur": "شاندار دکھاوے والا"
+  },
+  "granite": {
+    "en": "a very hard grey or pink rock",
+    "ex": "The steps were cut from granite.",
+    "ps": "ګرانایټ ډبره",
+    "ur": "گرینائٹ"
+  },
+  "graphic": {
+    "en": "relating to drawing or images; vividly described",
+    "ex": "The book contains graphic descriptions of war.",
+    "ps": "انځوریز، څرګند",
+    "ur": "تصویری، واضح"
+  },
+  "grapple": {
+    "en": "to struggle with a problem or hold someone tightly",
+    "ex": "Leaders grapple with poverty and unemployment.",
+    "ps": "مبارزه کول، نیول",
+    "ur": "جدوجہد کرنا، پکڑنا"
+  },
+  "gratification": {
+    "en": "pleasure or satisfaction",
+    "ex": "Instant gratification can harm long-term goals.",
+    "ps": "خوښي، رضایت",
+    "ur": "تسکین، خوشی"
+  },
+  "gravely": {
+    "en": "very seriously",
+    "ex": "He was gravely ill in hospital.",
+    "ps": "په جدي توګه",
+    "ur": "سنجیدگی سے"
+  },
+  "gravitate": {
+    "en": "to be attracted toward something",
+    "ex": "Students gravitate toward teachers who listen.",
+    "ps": "جذبېدل",
+    "ur": "کشش ہونا"
+  },
+  "greatness": {
+    "en": "the quality of being great or important",
+    "ex": "True greatness lies in serving others.",
+    "ps": "لویي",
+    "ur": "عظمت"
+  },
+  "grievance": {
+    "en": "a complaint about unfair treatment",
+    "ex": "Workers presented their grievance to the manager.",
+    "ps": "شکایت",
+    "ur": "شکایت"
+  },
+  "grieve": {
+    "en": "to feel great sadness, especially after a death",
+    "ex": "She continues to grieve for her father.",
+    "ps": "غم کول",
+    "ur": "غم منانا"
+  },
+  "grime": {
+    "en": "dirt on a surface",
+    "ex": "Grime covered the windows of the old shop.",
+    "ps": "خیري، چټلي",
+    "ur": "میل، گندگی"
+  },
+  "gripe": {
+    "en": "to complain in an annoying way",
+    "ex": "Stop griping and help us finish.",
+    "ps": "شکایت کول",
+    "ur": "شکایت کرنا"
+  },
+  "gripping": {
+    "en": "very exciting and holding attention",
+    "ex": "It was a gripping story of survival.",
+    "ps": "په زړه پورې، نیوونکی",
+    "ur": "دلچسپ، گرفت میں لینے والا"
+  },
+  "grisly": {
+    "en": "horrible and disgusting, especially with death",
+    "ex": "Police found a grisly scene.",
+    "ps": "وېروونکی، کرکه‌ناک",
+    "ur": "خوفناک، گھناؤنا"
+  },
+  "grit": {
+    "en": "courage and determination; small pieces of stone",
+    "ex": "It takes grit to succeed after failure.",
+    "ps": "زړورتیا، شګه",
+    "ur": "حوصلہ، ریت"
+  },
+  "grope": {
+    "en": "to feel about with hands in the dark; to search uncertainly",
+    "ex": "He had to grope for the door in darkness.",
+    "ps": "لاس وهل",
+    "ur": "ٹٹولنا"
+  },
+  "grotesque": {
+    "en": "strange and ugly in an unnatural way",
+    "ex": "The mask had a grotesque face.",
+    "ps": "عجیب، بدشکله",
+    "ur": "عجیب، بدصورت"
+  },
+  "groundbreaking": {
+    "en": "new and important; innovative",
+    "ex": "It was a groundbreaking discovery in medicine.",
+    "ps": "نوی، انقلابي",
+    "ur": "انقلابی، نیا"
+  },
+  "groundless": {
+    "en": "without any good reason or evidence",
+    "ex": "His fears proved groundless.",
+    "ps": "بې بنسټه",
+    "ur": "بے بنیاد"
+  },
+  "groundwork": {
+    "en": "preparation that makes future work possible",
+    "ex": "They laid the groundwork for reform.",
+    "ps": "بنسټ، تیاری",
+    "ur": "بنیاد، تیاری"
+  },
+  "growl": {
+    "en": "to make a low angry sound",
+    "ex": "Dogs growl when they feel threatened.",
+    "ps": "غړمبېدل",
+    "ur": "غرانا"
+  },
+  "grudge": {
+    "en": "a lasting feeling of anger toward someone",
+    "ex": "He still holds a grudge against his brother.",
+    "ps": "کینه",
+    "ur": "کینہ، رنجش"
+  },
+  "grueling": {
+    "en": "very tiring and demanding",
+    "ex": "It was a grueling journey across the desert.",
+    "ps": "ستړی کوونکی",
+    "ur": "تھکا دینے والا"
+  },
+  "gruesome": {
+    "en": "horrible and disgusting, especially with violence",
+    "ex": "Police described a gruesome crime scene.",
+    "ps": "وېروونکی، کرکه‌ناک",
+    "ur": "خوفناک، گھناؤنا"
+  },
+  "guise": {
+    "en": "an outward appearance, often hiding the truth",
+    "ex": "Help came in the guise of a loan.",
+    "ps": "بڼه، ظاهري شکل",
+    "ur": "روپ، بھیس"
+  },
+  "gumption": {
+    "en": "courage, initiative, and common sense",
+    "ex": "She had the gumption to start her own business.",
+    "ps": "زړورتیا، هوښیاري",
+    "ur": "حوصلہ، سمجھداری"
+  },
+  "guru": {
+    "en": "a spiritual teacher or an expert",
+    "ex": "He is a guru of modern marketing.",
+    "ps": "استاد، لارښود",
+    "ur": "استاد، رہنما"
+  },
+  "gush": {
+    "en": "to flow out suddenly and strongly; to praise too much",
+    "ex": "Water began to gush from the broken pipe.",
+    "ps": "بهېدل، راوتل",
+    "ur": "بہنا، پھوٹنا"
+  },
+  "gutter": {
+    "en": "a channel at the edge of a road or roof for rainwater",
+    "ex": "Rainwater ran along the gutter.",
+    "ps": "ناله، ویاله",
+    "ur": "نالی، گٹر"
+  },
+  "guzzle": {
+    "en": "to drink or eat greedily and quickly",
+    "ex": "He guzzled a whole bottle of water.",
+    "ps": "ډېر څښل",
+    "ur": "بہت پینا"
+  },
+  "habitable": {
+    "en": "suitable for living in",
+    "ex": "The house is no longer habitable.",
+    "ps": "د اوسېدو وړ",
+    "ur": "قابل رہائش"
+  },
+  "habitually": {
+    "en": "regularly, as a habit",
+    "ex": "He habitually wakes before dawn.",
+    "ps": "په عادت سره",
+    "ur": "عادتاً"
+  },
+  "hailstorm": {
+    "en": "a storm with balls of ice falling",
+    "ex": "A hailstorm damaged the crops.",
+    "ps": "ږلۍ طوفان",
+    "ur": "ژالہ باری"
+  },
+  "hairline": {
+    "en": "very thin; a narrow crack",
+    "ex": "There was a hairline crack in the cup.",
+    "ps": "ډېر نری",
+    "ur": "بہت باریک"
+  },
+  "hallmark": {
+    "en": "a distinctive feature or sign of quality",
+    "ex": "Honesty is the hallmark of a good leader.",
+    "ps": "نښه، ځانګړتیا",
+    "ur": "پہچان، خصوصیت"
+  },
+  "hallucination": {
+    "en": "seeing or hearing something that is not real",
+    "ex": "Fever can cause a hallucination.",
+    "ps": "خیال لیدل",
+    "ur": "وہم، خیالی منظر"
+  },
+  "halting": {
+    "en": "slow and stopping often, not fluent",
+    "ex": "He spoke in halting English.",
+    "ps": "ورو، درېدونکی",
+    "ur": "رک رک کر"
+  },
+  "hamper": {
+    "en": "to make progress difficult",
+    "ex": "Snow will hamper rescue efforts.",
+    "ps": "خنډ کېدل",
+    "ur": "رکاوٹ بننا"
+  },
+  "handiwork": {
+    "en": "work done by hand; something someone has made",
+    "ex": "The beautiful carpet is her handiwork.",
+    "ps": "لاسي کار",
+    "ur": "ہاتھ کا کام"
+  },
+  "handsome": {
+    "en": "good-looking; large in amount",
+    "ex": "He is a handsome young man.",
+    "ps": "ښکلی",
+    "ur": "خوبصورت، وجیہہ"
+  },
+  "haphazard": {
+    "en": "without order or planning",
+    "ex": "Books lay in a haphazard pile.",
+    "ps": "بې نظمه",
+    "ur": "بے ترتیب"
+  },
+  "harassment": {
+    "en": "repeated behaviour that annoys or threatens someone",
+    "ex": "The company has a policy against harassment.",
+    "ps": "ځورونه",
+    "ur": "ہراسانی"
+  },
+  "hardship": {
+    "en": "great difficulty or suffering",
+    "ex": "Many families face economic hardship.",
+    "ps": "سختي، ستونزه",
+    "ur": "مشکل، تکلیف"
+  },
+  "harmless": {
+    "en": "not causing harm",
+    "ex": "The snake is harmless to humans.",
+    "ps": "بې ضرره",
+    "ur": "بے ضرر"
+  },
+  "harmonious": {
+    "en": "pleasant together; without conflict",
+    "ex": "They live in a harmonious community.",
+    "ps": "همغږی",
+    "ur": "ہم آہنگ"
+  },
+  "harness": {
+    "en": "to control and use power or energy",
+    "ex": "Solar panels harness the power of the sun.",
+    "ps": "کارول، قابو کول",
+    "ur": "استعمال کرنا، قابو کرنا"
+  },
+  "harshness": {
+    "en": "severity or cruelty",
+    "ex": "The harshness of winter surprised them.",
+    "ps": "سختي",
+    "ur": "سختی"
+  },
+  "hasten": {
+    "en": "to hurry or make something happen sooner",
+    "ex": "We must hasten to finish before dark.",
+    "ps": "بېړه کول",
+    "ur": "جلدی کرنا"
+  },
+  "hasty": {
+    "en": "done quickly, without enough thought",
+    "ex": "Do not make a hasty decision.",
+    "ps": "بېړنی",
+    "ur": "جلد بازی والا"
+  },
+  "haunt": {
+    "en": "to visit repeatedly; to trouble someone's mind",
+    "ex": "Memories of war haunt him at night.",
+    "ps": "ځورول، ورتلل",
+    "ur": "ستانا، بار بار آنا"
+  },
+  "haven": {
+    "en": "a safe place",
+    "ex": "The library was a haven of quiet.",
+    "ps": "پناه ځای",
+    "ur": "پناہ گاہ"
+  },
+  "havoc": {
+    "en": "great destruction and confusion",
+    "ex": "The flood caused havoc in the village.",
+    "ps": "ویجاړي، ګډوډي",
+    "ur": "تباہی، افراتفری"
+  },
+  "hazy": {
+    "en": "not clear because of mist or confusion",
+    "ex": "The mountains looked hazy in the morning.",
+    "ps": "تیاره، ناڅرګند",
+    "ur": "دھندلا، غیر واضح"
+  },
+  "headstrong": {
+    "en": "determined to do what one wants, stubborn",
+    "ex": "The headstrong boy refused advice.",
+    "ps": "ضد کوونکی",
+    "ur": "ضدی"
+  },
+  "healing": {
+    "en": "the process of becoming healthy again",
+    "ex": "Healing takes time after an injury.",
+    "ps": "درملنه، روغېدنه",
+    "ur": "شفا، علاج"
+  },
+  "heartfelt": {
+    "en": "sincere and deeply felt",
+    "ex": "Please accept my heartfelt thanks.",
+    "ps": "له زړه",
+    "ur": "دل سے"
+  },
+  "hearth": {
+    "en": "the floor of a fireplace; home",
+    "ex": "The family gathered around the hearth.",
+    "ps": "اورځای، کور",
+    "ur": "آتش دان، گھر"
+  },
+  "heartless": {
+    "en": "cruel, without sympathy",
+    "ex": "It was heartless to laugh at her pain.",
+    "ps": "بې زړه، ظالم",
+    "ur": "بے رحم"
+  },
+  "heavenly": {
+    "en": "very pleasant; relating to heaven",
+    "ex": "The garden had a heavenly scent.",
+    "ps": "اسماني، ډېر ښه",
+    "ur": "آسمانی، بہت اچھا"
+  },
+  "heckle": {
+    "en": "to interrupt a speaker with rude comments",
+    "ex": "Some people began to heckle the speaker.",
+    "ps": "ځورول په چیغو",
+    "ur": "آوازے کسنا"
+  },
+  "hectic": {
+    "en": "very busy and full of activity",
+    "ex": "It was a hectic day at the hospital.",
+    "ps": "بوخت، ګډوډ",
+    "ur": "مصروف، افراتفری والا"
+  },
+  "heirloom": {
+    "en": "a valuable object passed down in a family",
+    "ex": "This ring is a family heirloom.",
+    "ps": "میراثي شی",
+    "ur": "خاندانی ورثہ"
+  },
+  "hellish": {
+    "en": "very unpleasant, like hell",
+    "ex": "They endured hellish heat in the desert.",
+    "ps": "دوزخي، ډېر بد",
+    "ur": "جہنمی، بہت برا"
+  },
+  "herald": {
+    "en": "to announce something; a messenger",
+    "ex": "Spring flowers herald warmer days.",
+    "ps": "اعلانول، مخکښ",
+    "ur": "اعلان کرنا، پیش رو"
+  },
+  "heretic": {
+    "en": "a person whose beliefs differ from official religion",
+    "ex": "He was called a heretic for questioning the priests.",
+    "ps": "مخالف عقیده لرونکی",
+    "ur": "بدعتی، مخالف عقیدہ"
+  },
+  "heroic": {
+    "en": "very brave",
+    "ex": "Firefighters made a heroic rescue.",
+    "ps": "اتلولي",
+    "ur": "بہادرانہ"
+  },
+  "heroism": {
+    "en": "great bravery",
+    "ex": "His heroism saved many lives.",
+    "ps": "اتلوالي",
+    "ur": "بہادری"
+  },
+  "hesitant": {
+    "en": "slow to act because of doubt",
+    "ex": "She was hesitant to speak in public.",
+    "ps": "زړه نازړه",
+    "ur": "ہچکچاہٹ والا"
+  },
+  "hesitation": {
+    "en": "pausing because of doubt",
+    "ex": "After some hesitation, he agreed.",
+    "ps": "زړه نازړه والی",
+    "ur": "ہچکچاہٹ"
+  },
+  "heterogeneous": {
+    "en": "made of different kinds of things",
+    "ex": "The city has a heterogeneous population.",
+    "ps": "بېلابېل ډولونه",
+    "ur": "مختلف اقسام کا"
+  },
+  "heyday": {
+    "en": "the time of greatest success or popularity",
+    "ex": "In its heyday, the theatre was always full.",
+    "ps": "اوج، ښه وخت",
+    "ur": "عروج کا زمانہ"
+  },
+  "hideous": {
+    "en": "extremely ugly or unpleasant",
+    "ex": "A hideous monster appeared in the story.",
+    "ps": "ډېر بدشکله",
+    "ur": "بہت بدصورت"
+  },
+  "hilarity": {
+    "en": "great amusement and laughter",
+    "ex": "His joke caused hilarity in the classroom.",
+    "ps": "خندا، خوښي",
+    "ur": "ہنسی، خوشی"
+  },
+  "hindrance": {
+    "en": "something that makes progress difficult",
+    "ex": "Lack of money was a hindrance to her studies.",
+    "ps": "خنډ",
+    "ur": "رکاوٹ"
+  },
+  "hinge": {
+    "en": "a joint on which a door swings; to depend on something",
+    "ex": "Success may hinge on one decision.",
+    "ps": "قبضه، تړلی کېدل",
+    "ur": "قبضہ، منحصر ہونا"
+  },
+  "hitherto": {
+    "en": "until now",
+    "ex": "Hitherto, no one had solved the problem.",
+    "ps": "تر اوسه",
+    "ur": "اب تک"
+  },
+  "hoard": {
+    "en": "to collect and keep a large amount secretly",
+    "ex": "People hoard food during a crisis.",
+    "ps": "زېرمه کول",
+    "ur": "ذخیرہ کرنا"
+  },
+  "hoarse": {
+    "en": "with a rough, weak voice",
+    "ex": "His voice was hoarse from shouting.",
+    "ps": "غږ خراب",
+    "ur": "بھاری آواز"
+  },
+  "hoax": {
+    "en": "a trick or false story meant to deceive",
+    "ex": "The bomb threat was a hoax.",
+    "ps": "چل، دروغ",
+    "ur": "دھوکا، جھوٹ"
+  },
+  "hollow": {
+    "en": "empty inside; without real value",
+    "ex": "The tree trunk was hollow.",
+    "ps": "تش، خالي",
+    "ur": "کھوکھلا"
+  },
+  "holy": {
+    "en": "sacred, connected with God or religion",
+    "ex": "Mecca is a holy city for Muslims.",
+    "ps": "سپېڅلی",
+    "ur": "مقدس"
+  },
+  "homage": {
+    "en": "public respect or honour shown to someone",
+    "ex": "They paid homage to the fallen soldiers.",
+    "ps": "درناوی",
+    "ur": "خراج تحسین"
+  },
+  "homeless": {
+    "en": "without a home",
+    "ex": "The charity helps homeless families.",
+    "ps": "بې کوره",
+    "ur": "بے گھر"
+  },
+  "homely": {
+    "en": "simple and comfortable like home",
+    "ex": "The small inn had a homely atmosphere.",
+    "ps": "ساده، کورنی",
+    "ur": "سادہ، گھریلو"
+  },
+  "homestead": {
+    "en": "a house and land where a family lives",
+    "ex": "Their homestead lay beside the river.",
+    "ps": "کور او ځمکه",
+    "ur": "گھر اور زمین"
+  },
+  "honorary": {
+    "en": "given as an honour without the usual requirements",
+    "ex": "She received an honorary degree.",
+    "ps": "افتخاري",
+    "ur": "اعزازی"
+  },
+  "hopeful": {
+    "en": "feeling hope; likely to succeed",
+    "ex": "We are hopeful about the peace talks.",
+    "ps": "هیله من",
+    "ur": "پرامید"
+  },
+  "hopeless": {
+    "en": "without hope; very bad",
+    "ex": "The situation seemed hopeless.",
+    "ps": "بې هیلي",
+    "ur": "ناامید"
+  },
+  "horde": {
+    "en": "a large crowd of people",
+    "ex": "A horde of fans rushed to the gate.",
+    "ps": "ډله، لښکر",
+    "ur": "ہجوم، گروہ"
+  },
+  "horrific": {
+    "en": "very shocking and frightening",
+    "ex": "The accident was horrific.",
+    "ps": "وېروونکی",
+    "ur": "خوفناک"
+  },
+  "horrify": {
+    "en": "to shock and frighten greatly",
+    "ex": "Images of war horrify children.",
+    "ps": "وېرول",
+    "ur": "خوفزدہ کرنا"
+  },
+  "hotly": {
+    "en": "with strong feeling or anger",
+    "ex": "The issue was hotly debated.",
+    "ps": "په سختۍ، په تودوخه",
+    "ur": "شدت سے"
+  },
+  "hover": {
+    "en": "to stay in the air in one place; to wait nearby",
+    "ex": "Bees hover over the flowers.",
+    "ps": "ځوړند کېدل، ګرځېدل",
+    "ur": "منڈلانا"
+  },
+  "hub": {
+    "en": "the central part of something",
+    "ex": "Kabul is a hub for trade.",
+    "ps": "مرکز",
+    "ur": "مرکز"
+  },
+  "huddle": {
+    "en": "to gather closely together",
+    "ex": "Children huddle together for warmth.",
+    "ps": "راټولېدل",
+    "ur": "اکٹھے ہونا"
+  },
+  "hull": {
+    "en": "the main body of a ship; outer covering of a seed",
+    "ex": "The ship's hull was damaged by rocks.",
+    "ps": "بېړۍ بدن، پوستکی",
+    "ur": "جہاز کا ڈھانچہ، چھلکا"
+  },
+  "humanize": {
+    "en": "to make something more humane or human",
+    "ex": "Stories humanize distant suffering.",
+    "ps": "انساني کول",
+    "ur": "انسانی بنانا"
+  },
+  "humility": {
+    "en": "the quality of being humble",
+    "ex": "He accepted praise with humility.",
+    "ps": "عاجزي",
+    "ur": "عاجزی"
+  },
+  "hunch": {
+    "en": "a feeling about something without proof",
+    "ex": "I have a hunch that he will come.",
+    "ps": "اټکل، احساس",
+    "ur": "اندازہ، احساس"
+  },
+  "hunter": {
+    "en": "a person or animal that hunts",
+    "ex": "The hunter tracked the deer through snow.",
+    "ps": "ښکاري",
+    "ur": "شکاری"
+  },
+  "hurl": {
+    "en": "to throw something with great force",
+    "ex": "Protesters hurl stones at the wall.",
+    "ps": "غورځول",
+    "ur": "پھینکنا"
+  },
+  "hurriedly": {
+    "en": "quickly and in a rush",
+    "ex": "She hurriedly packed her bag.",
+    "ps": "په بېړه",
+    "ur": "جلدی سے"
+  },
+  "husbandry": {
+    "en": "farming, especially raising animals",
+    "ex": "Animal husbandry is vital in rural areas.",
+    "ps": "کرنه، مالداري",
+    "ur": "کھیتی باڑی، مویشی پالنا"
+  },
+  "hush": {
+    "en": "silence; to make someone quiet",
+    "ex": "A hush fell over the room.",
+    "ps": "چوپتیا",
+    "ur": "خاموشی"
+  },
+  "hustle": {
+    "en": "busy activity; to move or work quickly",
+    "ex": "City life is full of hustle and noise.",
+    "ps": "بوختیا، هڅه",
+    "ur": "بھاگ دوڑ، کوشش"
+  },
+  "hybrid": {
+    "en": "a mixture of two different things",
+    "ex": "This is a hybrid car using petrol and electricity.",
+    "ps": "ګډ، دوه رګه",
+    "ur": "مخلوط، دوغلا"
+  },
+  "hype": {
+    "en": "excessive publicity or excitement",
+    "ex": "The film did not live up to the hype.",
+    "ps": "تبلیغ، شور",
+    "ur": "تشہیر، شور"
+  },
+  "hypocritical": {
+    "en": "pretending to have beliefs one does not really have",
+    "ex": "It is hypocritical to preach honesty and lie.",
+    "ps": "منافقانه",
+    "ur": "منافقانہ"
+  },
+  "hypothetical": {
+    "en": "based on an imagined situation, not real",
+    "ex": "Let us consider a hypothetical example.",
+    "ps": "فرضي",
+    "ur": "فرضی"
+  },
+  "icon": {
+    "en": "a symbol, image, or famous person representing something",
+    "ex": "She became an icon of courage.",
+    "ps": "نښه، انځور",
+    "ur": "علامت، شبیہ"
+  },
+  "iconic": {
+    "en": "very famous and representative",
+    "ex": "The bridge is an iconic landmark.",
+    "ps": "مشهور، نښه‌ییز",
+    "ur": "مشہور، علامتی"
+  },
+  "idealistic": {
+    "en": "believing in perfect ideals, sometimes unrealistically",
+    "ex": "Young students are often idealistic.",
+    "ps": "مثالي فکر لرونکی",
+    "ur": "مثال پسند"
+  },
+  "idealize": {
+    "en": "to think of someone or something as perfect",
+    "ex": "Do not idealize the past.",
+    "ps": "مثالي ګڼل",
+    "ur": "مثالی سمجھنا"
+  },
+  "idiomatic": {
+    "en": "using natural expressions of a language",
+    "ex": "His English is fluent and idiomatic.",
+    "ps": "اصطلاحي",
+    "ur": "محاوراتی"
+  },
+  "idiosyncratic": {
+    "en": "having unusual personal habits or features",
+    "ex": "His idiosyncratic style made him famous.",
+    "ps": "ځانګړی عادت لرونکی",
+    "ur": "خاص مزاج والا"
+  },
+  "idleness": {
+    "en": "laziness; not working",
+    "ex": "Idleness wastes precious time.",
+    "ps": "سستي",
+    "ur": "سستی"
+  },
+  "idolize": {
+    "en": "to admire someone greatly, almost as a god",
+    "ex": "Fans idolize famous singers.",
+    "ps": "ډېر ستایل، عبادت کول",
+    "ur": "پوجنا، بہت سراہنا"
+  },
+  "ignite": {
+    "en": "to start burning; to cause strong feelings",
+    "ex": "A spark can ignite dry grass.",
+    "ps": "بلول، پیل کول",
+    "ur": "آگ لگانا، شروع کرنا"
+  },
+  "ignominy": {
+    "en": "public shame or disgrace",
+    "ex": "He suffered the ignominy of defeat.",
+    "ps": "شرم، بدنامي",
+    "ur": "رسوائی، بدنامی"
+  },
+  "illiterate": {
+    "en": "unable to read or write",
+    "ex": "Many adults remain illiterate without schooling.",
+    "ps": "نالوستی",
+    "ur": "ان پڑھ"
+  },
+  "illuminating": {
+    "en": "helping to explain or understand something",
+    "ex": "It was an illuminating lecture on history.",
+    "ps": "روښانه کوونکی",
+    "ur": "روشن کرنے والا"
+  },
+  "illusory": {
+    "en": "based on illusion, not real",
+    "ex": "His sense of safety was illusory.",
+    "ps": "خیالي، غولوونکی",
+    "ur": "خیالی، دھوکا دینے والا"
+  },
+  "illustrative": {
+    "en": "serving as an example or explanation",
+    "ex": "This story is illustrative of her courage.",
+    "ps": "مثال ورکوونکی",
+    "ur": "مثال دینے والا"
+  },
+  "imagery": {
+    "en": "descriptive language that creates pictures in the mind",
+    "ex": "The poem is rich in imagery.",
+    "ps": "انځورګري",
+    "ur": "تصویری بیان"
+  },
+  "imbalance": {
+    "en": "lack of balance or equality",
+    "ex": "There is an imbalance between income and spending.",
+    "ps": "نابرابري، بې توازني",
+    "ur": "عدم توازن"
+  },
+  "imbue": {
+    "en": "to fill with a feeling or quality",
+    "ex": "Her speech was imbued with hope.",
+    "ps": "ډکول",
+    "ur": "بھر دینا"
+  },
+  "immature": {
+    "en": "not fully developed; childish",
+    "ex": "His immature behaviour annoyed everyone.",
+    "ps": "نابالغ، ناپوخ",
+    "ur": "ناپختہ"
+  },
+  "immeasurable": {
+    "en": "too great to be measured",
+    "ex": "Her kindness brought immeasurable joy.",
+    "ps": "بې اندازې",
+    "ur": "بے حد"
+  },
+  "immerse": {
+    "en": "to put completely under water; to involve deeply",
+    "ex": "Immerse yourself in the book and forget the noise.",
+    "ps": "ډوبول، بوختول",
+    "ur": "ڈبونا، مشغول کرنا"
+  },
+  "immigration": {
+    "en": "moving to live permanently in another country",
+    "ex": "Immigration changed the city's culture.",
+    "ps": "کډوالي",
+    "ur": "ہجرت، امیگریشن"
+  },
+  "immobile": {
+    "en": "not moving or unable to move",
+    "ex": "He lay immobile after the accident.",
+    "ps": "بې حرکته",
+    "ur": "بے حرکت"
+  },
+  "immortal": {
+    "en": "living forever; never forgotten",
+    "ex": "Great poets become immortal through their words.",
+    "ps": "نه مړ کېدونکی",
+    "ur": "لافانی"
+  },
+  "immovable": {
+    "en": "impossible to move; firm",
+    "ex": "The rock seemed immovable.",
+    "ps": "نه خوځېدونکی",
+    "ur": "نہ ہلنے والا"
+  },
+  "impairment": {
+    "en": "damage or weakening of ability",
+    "ex": "Hearing impairment made school difficult.",
+    "ps": "کمزوري، زیان",
+    "ur": "کمزوری، نقصان"
+  },
+  "impartial": {
+    "en": "fair, not favouring one side",
+    "ex": "A judge must be impartial.",
+    "ps": "بې طرفه",
+    "ur": "غیر جانبدار"
+  },
+  "impassioned": {
+    "en": "filled with strong emotion",
+    "ex": "She made an impassioned plea for peace.",
+    "ps": "جذباتي",
+    "ur": "جذباتی"
+  },
+  "impatience": {
+    "en": "annoyance at having to wait",
+    "ex": "His impatience showed in his voice.",
+    "ps": "بې صبري",
+    "ur": "بے صبری"
+  },
+  "impeccable": {
+    "en": "perfect, without faults",
+    "ex": "She speaks impeccable English.",
+    "ps": "بې عیبه",
+    "ur": "بے عیب"
+  },
+  "impede": {
+    "en": "to slow down or block progress",
+    "ex": "Fear can impede learning.",
+    "ps": "خنډ کول",
+    "ur": "رکاوٹ ڈالنا"
+  },
+  "impediment": {
+    "en": "something that blocks progress; a speech problem",
+    "ex": "Poverty is an impediment to education.",
+    "ps": "خنډ",
+    "ur": "رکاوٹ"
+  },
+  "imperfect": {
+    "en": "not perfect; having faults",
+    "ex": "We are all imperfect human beings.",
+    "ps": "نیمګړی",
+    "ur": "نامکمل"
+  },
+  "imperil": {
+    "en": "to put in danger",
+    "ex": "War will imperil innocent lives.",
+    "ps": "په خطر کې اچول",
+    "ur": "خطرے میں ڈالنا"
+  },
+  "impermeable": {
+    "en": "not allowing liquid or gas to pass through",
+    "ex": "The coat is made of impermeable material.",
+    "ps": "نه تېرېدونکی",
+    "ur": "ناقابل نفوذ"
+  },
+  "impetus": {
+    "en": "force or energy that causes movement or action",
+    "ex": "The grant gave impetus to research.",
+    "ps": "هڅونه، ځواک",
+    "ur": "تحریک، زور"
+  },
+  "implant": {
+    "en": "to put something firmly inside; to insert into the body",
+    "ex": "Teachers implant values in young minds.",
+    "ps": "اېښودل، کرل",
+    "ur": "لگانا، بٹھانا"
+  },
+  "imposing": {
+    "en": "large and impressive",
+    "ex": "An imposing castle stood on the hill.",
+    "ps": "لوی، اغېزمن",
+    "ur": "بڑا، مؤثر"
+  },
+  "impoverish": {
+    "en": "to make poor",
+    "ex": "War can impoverish a whole nation.",
+    "ps": "بېوزله کول",
+    "ur": "غریب کرنا"
+  },
+  "impoverished": {
+    "en": "very poor",
+    "ex": "Impoverished families need support.",
+    "ps": "بېوزله",
+    "ur": "غریب، مفلس"
+  },
+  "impregnable": {
+    "en": "impossible to capture or break into",
+    "ex": "The fortress seemed impregnable.",
+    "ps": "نه نیول کېدونکی",
+    "ur": "ناقابل تسخیر"
+  },
+  "impressionable": {
+    "en": "easily influenced, especially when young",
+    "ex": "Children are impressionable and copy adults.",
+    "ps": "ژر اغېزمنېدونکی",
+    "ur": "جلد متاثر ہونے والا"
+  },
+  "impressive": {
+    "en": "causing admiration because of size, quality, or skill",
+    "ex": "It was an impressive achievement.",
+    "ps": "اغېزمن",
+    "ur": "متاثر کن"
+  },
+  "imprisonment": {
+    "en": "being kept in prison",
+    "ex": "He was sentenced to life imprisonment.",
+    "ps": "بندي کېدنه",
+    "ur": "قید"
+  },
+  "improbable": {
+    "en": "not likely to happen or be true",
+    "ex": "It is improbable that he forgot.",
+    "ps": "ناشونی، کم امکان",
+    "ur": "غیر محتمل"
+  },
+  "improper": {
+    "en": "not suitable or correct; indecent",
+    "ex": "It is improper to shout in a library.",
+    "ps": "نامناسب",
+    "ur": "نامناسب"
+  },
+  "impropriety": {
+    "en": "improper behaviour",
+    "ex": "Financial impropriety ruined his career.",
+    "ps": "نامناسب چلند",
+    "ur": "نامناسب رویہ"
+  },
+  "improvement": {
+    "en": "making something better; becoming better",
+    "ex": "There is room for improvement in your writing.",
+    "ps": "پرمختګ، ښه والی",
+    "ur": "بہتری"
+  },
+  "impudent": {
+    "en": "rude and disrespectful",
+    "ex": "The impudent boy answered back to his teacher.",
+    "ps": "بې ادبه",
+    "ur": "بے ادب"
+  },
+  "impulsively": {
+    "en": "without thinking first",
+    "ex": "He impulsively bought an expensive watch.",
+    "ps": "بې فکره، ناڅاپي",
+    "ur": "بغیر سوچے، اچانک"
+  },
+  "inaccessible": {
+    "en": "difficult or impossible to reach",
+    "ex": "The village is inaccessible in winter.",
+    "ps": "نه رسېدونکی",
+    "ur": "ناقابل رسائی"
+  },
+  "inadequacy": {
+    "en": "lack of enough quality or amount",
+    "ex": "Feelings of inadequacy held her back.",
+    "ps": "کمښت",
+    "ur": "کمی"
+  },
+  "inalienable": {
+    "en": "that cannot be taken away, especially rights",
+    "ex": "Freedom is an inalienable right.",
+    "ps": "نه اخیستل کېدونکی حق",
+    "ur": "ناقابل تنسیخ حق"
+  },
+  "inanimate": {
+    "en": "not alive",
+    "ex": "A stone is an inanimate object.",
+    "ps": "بې سا",
+    "ur": "بے جان"
+  },
+  "inaugurate": {
+    "en": "to officially open or begin something",
+    "ex": "The president will inaugurate the new school.",
+    "ps": "پرانیستل، پیل کول",
+    "ur": "افتتاح کرنا"
+  },
+  "inauguration": {
+    "en": "an official opening ceremony",
+    "ex": "Thousands attended the inauguration.",
+    "ps": "پرانیسته، مراسم",
+    "ur": "افتتاح، تقریب"
+  },
+  "incapable": {
+    "en": "not able to do something",
+    "ex": "He is incapable of lying.",
+    "ps": "ناتوانه",
+    "ur": "ناقابل، نااہل"
+  },
+  "incapacitate": {
+    "en": "to make someone unable to work or act",
+    "ex": "Illness can incapacitate a worker.",
+    "ps": "ناتوانه کول",
+    "ur": "نااہل کرنا"
+  },
+  "incarnate": {
+    "en": "in human form; representing a quality perfectly",
+    "ex": "He is evil incarnate in the novel.",
+    "ps": "مجسم",
+    "ur": "مجسم"
+  },
+  "incarnation": {
+    "en": "a person who represents a quality; a life in a body",
+    "ex": "She is the incarnation of kindness.",
+    "ps": "مجسم کېدنه، بڼه",
+    "ur": "اوتار، تجسم"
+  },
+  "incautious": {
+    "en": "not careful enough",
+    "ex": "An incautious remark caused anger.",
+    "ps": "بې احتیاطه",
+    "ur": "بے احتیاط"
+  },
+  "incentivize": {
+    "en": "to encourage by offering a reward",
+    "ex": "Companies incentivize workers with bonuses.",
+    "ps": "هڅول",
+    "ur": "ترغیب دینا"
+  },
+  "incessantly": {
+    "en": "without stopping",
+    "ex": "Rain fell incessantly all night.",
+    "ps": "پرله پسې",
+    "ur": "مسلسل"
+  },
+  "incidental": {
+    "en": "happening by chance; less important",
+    "ex": "Incidental expenses added to the cost.",
+    "ps": "ضمني، ناڅاپي",
+    "ur": "ضمنی، اتفاقی"
+  },
+  "incite": {
+    "en": "to encourage violence or strong action",
+    "ex": "His words could incite hatred.",
+    "ps": "پارول، هڅول",
+    "ur": "اکسانا"
+  },
+  "inclement": {
+    "en": "bad weather, cold and stormy",
+    "ex": "Inclement weather delayed the flight.",
+    "ps": "خراب هوا",
+    "ur": "خراب موسم"
+  },
+  "inclination": {
+    "en": "a tendency or desire to do something",
+    "ex": "He has an inclination toward music.",
+    "ps": "میلان، غوښتنه",
+    "ur": "رجحان، خواہش"
+  },
+  "inclusivity": {
+    "en": "including people of all kinds fairly",
+    "ex": "Inclusivity makes a school stronger.",
+    "ps": "شمولیت",
+    "ur": "شمولیت"
+  },
+  "incoherent": {
+    "en": "not clear or logical; difficult to understand",
+    "ex": "His speech was incoherent with fever.",
+    "ps": "بې تړاوه، ګډوډ",
+    "ur": "غیر مربوط"
+  },
+  "incomparable": {
+    "en": "so good that nothing equals it",
+    "ex": "Her beauty was incomparable.",
+    "ps": "بې ساری",
+    "ur": "بے مثال"
+  },
+  "incompatible": {
+    "en": "not able to exist or work together",
+    "ex": "Their plans are incompatible.",
+    "ps": "نه جوړېدونکی",
+    "ur": "ناموافق"
+  },
+  "incompetent": {
+    "en": "not having the skill to do a job well",
+    "ex": "An incompetent manager harms the team.",
+    "ps": "نالایق",
+    "ur": "نااہل"
+  },
+  "incomplete": {
+    "en": "not finished or lacking parts",
+    "ex": "The report is incomplete.",
+    "ps": "نیمګړی",
+    "ur": "نامکمل"
+  },
+  "incomprehensible": {
+    "en": "impossible to understand",
+    "ex": "His handwriting is incomprehensible.",
+    "ps": "نه پوهېدونکی",
+    "ur": "ناقابل فہم"
+  },
+  "inconceivable": {
+    "en": "impossible to imagine or believe",
+    "ex": "Such cruelty is inconceivable.",
+    "ps": "نه تصور کېدونکی",
+    "ur": "ناقابل تصور"
+  },
+  "inconclusive": {
+    "en": "not leading to a definite result",
+    "ex": "The test results were inconclusive.",
+    "ps": "بې پایلې",
+    "ur": "غیر حتمی"
+  },
+  "inconsistent": {
+    "en": "not staying the same; contradictory",
+    "ex": "His story was inconsistent.",
+    "ps": "بې ثباته، متضاد",
+    "ur": "غیر مستقل، متضاد"
+  },
+  "inconvenience": {
+    "en": "trouble or difficulty caused",
+    "ex": "Sorry for the inconvenience.",
+    "ps": "تکلیف، ستونزه",
+    "ur": "تکلیف، زحمت"
+  },
+  "incorruptible": {
+    "en": "impossible to bribe or corrupt",
+    "ex": "An incorruptible judge is a blessing.",
+    "ps": "نه فاسدېدونکی",
+    "ur": "ناقابل رشوت"
+  },
+  "increasingly": {
+    "en": "more and more",
+    "ex": "Technology is increasingly important.",
+    "ps": "په زیاتېدونکي ډول",
+    "ur": "بڑھتے ہوئے"
+  },
+  "incredulity": {
+    "en": "unwillingness to believe something",
+    "ex": "She stared in incredulity at the news.",
+    "ps": "نه باور",
+    "ur": "بے یقینی"
+  },
+  "increment": {
+    "en": "a small increase",
+    "ex": "Salaries rise by a small increment each year.",
+    "ps": "زیاتوالی",
+    "ur": "اضافہ"
+  },
+  "incriminate": {
+    "en": "to make someone appear guilty of a crime",
+    "ex": "The evidence may incriminate him.",
+    "ps": "تورنول",
+    "ur": "الزام لگانا"
+  },
+  "incumbent": {
+    "en": "the person currently holding an office; necessary as a duty",
+    "ex": "The incumbent president faces a strong rival.",
+    "ps": "اوسنی چارواکی، لازم",
+    "ur": "موجودہ عہدیدار، لازم"
+  },
+  "incur": {
+    "en": "to become responsible for a cost or suffer something",
+    "ex": "Do not incur unnecessary debt.",
+    "ps": "لګښت اړول",
+    "ur": "اٹھانا، مول لینا"
+  },
+  "indecisive": {
+    "en": "unable to make decisions quickly",
+    "ex": "An indecisive leader loses trust.",
+    "ps": "پرېکړه نه کوونکی",
+    "ur": "فیصلہ نہ کرنے والا"
+  },
+  "indefinite": {
+    "en": "not exact or clear; without a fixed end",
+    "ex": "He will stay for an indefinite period.",
+    "ps": "نامعلوم، بې حده",
+    "ur": "غیر معین"
+  },
+  "indemnify": {
+    "en": "to pay for loss or damage",
+    "ex": "Insurance will indemnify you for the loss.",
+    "ps": "تاوان ورکول",
+    "ur": "نقصان پورا کرنا"
+  },
+  "indemnity": {
+    "en": "payment for loss; protection against loss",
+    "ex": "The contract includes an indemnity clause.",
+    "ps": "تاوان، ضمانت",
+    "ur": "معاوضہ، ضمانت"
+  },
+  "indeterminate": {
+    "en": "not known exactly",
+    "ex": "The cause remains indeterminate.",
+    "ps": "نامعلوم",
+    "ur": "غیر متعین"
+  },
+  "indicative": {
+    "en": "showing or suggesting something",
+    "ex": "Silence is indicative of agreement.",
+    "ps": "ښودونکی",
+    "ur": "اشارہ کرنے والا"
+  },
+  "indict": {
+    "en": "to officially accuse someone of a crime",
+    "ex": "The court will indict him for fraud.",
+    "ps": "تورنول",
+    "ur": "فرد جرم لگانا"
+  },
+  "indictment": {
+    "en": "a formal accusation of a crime",
+    "ex": "The indictment listed three charges.",
+    "ps": "تور، فرد جرم",
+    "ur": "فرد جرم"
+  },
+  "indignantly": {
+    "en": "with anger at unfair treatment",
+    "ex": "She indignantly denied the charge.",
+    "ps": "په غوسه",
+    "ur": "غصے سے"
+  },
+  "indignity": {
+    "en": "treatment that causes shame or loss of respect",
+    "ex": "He suffered the indignity of public insult.",
+    "ps": "سپکاوی",
+    "ur": "بے عزتی"
+  },
+  "jackpot": {
+    "en": "a large prize in a lottery or game",
+    "ex": "She won the jackpot and became rich.",
+    "ps": "لوی انعام",
+    "ur": "بڑا انعام"
+  },
+  "jaded": {
+    "en": "tired and bored because of too much experience",
+    "ex": "After years of fame, he felt jaded.",
+    "ps": "ستړی، بې خونده",
+    "ur": "تھکا ہوا، اکتایا ہوا"
+  },
+  "jaggedness": {
+    "en": "the quality of having sharp uneven edges",
+    "ex": "The jaggedness of the rocks cut his hands.",
+    "ps": "تېره څنډې",
+    "ur": "نوکیلا پن"
+  },
+  "jailbreak": {
+    "en": "an escape from prison",
+    "ex": "Police searched for men after the jailbreak.",
+    "ps": "له زندانه تېښته",
+    "ur": "جیل توڑ کر فرار"
+  },
+  "jailer": {
+    "en": "a person who guards prisoners in a jail",
+    "ex": "The jailer locked the cell door.",
+    "ps": "زندان ساتونکی",
+    "ur": "جیلر"
+  },
+  "jargon": {
+    "en": "special words used by a profession, hard for others",
+    "ex": "Avoid medical jargon when speaking to patients.",
+    "ps": "اصطلاحات",
+    "ur": "اصطلاحات"
+  },
+  "jaundiced": {
+    "en": "having a negative, prejudiced view; yellow in colour",
+    "ex": "He has a jaundiced view of politics.",
+    "ps": "تعصب لرونکی",
+    "ur": "متعصب"
+  },
+  "jaunty": {
+    "en": "cheerful and confident in manner",
+    "ex": "She wore a jaunty hat and smiled.",
+    "ps": "خوشحاله، سپک",
+    "ur": "خوش مزاج"
+  },
+  "jeer": {
+    "en": "to mock or insult someone loudly",
+    "ex": "The crowd began to jeer at the player.",
+    "ps": "مسخرې کول",
+    "ur": "مذاق اڑانا"
+  },
+  "jeopardize": {
+    "en": "to put something in danger",
+    "ex": "Do not jeopardize your future for quick money.",
+    "ps": "په خطر کې اچول",
+    "ur": "خطرے میں ڈالنا"
+  },
+  "jeopardy": {
+    "en": "danger of harm or loss",
+    "ex": "His job is in jeopardy.",
+    "ps": "خطر",
+    "ur": "خطرہ"
+  },
+  "jest": {
+    "en": "a joke; to speak jokingly",
+    "ex": "He said it in jest, not seriously.",
+    "ps": "ټوکه",
+    "ur": "مذاق"
+  },
+  "jettison": {
+    "en": "to throw away or abandon something",
+    "ex": "The crew had to jettison cargo to save the ship.",
+    "ps": "غورځول، پرېښودل",
+    "ur": "پھینک دینا، ترک کرنا"
+  },
+  "jeweler": {
+    "en": "a person who makes or sells jewellery",
+    "ex": "The jeweler repaired her gold ring.",
+    "ps": "زرګر",
+    "ur": "جوہری"
+  },
+  "jibe": {
+    "en": "an insulting or mocking remark",
+    "ex": "His jibe about her accent hurt her.",
+    "ps": "طنز، ټوکه",
+    "ur": "طنز، مذاق"
+  },
+  "jilt": {
+    "en": "to suddenly end a romantic relationship",
+    "ex": "She decided to jilt him before the wedding.",
+    "ps": "پرېښودل",
+    "ur": "چھوڑ دینا"
+  },
+  "jingle": {
+    "en": "a light ringing sound; a short advertising song",
+    "ex": "Bells jingle on the horse's harness.",
+    "ps": "شرنګېدل",
+    "ur": "جھنکار"
+  },
+  "jittery": {
+    "en": "nervous and anxious",
+    "ex": "Coffee makes me jittery.",
+    "ps": "عصبي، وارخطا",
+    "ur": "گھبرایا ہوا"
+  },
+  "jointly": {
+    "en": "together with others",
+    "ex": "They jointly own the shop.",
+    "ps": "په ګډه",
+    "ur": "مشترکہ طور پر"
+  },
+  "jokingly": {
+    "en": "in a joking way",
+    "ex": "He jokingly called himself a king.",
+    "ps": "په ټوکه",
+    "ur": "مذاق میں"
+  },
+  "jolt": {
+    "en": "a sudden shake or shock",
+    "ex": "The bus stopped with a jolt.",
+    "ps": "ټکان",
+    "ur": "جھٹکا"
+  },
+  "jovial": {
+    "en": "cheerful and friendly",
+    "ex": "He is a jovial host who loves guests.",
+    "ps": "خوش اخلاق",
+    "ur": "خوش مزاج"
+  },
+  "joyful": {
+    "en": "very happy",
+    "ex": "It was a joyful celebration.",
+    "ps": "خوشحاله",
+    "ur": "خوش"
+  },
+  "joyless": {
+    "en": "without happiness",
+    "ex": "He led a joyless life of work.",
+    "ps": "بې خوښۍ",
+    "ur": "بے خوشی"
+  },
+  "joyous": {
+    "en": "full of happiness",
+    "ex": "They shared a joyous reunion.",
+    "ps": "خوشحاله",
+    "ur": "پرمسرت"
+  },
+  "jubilant": {
+    "en": "extremely happy because of success",
+    "ex": "Jubilant fans celebrated all night.",
+    "ps": "خوشحاله",
+    "ur": "خوش و خرم"
+  },
+  "judicial": {
+    "en": "relating to courts and judges",
+    "ex": "The judicial system must be independent.",
+    "ps": "عدلي",
+    "ur": "عدالتی"
+  },
+  "juggle": {
+    "en": "to keep several objects in the air; to manage many tasks",
+    "ex": "She must juggle work and family.",
+    "ps": "لوبې کول، سمبالول",
+    "ur": "شعبدہ بازی، سنبھالنا"
+  },
+  "juicy": {
+    "en": "full of juice; interesting and exciting",
+    "ex": "He told a juicy story about the mayor.",
+    "ps": "رس لرونکی، په زړه پورې",
+    "ur": "رس بھرا، دلچسپ"
+  },
+  "jumble": {
+    "en": "a confused mixture; to mix up",
+    "ex": "Papers lay in a jumble on the desk.",
+    "ps": "ګډوډي",
+    "ur": "گڈمڈ"
+  },
+  "jumpy": {
+    "en": "nervous and easily frightened",
+    "ex": "Loud noises make the cat jumpy.",
+    "ps": "وارخطا",
+    "ur": "گھبرایا ہوا"
+  },
+  "junction": {
+    "en": "a place where roads or lines meet",
+    "ex": "Turn left at the junction.",
+    "ps": "څلورلارې، نښلونه",
+    "ur": "چوراہا، سنگم"
+  },
+  "juncture": {
+    "en": "a particular point in time or stage",
+    "ex": "At this juncture, we must decide.",
+    "ps": "مرحله، وخت",
+    "ur": "مرحلہ، موقع"
+  },
+  "junk": {
+    "en": "old or useless things",
+    "ex": "Clear the junk from the garage.",
+    "ps": "بې ګټې شی",
+    "ur": "کباڑ، بیکار چیز"
+  },
+  "jurist": {
+    "en": "an expert in law",
+    "ex": "The jurist wrote books on justice.",
+    "ps": "قانون پوه",
+    "ur": "قانون دان"
+  },
+  "just": {
+    "en": "fair and morally right; only",
+    "ex": "It was a just decision.",
+    "ps": "عادل، یوازې",
+    "ur": "منصف، صرف"
+  },
+  "justifiable": {
+    "en": "reasonable and able to be defended",
+    "ex": "His anger was justifiable.",
+    "ps": "توجیه کېدونکی",
+    "ur": "قابل جواز"
+  },
+  "justification": {
+    "en": "a reason that makes something acceptable",
+    "ex": "There is no justification for cruelty.",
+    "ps": "توجیه",
+    "ur": "جواز"
+  },
+  "juvenile": {
+    "en": "relating to young people; childish",
+    "ex": "Juvenile crime is rising in the city.",
+    "ps": "ځوان، ماشومانه",
+    "ur": "نوجوان، بچکانہ"
+  },
+  "juxtaposition": {
+    "en": "placing things side by side for comparison",
+    "ex": "The juxtaposition of wealth and poverty was striking.",
+    "ps": "څنګ په څنګ ایښودنه",
+    "ur": "ساتھ ساتھ رکھنا"
+  },
+  "kaleidoscope": {
+    "en": "a tube with coloured patterns; a constantly changing pattern",
+    "ex": "The market was a kaleidoscope of colours.",
+    "ps": "رنګین ننداره",
+    "ur": "رنگ برنگا منظر"
+  },
+  "keel": {
+    "en": "the long structure along the bottom of a ship",
+    "ex": "The ship's keel scraped the rocks.",
+    "ps": "بېړۍ لاندې برخه",
+    "ur": "جہاز کا نچلا حصہ"
+  },
+  "keenly": {
+    "en": "with strong interest or sharp feeling",
+    "ex": "She keenly felt the loss of her friend.",
+    "ps": "په شوق، په شدت",
+    "ur": "شوق سے، شدت سے"
+  },
+  "keenness": {
+    "en": "strong interest or enthusiasm; sharpness",
+    "ex": "His keenness for learning impressed teachers.",
+    "ps": "شوق، تېزوالی",
+    "ur": "شوق، تیزی"
+  },
+  "keeper": {
+    "en": "a person who guards or looks after something",
+    "ex": "The keeper feeds the animals each morning.",
+    "ps": "ساتونکی",
+    "ur": "رکھوالا"
+  },
+  "keepsake": {
+    "en": "an object kept to remember someone",
+    "ex": "She kept the letter as a keepsake.",
+    "ps": "یادګار",
+    "ur": "یادگار"
+  },
+  "kennel": {
+    "en": "a shelter for a dog",
+    "ex": "The dog sleeps in its kennel.",
+    "ps": "د سپي کور",
+    "ur": "کتے کا گھر"
+  },
+  "kernel": {
+    "en": "the inner part of a nut or seed; the central part",
+    "ex": "There is a kernel of truth in his story.",
+    "ps": "هسته، زړی",
+    "ur": "گری، مغز"
+  },
+  "keystone": {
+    "en": "the central stone in an arch; the most important part",
+    "ex": "Trust is the keystone of friendship.",
+    "ps": "بنسټ ډبره",
+    "ur": "بنیادی پتھر"
+  },
+  "khaki": {
+    "en": "a dull yellow-brown colour, often for uniforms",
+    "ex": "Soldiers wore khaki uniforms.",
+    "ps": "خاکي رنګ",
+    "ur": "خاکی رنگ"
+  },
+  "kidding": {
+    "en": "joking; not serious",
+    "ex": "I was only kidding when I said that.",
+    "ps": "ټوکه کول",
+    "ur": "مذاق کرنا"
+  },
+  "kidnap": {
+    "en": "to take someone away illegally by force",
+    "ex": "Criminals tried to kidnap the businessman.",
+    "ps": "تښتول",
+    "ur": "اغوا کرنا"
+  },
+  "killer": {
+    "en": "a person or thing that kills",
+    "ex": "The killer was caught by police.",
+    "ps": "وژونکی",
+    "ur": "قاتل"
+  },
+  "kiln": {
+    "en": "a furnace for baking bricks or pottery",
+    "ex": "Bricks are baked in a kiln.",
+    "ps": "بټۍ",
+    "ur": "بھٹہ"
+  },
+  "kindhearted": {
+    "en": "kind and generous by nature",
+    "ex": "A kindhearted neighbour helped the widow.",
+    "ps": "مهربان زړه لرونکی",
+    "ur": "نیک دل"
+  },
+  "kindle": {
+    "en": "to light a fire; to arouse a feeling",
+    "ex": "Stories can kindle hope in children.",
+    "ps": "بلول، پارول",
+    "ur": "جلانا، بھڑکانا"
+  },
+  "kindly": {
+    "en": "in a kind way; please",
+    "ex": "She spoke kindly to the old man.",
+    "ps": "په مهربانۍ",
+    "ur": "مہربانی سے"
+  },
+  "kindred": {
+    "en": "related by family; similar in nature",
+    "ex": "They are kindred spirits who love poetry.",
+    "ps": "خپلوان، ورته",
+    "ur": "رشتہ دار، مشابہ"
+  },
+  "kinetic": {
+    "en": "relating to movement",
+    "ex": "Kinetic energy increases with speed.",
+    "ps": "حرکي",
+    "ur": "حرکی"
+  },
+  "kingfisher": {
+    "en": "a brightly coloured bird that catches fish",
+    "ex": "A kingfisher dived into the river.",
+    "ps": "ماهي نیوونکی مرغه",
+    "ur": "ماہی خور پرندہ"
+  },
+  "kingly": {
+    "en": "like a king; royal and dignified",
+    "ex": "He had a kingly manner.",
+    "ps": "شاهي",
+    "ur": "شاہی"
+  },
+  "kiosk": {
+    "en": "a small shop or booth",
+    "ex": "Buy a newspaper at the kiosk.",
+    "ps": "کوچنی دوکان",
+    "ur": "چھوٹی دکان، کھوکھا"
+  },
+  "knack": {
+    "en": "a natural skill at doing something",
+    "ex": "She has a knack for fixing machines.",
+    "ps": "مهارت",
+    "ur": "مہارت"
+  },
+  "knave": {
+    "en": "a dishonest man",
+    "ex": "The knave cheated everyone in the village.",
+    "ps": "بد سړی",
+    "ur": "بد معاش"
+  },
+  "knightly": {
+    "en": "brave and honourable like a knight",
+    "ex": "His knightly courage saved the lady.",
+    "ps": "اتلولي",
+    "ur": "بہادرانہ"
+  },
+  "knit": {
+    "en": "to make cloth by looping yarn with needles",
+    "ex": "Grandmother loves to knit sweaters.",
+    "ps": "اوبدل",
+    "ur": "بننا"
+  },
+  "knob": {
+    "en": "a round handle on a door or drawer",
+    "ex": "Turn the knob to open the door.",
+    "ps": "لاستی، غوټه",
+    "ur": "دستہ، گانٹھ"
+  },
+  "knot": {
+    "en": "a fastening made by tying rope or string; a problem",
+    "ex": "Tie a knot in the rope.",
+    "ps": "غوټه",
+    "ur": "گانٹھ"
+  },
+  "knowingly": {
+    "en": "intentionally, with knowledge",
+    "ex": "He knowingly broke the rule.",
+    "ps": "په پوهه، قصداً",
+    "ur": "جان بوجھ کر"
+  },
+  "knowledgeable": {
+    "en": "knowing a lot about a subject",
+    "ex": "She is knowledgeable about history.",
+    "ps": "پوه",
+    "ur": "باخبر، علم والا"
+  },
+  "labyrinth": {
+    "en": "a maze; a complicated system of paths",
+    "ex": "The old city is a labyrinth of narrow streets.",
+    "ps": "ګډوډه لاره، لابیرنت",
+    "ur": "بھول بھلیاں"
+  },
+  "laden": {
+    "en": "heavily loaded with something",
+    "ex": "Trees laden with fruit bent low.",
+    "ps": "بار شوی",
+    "ur": "لدا ہوا"
+  },
+  "lagging": {
+    "en": "falling behind others",
+    "ex": "Lagging students need extra help.",
+    "ps": "وروسته پاتې",
+    "ur": "پیچھے رہنے والا"
+  },
+  "laid-back": {
+    "en": "relaxed and not easily worried",
+    "ex": "He has a laid-back attitude to life.",
+    "ps": "ارام، بې پروا",
+    "ur": "پرسکون، لاپرواہ"
+  },
+  "landfall": {
+    "en": "arrival at land after a sea or air journey",
+    "ex": "The ship made landfall at dawn.",
+    "ps": "ځمکې ته رسېدنه",
+    "ur": "ساحل پر پہنچنا"
+  },
+  "languid": {
+    "en": "slow and relaxed, without energy",
+    "ex": "She moved with languid grace.",
+    "ps": "سست، کمزوری",
+    "ur": "سست، کمزور"
+  },
+  "languish": {
+    "en": "to become weak or suffer in an unpleasant situation",
+    "ex": "Prisoners languish in dark cells.",
+    "ps": "کمزوری کېدل، ځورېدل",
+    "ur": "کمزور ہونا، تڑپنا"
+  },
+  "lap": {
+    "en": "the top of the legs when sitting; one circuit of a track",
+    "ex": "The child sat on her mother's lap.",
+    "ps": "غېږ، پړاو",
+    "ur": "گود، چکر"
+  },
+  "lapse": {
+    "en": "a small mistake; a period of time passing",
+    "ex": "A lapse in concentration caused the error.",
+    "ps": "تېروتنه، تېرېدنه",
+    "ur": "غلطی، گزرنا"
+  },
+  "lash": {
+    "en": "to hit with a whip; an eyelash",
+    "ex": "Waves lash against the rocks.",
+    "ps": "وهل، مژه",
+    "ur": "کوڑا مارنا، پلک"
+  },
+  "lasting": {
+    "en": "continuing for a long time",
+    "ex": "Peace needs lasting trust.",
+    "ps": "پاتې کېدونکی",
+    "ur": "دیرپا"
+  },
+  "latent": {
+    "en": "present but hidden or not yet active",
+    "ex": "He has latent talent for music.",
+    "ps": "پټ، ناست",
+    "ur": "پوشیدہ، مخفی"
+  },
+  "lateral": {
+    "en": "relating to the side",
+    "ex": "Lateral thinking solves problems creatively.",
+    "ps": "اړخیز",
+    "ur": "پہلو کا"
+  },
+  "laud": {
+    "en": "to praise highly",
+    "ex": "Critics laud her new novel.",
+    "ps": "ستایل",
+    "ur": "تعریف کرنا"
+  },
+  "laughable": {
+    "en": "so bad or silly that it causes laughter",
+    "ex": "His excuse was laughable.",
+    "ps": "خندا وړ",
+    "ur": "مضحکہ خیز"
+  },
+  "law-abiding": {
+    "en": "obeying the law",
+    "ex": "Law-abiding citizens respect traffic rules.",
+    "ps": "قانون منونکی",
+    "ur": "قانون کا پابند"
+  },
+  "lawful": {
+    "en": "allowed by law",
+    "ex": "It is lawful to protest peacefully.",
+    "ps": "قانوني",
+    "ur": "قانونی"
+  },
+  "lawless": {
+    "en": "without law or control",
+    "ex": "The lawless region was dangerous.",
+    "ps": "بې قانونه",
+    "ur": "بے قانون"
+  },
+  "lawsuit": {
+    "en": "a case brought to a court of law",
+    "ex": "He filed a lawsuit against the company.",
+    "ps": "دعوه",
+    "ur": "مقدمہ"
+  },
+  "lax": {
+    "en": "not strict or careful enough",
+    "ex": "Lax security allowed the theft.",
+    "ps": "سست، نرم",
+    "ur": "ڈھیلا، نرم"
+  },
+  "laziness": {
+    "en": "unwillingness to work or be active",
+    "ex": "Laziness leads to failure.",
+    "ps": "سستي",
+    "ur": "سستی"
+  },
+  "leading": {
+    "en": "most important or in front",
+    "ex": "She is a leading scientist in her field.",
+    "ps": "مخکښ",
+    "ur": "سرکردہ"
+  },
+  "leaflet": {
+    "en": "a small printed sheet giving information",
+    "ex": "They handed out a leaflet about health.",
+    "ps": "پاڼه، اعلان پاڼه",
+    "ur": "پرچہ"
+  },
+  "leaky": {
+    "en": "having a hole that lets liquid or gas escape",
+    "ex": "A leaky roof damaged the books.",
+    "ps": "سوری لرونکی",
+    "ur": "رسنے والا"
+  },
+  "learned": {
+    "en": "having much knowledge from study",
+    "ex": "He is a learned scholar of history.",
+    "ps": "پوه، زده کړی",
+    "ur": "عالم، سیکھا ہوا"
+  },
+  "learner": {
+    "en": "a person who is learning something",
+    "ex": "Every learner makes mistakes.",
+    "ps": "زده کوونکی",
+    "ur": "سیکھنے والا"
+  },
+  "learning": {
+    "en": "knowledge gained through study or experience",
+    "ex": "Learning never ends in life.",
+    "ps": "زده کړه",
+    "ur": "سیکھنا، علم"
+  },
+  "least": {
+    "en": "smallest in amount or degree",
+    "ex": "He chose the least expensive option.",
+    "ps": "لږ تر لږه",
+    "ur": "کم سے کم"
+  },
+  "ledge": {
+    "en": "a narrow flat surface sticking out from a wall or cliff",
+    "ex": "Birds nested on the ledge.",
+    "ps": "څنډه، ژۍ",
+    "ur": "کنارا، چٹان کا کنارا"
+  },
+  "leeway": {
+    "en": "freedom to act within limits; extra space or time",
+    "ex": "Teachers need some leeway in the classroom.",
+    "ps": "ازادي، ځای",
+    "ur": "گنجائش، آزادی"
+  },
+  "legality": {
+    "en": "the state of being legal",
+    "ex": "Lawyers questioned the legality of the order.",
+    "ps": "قانونيت",
+    "ur": "قانونی حیثیت"
+  },
+  "legalize": {
+    "en": "to make something legal",
+    "ex": "Some countries legalize certain drugs.",
+    "ps": "قانوني کول",
+    "ur": "قانونی بنانا"
+  },
+  "legally": {
+    "en": "according to the law",
+    "ex": "Legally, you must sign the contract.",
+    "ps": "په قانوني توګه",
+    "ur": "قانونی طور پر"
+  },
+  "legendary": {
+    "en": "very famous, like in legends",
+    "ex": "He is a legendary football player.",
+    "ps": "افسانوي",
+    "ur": "افسانوی"
+  },
+  "legible": {
+    "en": "clear enough to read",
+    "ex": "Please write in legible handwriting.",
+    "ps": "لوستل کېدونکی",
+    "ur": "قابل مطالعہ"
+  },
+  "legitimacy": {
+    "en": "the quality of being legal or acceptable",
+    "ex": "People questioned the legitimacy of the election.",
+    "ps": "مشروعیت",
+    "ur": "قانونی حیثیت، جواز"
+  },
+  "legitimately": {
+    "en": "in a legal or reasonable way",
+    "ex": "He legitimately earned his wealth.",
+    "ps": "په مشروع توګه",
+    "ur": "جائز طور پر"
+  },
+  "leisurely": {
+    "en": "relaxed and unhurried",
+    "ex": "We took a leisurely walk by the river.",
+    "ps": "په ارامۍ",
+    "ur": "آرام سے"
+  },
+  "lengthen": {
+    "en": "to make or become longer",
+    "ex": "Days lengthen in spring.",
+    "ps": "اوږدول",
+    "ur": "لمبا کرنا"
+  },
+  "lengthy": {
+    "en": "very long",
+    "ex": "It was a lengthy and boring speech.",
+    "ps": "اوږد",
+    "ur": "طویل"
+  },
+  "leniency": {
+    "en": "kindness in punishment; not being strict",
+    "ex": "The judge showed leniency to the young offender.",
+    "ps": "نرمي",
+    "ur": "نرمی"
+  },
+  "lethal": {
+    "en": "causing death",
+    "ex": "The poison is lethal in small doses.",
+    "ps": "وژونکی",
+    "ur": "مہلک"
+  },
+  "lexicon": {
+    "en": "the vocabulary of a language or person",
+    "ex": "New words entered the lexicon.",
+    "ps": "لغت، قاموس",
+    "ur": "لغت، ذخیرہ الفاظ"
+  },
+  "liaison": {
+    "en": "communication or cooperation between people or groups",
+    "ex": "She acts as liaison between the teams.",
+    "ps": "اړیکه، منځګړی",
+    "ur": "رابطہ، رابطہ کار"
+  },
+  "libelous": {
+    "en": "containing false statements that harm reputation",
+    "ex": "The article was libelous and unfair.",
+    "ps": "بدناموونکی",
+    "ur": "ہتک آمیز"
+  },
+  "liberalism": {
+    "en": "belief in freedom, equality, and individual rights",
+    "ex": "Liberalism influenced modern democracy.",
+    "ps": "ازاد فکر",
+    "ur": "لبرل ازم"
+  },
+  "liberate": {
+    "en": "to set free",
+    "ex": "Soldiers liberate the occupied town.",
+    "ps": "ازادول",
+    "ur": "آزاد کرنا"
+  },
+  "licit": {
+    "en": "legal and allowed",
+    "ex": "Licit trade should be encouraged.",
+    "ps": "قانوني، روا",
+    "ur": "جائز، قانونی"
+  },
+  "lid": {
+    "en": "a cover for a container",
+    "ex": "Put the lid on the pot.",
+    "ps": "پوښ",
+    "ur": "ڈھکن"
+  },
+  "lifeless": {
+    "en": "dead or without life and energy",
+    "ex": "His lifeless body lay on the ground.",
+    "ps": "بې سا",
+    "ur": "بے جان"
+  },
+  "lifelong": {
+    "en": "lasting for all of a person's life",
+    "ex": "She has a lifelong love of books.",
+    "ps": "ټول عمر",
+    "ur": "عمر بھر کا"
+  },
+  "lifetime": {
+    "en": "the length of a person's life",
+    "ex": "It was the chance of a lifetime.",
+    "ps": "عمر، ژوند موده",
+    "ur": "زندگی بھر"
+  },
+  "lighten": {
+    "en": "to make lighter in weight or colour; to cheer up",
+    "ex": "Music can lighten a heavy heart.",
+    "ps": "سپکول، روښانه کول",
+    "ur": "ہلکا کرنا، روشن کرنا"
+  },
+  "lighthearted": {
+    "en": "cheerful and not serious",
+    "ex": "It was a lighthearted comedy.",
+    "ps": "خوشحاله، بې پروا",
+    "ur": "خوش مزاج"
+  },
+  "likable": {
+    "en": "pleasant and easy to like",
+    "ex": "He is a likable and honest man.",
+    "ps": "خوښېدونکی",
+    "ur": "پسندیدہ"
+  },
+  "likely": {
+    "en": "probable; expected to happen",
+    "ex": "Rain is likely tomorrow.",
+    "ps": "شونی، احتمال",
+    "ur": "ممکنہ، غالباً"
+  },
+  "liken": {
+    "en": "to compare someone or something to another",
+    "ex": "Poets liken life to a journey.",
+    "ps": "ورته ګڼل",
+    "ur": "تشبیہ دینا"
+  },
+  "liking": {
+    "en": "a feeling of enjoying or preferring something",
+    "ex": "She has a liking for spicy food.",
+    "ps": "خوښونه",
+    "ur": "پسند"
+  },
+  "limbo": {
+    "en": "an uncertain situation where nothing can progress",
+    "ex": "The project is in limbo without funding.",
+    "ps": "نامعلوم حالت",
+    "ur": "غیر یقینی حالت"
+  },
+  "limitless": {
+    "en": "without limits; endless",
+    "ex": "Human imagination is limitless.",
+    "ps": "بې حده",
+    "ur": "لامحدود"
+  },
+  "lineage": {
+    "en": "family history; descent from ancestors",
+    "ex": "He comes from a noble lineage.",
+    "ps": "نسب، سلسله",
+    "ur": "نسب، سلسلہ"
+  },
+  "linear": {
+    "en": "arranged in a straight line; sequential",
+    "ex": "Time is not always linear in stories.",
+    "ps": "خطي",
+    "ur": "خطی"
+  },
+  "lingering": {
+    "en": "continuing for a long time, slowly fading",
+    "ex": "A lingering smell of smoke remained.",
+    "ps": "پاتې کېدونکی",
+    "ur": "باقی رہنے والا"
+  },
+  "linguistic": {
+    "en": "relating to language",
+    "ex": "Afghanistan has rich linguistic diversity.",
+    "ps": "ژبنی",
+    "ur": "لسانی"
+  },
+  "linkage": {
+    "en": "a connection or relationship between things",
+    "ex": "There is a linkage between poverty and illness.",
+    "ps": "اړیکه",
+    "ur": "رابطہ، تعلق"
+  },
+  "liquidate": {
+    "en": "to close a business and sell its assets; to kill",
+    "ex": "The company had to liquidate its assets.",
+    "ps": "ختمول، نغد کول",
+    "ur": "ختم کرنا، نقد کرنا"
+  },
+  "listless": {
+    "en": "without energy or interest",
+    "ex": "The sick child was listless all day.",
+    "ps": "بې علاقې، سست",
+    "ur": "بے دل، سست"
+  },
+  "literacy": {
+    "en": "the ability to read and write",
+    "ex": "Literacy opens doors to opportunity.",
+    "ps": "سواد",
+    "ur": "خواندگی"
+  },
+  "literal": {
+    "en": "using the exact basic meaning of words",
+    "ex": "The literal meaning is different from the idiom.",
+    "ps": "لفظي",
+    "ur": "لفظی"
+  },
+  "litigation": {
+    "en": "the process of taking a case to court",
+    "ex": "Litigation is expensive and slow.",
+    "ps": "دعوه، قانوني جګړه",
+    "ur": "مقدمہ بازی"
+  },
+  "litter": {
+    "en": "rubbish left in a public place; young animals born together",
+    "ex": "Do not drop litter in the park.",
+    "ps": "کثافات",
+    "ur": "کوڑا"
+  },
+  "livelihood": {
+    "en": "a way of earning money to live",
+    "ex": "Farming is his only livelihood.",
+    "ps": "روزي، معیشت",
+    "ur": "روزگار، معیشت"
+  },
+  "living": {
+    "en": "alive; the way someone earns money",
+    "ex": "All living things need water.",
+    "ps": "ژوندی، ژوند",
+    "ur": "زندہ، زندگی"
+  },
+  "loaded": {
+    "en": "carrying a load; full of something",
+    "ex": "The truck was loaded with wheat.",
+    "ps": "بار شوی",
+    "ur": "لدا ہوا"
+  },
+  "loathe": {
+    "en": "to hate very much",
+    "ex": "I loathe cruelty to animals.",
+    "ps": "کرکه کول",
+    "ur": "نفرت کرنا"
+  },
+  "loathing": {
+    "en": "a strong feeling of hatred or disgust",
+    "ex": "He looked at the traitor with loathing.",
+    "ps": "کرکه",
+    "ur": "نفرت"
+  },
+  "lobby": {
+    "en": "an entrance hall; to try to influence politicians",
+    "ex": "Groups lobby parliament for change.",
+    "ps": "لابي، هڅول",
+    "ur": "لابی، اثر انداز ہونا"
+  },
+  "locality": {
+    "en": "a particular area or neighbourhood",
+    "ex": "There is no hospital in this locality.",
+    "ps": "سیمه",
+    "ur": "علاقہ"
+  },
+  "localize": {
+    "en": "to limit to a particular place; adapt to local needs",
+    "ex": "We should localize the software for Pashto users.",
+    "ps": "سیمه‌ییز کول",
+    "ur": "مقامی بنانا"
+  },
+  "lockdown": {
+    "en": "a restriction keeping people in a place for safety",
+    "ex": "The city went into lockdown during the pandemic.",
+    "ps": "بندېز",
+    "ur": "لاک ڈاؤن"
+  },
+  "lodging": {
+    "en": "a place to stay temporarily",
+    "ex": "Travellers need food and lodging.",
+    "ps": "استوګنه",
+    "ur": "رہائش"
+  },
+  "lofty": {
+    "en": "very high; noble in character",
+    "ex": "Lofty mountains surround the valley.",
+    "ps": "لوړ، لوی",
+    "ur": "بلند، اونچا"
+  },
+  "logically": {
+    "en": "in a logical, reasonable way",
+    "ex": "Think logically before you decide.",
+    "ps": "په منطقي توګه",
+    "ur": "منطقی طور پر"
+  }
+}
