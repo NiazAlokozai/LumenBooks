@@ -7,6 +7,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let token=localStorage.getItem("lumen_token")||sessionStorage.getItem("lumen_token")||"", me="", books=[], shelves=[], dash=null, settings={};
 let view="dashboard", filter={status:"",shelf:"",format:"",genre:"",author:"",sort:"added",mode:"grid",q:""};
 let navSeq=0, readerState=null, timerInt=null;
+let openReaderSeq=0, detailSeq=0, cancelResumeDialog=null; /* latest click wins */
 /* Appearance: dark default for everyone; only an explicit saved "light" stays light. */
 let theme=localStorage.getItem("lumen_theme")==="light"?"light":"dark";
 function applyTheme(){document.documentElement.dataset.theme=theme;localStorage.setItem("lumen_theme",theme)}
@@ -36,45 +37,186 @@ function persistPositionLocal(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&readerState){persistPositionLocal();saveProgress()}});
 window.addEventListener("beforeunload",()=>{if(readerState)persistPositionLocal()});
+/* --- exact highlights: paint ONLY the selected characters ---
+   A PDF text-layer span is usually a WHOLE LINE, so tagging the span
+   (the old paint) yellowed the entire line when only some words were
+   selected. Instead, every highlight wraps the exact substring of each
+   text node in its own <mark> (partial first/last line-spans included),
+   and new highlights store char offsets (anchor {v,start,end}) into the
+   page/chapter text, so a repaint lands on the same characters even
+   when the quote repeats on the page. Highlights saved before anchors
+   existed repaint by exact quote search — still only the matched
+   substring, never the whole span and never other lines that merely
+   share a word with the quote. */
 const normHl=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+function hlTextNodes(root){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
+  while(walker.nextNode())nodes.push(walker.currentNode);
+  return nodes;
+}
+/* One entry per text node; g identifies the parent element (PDF line-span
+   or chapter paragraph) so a word boundary can be assumed between spans
+   whose text runs together in the DOM ("line one"+"line two"). */
+function hlNodeTexts(nodes){
+  const groups=new Map();let next=0;
+  return nodes.map(n=>{const p=n.parentElement;
+    if(!groups.has(p))groups.set(p,next++);
+    return {t:n.textContent,g:groups.get(p)}});
+}
+function hlNormStream(texts,boundarySpace){
+  let stream="",map=[];
+  texts.forEach((x,ni)=>{
+    if(boundarySpace&&ni>0&&x.g!==texts[ni-1].g&&stream&&!stream.endsWith(" ")){
+      stream+=" ";map.push(null);}
+    for(let i=0;i<x.t.length;i++){
+      const c=x.t[i].toLowerCase();
+      if(c.length===1&&/[\p{L}\p{N}]/u.test(c)){stream+=c;map.push([ni,i])}
+      else if(stream&&!stream.endsWith(" ")){stream+=" ";map.push(null)}}});
+  return {stream,map};
+}
+function hlSegsFromStream(map,at,len){
+  const segs=new Map();
+  for(let k=at;k<at+len&&k<map.length;k++){const m=map[k];if(!m)continue;
+    if(!segs.has(m[0]))segs.set(m[0],[m[0],m[1],m[1]+1]);
+    else segs.get(m[0])[2]=m[1]+1;}
+  return [...segs.values()];
+}
+/* Exact quote -> per-node [nodeIndex,start,end] segments, or null.
+   Occurrences overlapping an already-painted highlight are skipped, so
+   two saved copies of the same quote paint two different places. */
+function hlQuoteSegments(texts,quote,marked){
+  const needle=normHl(quote);if(needle.length<3)return null;
+  /* boundarySpace first (line spans run together); then without, for a
+     word pdf.js split across spans ("hel"+"lo" = "hello"). */
+  for(const boundary of [true,false]){
+    const {stream,map}=hlNormStream(texts,boundary);
+    let at=stream.indexOf(needle);
+    while(at>=0){
+      const segs=hlSegsFromStream(map,at,needle.length);
+      const clash=segs.some(s=>(marked||[]).some(m=>m[0]===s[0]&&s[1]<m[2]&&m[1]<s[2]));
+      if(segs.length&&!clash)return segs;
+      at=stream.indexOf(needle,at+1);
+    }
+  }
+  return null;
+}
+/* Page/chapter char offsets -> per-node segments (multi-span partial). */
+function hlOffsetSegments(texts,start,end){
+  const segs=[];let base=0;
+  texts.forEach((x,i)=>{
+    const a=Math.max(start,base),b=Math.min(end,base+x.t.length);
+    if(b>a)segs.push([i,a-base,b-base]);
+    base+=x.t.length;});
+  return segs;
+}
+function hlMarkedRanges(nodes){
+  const out=[];
+  nodes.forEach((n,i)=>{if(n.parentElement&&n.parentElement.closest("mark.hl-yellow"))
+    out.push([i,0,n.textContent.length])});
+  return out;
+}
+/* Wrap each segment's exact substring in a <mark>. Reverse order, so
+   splitting one text node never shifts the nodes still to paint.
+   Segments already inside another highlight are left as they are. */
+function hlPaintSegments(nodes,segs,noteId){
+  let painted=0;
+  for(const [i,a,b] of [...segs].reverse()){
+    const node=nodes[i];if(!node||b<=a)continue;
+    if(node.parentElement&&node.parentElement.closest("mark.hl-yellow"))continue;
+    const range=document.createRange();range.setStart(node,a);range.setEnd(node,b);
+    const mark=document.createElement("mark");mark.className="hl-yellow saved-hl";
+    if(noteId)mark.dataset.noteId=noteId;mark.title="Tap to remove highlight";
+    try{range.surroundContents(mark);painted++}catch(e){}
+  }
+  return painted;
+}
+function hlParseAnchor(n){
+  try{const a=typeof n.anchor==="string"?JSON.parse(n.anchor||"null"):n.anchor;
+    return a&&a.v===1&&isFinite(a.start)&&isFinite(a.end)&&a.end>a.start?a:null;
+  }catch(e){return null}
+}
+function hlApplyToRoot(root,n){
+  if(!root||root.querySelector(`mark[data-note-id="${n.id}"]`))return;
+  const nodes=hlTextNodes(root),texts=hlNodeTexts(nodes);
+  const anchor=hlParseAnchor(n);let segs=null;
+  if(anchor){
+    const plain=texts.map(x=>x.t).join("");
+    const slice=plain.slice(anchor.start,anchor.end);
+    const q=normHl(n.quote),s=normHl(slice);
+    /* Trust the offsets only while they still hold the quoted words
+       (same page/chapter re-rendered); if the text moved, fall back
+       to exact quote search instead of painting the wrong place.
+       q may be a prefix of s: long quotes are stored truncated. */
+    if(slice&&(!q||s.startsWith(q)||q.startsWith(s)))
+      segs=hlOffsetSegments(texts,anchor.start,anchor.end);
+  }
+  if(!segs)segs=hlQuoteSegments(texts,n.quote,hlMarkedRanges(nodes));
+  if(segs)hlPaintSegments(nodes,segs,n.id);
+}
 function applyChapterHighlights(){
   const r=readerState,page=document.querySelector("#pageText");if(!r||!page)return;
-  for(const n of r.notes.filter(x=>x.kind==="highlight"&&(x.chapter||0)===r.chapter&&x.quote)){
-    if(page.querySelector(`mark[data-note-id="${n.id}"]`))continue;
-    const needle=normHl(n.quote);if(needle.length<3)continue;
-    const walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT);let nodes=[];
-    while(walker.nextNode()){if(!walker.currentNode.parentElement.closest("mark.hl-yellow"))nodes.push(walker.currentNode)}
-    /* build normalized stream with node offsets */
-    let stream="",map=[];
-    for(const node of nodes){const t=node.textContent;for(let i=0;i<t.length;i++){
-      const c=t[i].toLowerCase();
-      if(/[\p{L}\p{N}]/u.test(c)){stream+=c;map.push([node,i])}
-      else if(stream&&!stream.endsWith(" ")){stream+=" ";map.push([node,i])}}}
-    const at=stream.indexOf(needle);if(at<0)continue;
-    const segs=new Map();
-    for(let k=at;k<at+needle.length&&k<map.length;k++){const [node,i]=map[k];
-      if(!segs.has(node))segs.set(node,[i,i+1]);else segs.get(node)[1]=i+1}
-    for(const [node,[a,b]] of [...segs].reverse()){
-      const range=document.createRange();range.setStart(node,a);range.setEnd(node,b);
-      const mark=document.createElement("mark");mark.className="hl-yellow saved-hl";
-      mark.dataset.noteId=n.id;mark.title="Tap to remove highlight";
-      try{range.surroundContents(mark)}catch(e){}}
-  }
+  for(const n of r.notes.filter(x=>x.kind==="highlight"&&(x.chapter||0)===r.chapter&&x.quote))
+    hlApplyToRoot(page,n);
 }
 function applyPdfHighlights(div,pageNum){
   const r=readerState;if(!r||!div)return;
-  for(const n of r.notes.filter(x=>x.kind==="highlight"&&x.page===pageNum&&x.quote)){
-    const needle=normHl(n.quote);if(needle.length<3)continue;
-    const spans=[...div.querySelectorAll(".textLayer span")];
-    const joined=spans.map(s=>normHl(s.textContent)).join(" ");
-    if(!joined.includes(needle.slice(0,Math.min(60,needle.length))))continue;
-    /* tag spans whose words appear in quote, in order window */
-    const words=new Set(needle.split(" ").filter(w=>w.length>2));
-    let hit=0;
-    for(const sp of spans){const t=normHl(sp.textContent);
-      if(t&&t.split(" ").some(w=>words.has(w))){sp.classList.add("hl-yellow","saved-hl");
-        sp.dataset.noteId=n.id;sp.title="Tap to remove highlight";hit++}}
+  const layer=div.querySelector(".textLayer");if(!layer)return;
+  for(const n of r.notes.filter(x=>x.kind==="highlight"&&x.page===pageNum&&x.quote))
+    hlApplyToRoot(layer,n);
+}
+function hlRootOf(node){
+  const el=node&&node.nodeType===3?node.parentElement:node;
+  return el&&el.closest?el.closest(".textLayer,#pageText"):null;
+}
+function hlBoundaryOffset(root,container,offset,nodes){
+  if(container&&container.nodeType===3){
+    let sum=0;
+    for(const nd of nodes){if(nd===container)return sum+offset;sum+=nd.textContent.length}
+    return sum;
   }
+  try{const pre=document.createRange();pre.selectNodeContents(root);
+    pre.setEnd(container,offset);return pre.toString().length}catch(e){return 0}
+}
+/* Char offsets of a live selection within its page/chapter text.
+   Null when the selection crosses pages (quote search then repaints
+   the saved page) or is not inside book text. */
+function captureHighlightAnchor(range){
+  try{
+    if(!range||range.collapsed)return null;
+    const root=hlRootOf(range.startContainer);
+    if(!root||root!==hlRootOf(range.endContainer))return null;
+    const nodes=hlTextNodes(root);
+    let start=hlBoundaryOffset(root,range.startContainer,range.startOffset,nodes);
+    let end=hlBoundaryOffset(root,range.endContainer,range.endOffset,nodes);
+    const plain=nodes.map(n=>n.textContent).join("");
+    while(start<end&&/\s/.test(plain[start]))start++;
+    while(end>start&&/\s/.test(plain[end-1]))end--;
+    return end>start?{v:1,start,end}:null;
+  }catch(e){return null}
+}
+/* Paint a live selection exactly, text-node segment by segment.
+   comparePoint decides each node's overlap, so a selection starting
+   or ending mid-line (or on an element boundary) paints no extra
+   characters from the neighbouring words. */
+function markRangeExact(range,noteId){
+  try{
+    if(!range||range.collapsed)return false;
+    let root=range.commonAncestorContainer;
+    if(root.nodeType===3)root=root.parentElement;
+    if(!root)return false;
+    const nodes=hlTextNodes(root),segs=[];
+    nodes.forEach((node,i)=>{
+      const len=node.textContent.length;if(!len)return;
+      let a,b;
+      try{
+        a=range.comparePoint(node,0)>=0?0:(node===range.startContainer?range.startOffset:len);
+        b=range.comparePoint(node,len)<=0?len:(node===range.endContainer?range.endOffset:0);
+      }catch(e){return}
+      a=Math.max(0,Math.min(len,a));b=Math.max(0,Math.min(len,b));
+      if(b>a)segs.push([i,a,b]);
+    });
+    return hlPaintSegments(nodes,segs,noteId)>0;
+  }catch(e){return false}
 }
 let lastRemovedHighlight=null;
 async function removeHighlight(id){
@@ -93,15 +235,20 @@ async function undoRemoveHighlight(){
   const n=lastRemovedHighlight;if(!n)return;lastRemovedHighlight=null;
   const r=readerState;if(!r)return;
   const res=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
-    page:n.page||0,chapter:n.chapter||0,quote:n.quote,text:n.text||"",color:n.color||"yellow"}});
+    page:n.page||0,chapter:n.chapter||0,quote:n.quote,text:n.text||"",color:n.color||"yellow",
+    anchor:n.anchor||""}});
   r.notes.push({...n,id:res.id});
   if(r.content.kind==="chapters")applyChapterHighlights();
   else document.querySelectorAll(".pdf-page").forEach(d=>applyPdfHighlights(d,+d.dataset.page));
   toast("Highlight restored ✓");
 }
+function hlHasSelection(){
+  try{const s=window.getSelection();
+    return !!(s&&!s.isCollapsed&&s.toString().trim())}catch(e){return false}
+}
 document.addEventListener("click",e=>{
   const el=e.target.closest&&e.target.closest(".saved-hl[data-note-id]");
-  if(el&&readerState&&!currentReaderSelection()){e.stopPropagation();removeHighlight(+el.dataset.noteId)}
+  if(el&&readerState&&!hlHasSelection()){e.stopPropagation();removeHighlight(+el.dataset.noteId)}
 },true);
 
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3400)}
@@ -203,8 +350,8 @@ function bookCard(b,opts={}){
         onclick="event.stopPropagation();toggleFav(${b.id})">${b.favorite?"♥":"♡"}</button>
       ${pill}
       ${prog>0?`<div class="cover-progress"><i style="width:${prog}%"></i></div>`:""}
-      ${opts.continue?`<button class="btn small continue-btn"
-        onclick="event.stopPropagation();openReader(${b.id})">Continue Reading</button>`:""}
+      ${opts.continue?`<button class="btn small continue-btn" data-book-id="${b.id}"
+        onclick="event.stopPropagation();openReader(${b.id},{resume:'continue'})">Continue Reading</button>`:""}
     </div>
     <div class="book-under"><div class="t">${esc(b.title)}</div>
       <div class="a">${esc(b.author||"Unknown author")}</div>
@@ -1234,7 +1381,7 @@ function libItemHtml(b,i){
       <span class="chip">${esc(statusLabel(b.status))}</span>${b.favorite?'<span style="color:#f7b733;font-size:17px" title="Favorite">♥</span>':""}
       <button class="dots-btn inline" title="Book menu" aria-label="Book menu"
         onclick="openBookMenu(event,${b.id})">⋯</button>
-      <button class="btn small" onclick="event.stopPropagation();openReader(${b.id})">Read</button></div>`;
+      <button class="btn small" data-book-id="${b.id}" onclick="event.stopPropagation();openReader(${b.id},{resume:'continue'})">Read</button></div>`;
 }
 function renderLibBatch(){
   const host=$("#libItems");if(!host)return;
@@ -1577,10 +1724,13 @@ function modal(html,wide=false){
   document.body.appendChild(o);applyLanguage();
 }
 function closeModal(){$("#overlay")?.remove()}
-function closeDetail(){$("#detailPanel")?.remove();$("#panelOverlay")?.remove()}
+function closeDetail(){detailSeq++;$("#detailPanel")?.remove();$("#panelOverlay")?.remove()}
 async function openDetail(id){
-  const b=books.find(x=>x.id===id)||(await api(`/api/books/${id}`)).book;
+  id=Number(id);const seq=++detailSeq;
+  const b=books.find(x=>Number(x.id)===id)||(await api(`/api/books/${id}`)).book;
+  if(seq!==detailSeq||!b)return; /* a newer book was clicked: never show stale detail */
   const notes=(await api(`/api/books/${id}/notes`)).notes;
+  if(seq!==detailSeq)return;
   closeDetail();
   const ov=document.createElement("div");ov.className="panel-overlay";ov.id="panelOverlay";
   ov.onclick=closeDetail;document.body.appendChild(ov);
@@ -1609,7 +1759,7 @@ async function openDetail(id){
           ${b.genre&&!b.shelves.includes(b.genre)?`<span class="chip">${esc(b.genre)}</span>`:""}</div>
         <div class="progress"><i style="width:${Math.round(b.progress||0)}%"></i></div>
         <div class="small muted" style="margin:7px 0 16px">${Math.round(b.progress||0)}% read · ${esc(statusLabel(b.status))}</div>
-        <button class="btn" style="width:100%;padding:13px" onclick="closeDetail();openReader(${b.id})">
+        <button class="btn" style="width:100%;padding:13px" data-book-id="${b.id}" onclick="closeDetail();openReader(${b.id},{resume:'continue'})">
           ${b.progress>0?"Continue Reading":"Read"}</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn ghost small" onclick="toggleFav(${b.id});closeDetail()">${b.favorite?"♥ Favorite":"♡ Favorite"}</button>
@@ -1762,7 +1912,10 @@ function chooseResumePlace(b,content){
     if(pref==="continue"||pref==="start")return resolve(pref);
     const where=isPdf?("page "+(pos.page||Math.max(1,Math.round(prog/100*(b.pages||content.pages||1)))))
       :("chapter "+(((pos.chapter||0)+1))+" · "+prog+"% read");
-    const el=document.createElement("div");el.className="modal-back";el.id="resumeModal";
+    if(cancelResumeDialog)cancelResumeDialog(); /* only one resume dialog, ever */
+    document.querySelector("#resumeModal")?.remove();
+    const el=document.createElement("div");el.className="overlay modal-back";el.id="resumeModal";
+    el.dataset.bookId=b.id;
     el.innerHTML=`<div class="modal" role="dialog" aria-label="Continue reading">
       <h3>${esc(b.title)}</h3>
       <p class="muted">You already read ${prog}% of this book.</p>
@@ -1771,37 +1924,56 @@ function chooseResumePlace(b,content){
       <label class="small muted" style="display:block;margin-top:14px">
         <input type="checkbox" id="resumeRemember"> Remember my choice for all books</label></div>`;
     document.body.appendChild(el);
+    if(typeof applyLanguage==="function")applyLanguage();
+    cancelResumeDialog=()=>{cancelResumeDialog=null;el.remove();resolve("cancel")};
     el.querySelectorAll("[data-r]").forEach(btn=>btn.onclick=()=>{
       const choice=btn.dataset.r;
       if(el.querySelector("#resumeRemember").checked)
         localStorage.setItem("lumen_resume_pref",choice);
-      el.remove();resolve(choice);});
+      cancelResumeDialog=null;el.remove();resolve(choice);});
   });
 }
 
-async function openReader(id){
-  const b=books.find(x=>x.id===id);if(!b)return;
+async function openReader(id,opts={}){
+  id=Number(id);
+  const b=books.find(x=>Number(x.id)===id);if(!b)return;
+  const seq=++openReaderSeq; /* latest click wins; stale opens never render */
+  if(cancelResumeDialog)cancelResumeDialog();
+  document.querySelector("#resumeModal")?.remove();
   toast("Opening book…");
   let content;
-  try{content=await api(`/api/books/${id}/content`)}catch(e){return toast(e.message)}
+  try{content=await api(`/api/books/${id}/content`)}
+  catch(e){if(seq===openReaderSeq)toast(e.message);return}
+  if(seq!==openReaderSeq)return;
   const prefs=JSON.parse(localStorage.getItem("lumen_reader")||"{}");
-  readerState={book:b,content,chapter:(b._pos=storedPosition(b)).chapter||0,page:b._pos.page||1,
+  const pos=storedPosition(b);b._pos=pos;
+  const state={book:b,content,chapter:pos.chapter||0,page:pos.page||1,
     font:prefs.font||19,family:prefs.family||"Georgia,serif",spacing:prefs.spacing||1.8,
     para:prefs.para??1.05,align:prefs.align||"justify",mode:prefs.mode||"scroll",
-    scrollFrac:b._pos.scroll||0,pageIdx:0,showAa:false,searchQ:"",searchHits:null,
+    scrollFrac:pos.scroll||0,pageIdx:0,showAa:false,searchQ:"",searchHits:null,
     margin:prefs.margin||740,rtheme:prefs.rtheme||"sepia",two:prefs.two||false,
     showToc:false,showNotes:false,showThumbs:false,started:Date.now(),notes:[],
     pdf:{mode:prefs.pdfMode||"scroll",zoom:prefs.pdfZoom||"fit-width",rotation:0,outline:[],searchQ:""}};
-  readerState.notes=(await api(`/api/books/${id}/notes`)).notes;
-  if(b._pos._deriveChapter&&content.kind==="chapters"&&content.chapters.length){
+  try{state.notes=(await api(`/api/books/${id}/notes`)).notes}catch(e){state.notes=[]}
+  if(seq!==openReaderSeq)return;
+  if(pos._deriveChapter&&content.kind==="chapters"&&content.chapters.length){
     const ws=content.chapters.map(x=>x.words||Math.max(1,(x.html||"").length/6));
-    const total=ws.reduce((a,x)=>a+x,0)||1;let acc=0,target=b._pos._deriveChapter*total;
-    for(let i=0;i<ws.length;i++){if(acc+ws[i]>=target){readerState.chapter=i;readerState.scrollFrac=ws[i]?(target-acc)/ws[i]:0;break}acc+=ws[i]}}
-  const _resumeChoice=await chooseResumePlace(b,content);
-  if(_resumeChoice==="start"){readerState.chapter=0;readerState.page=1;readerState.scrollFrac=0;readerState.pageIdx=0}
+    const total=ws.reduce((a,x)=>a+x,0)||1;let acc=0,target=pos._deriveChapter*total;
+    for(let i=0;i<ws.length;i++){if(acc+ws[i]>=target){state.chapter=i;state.scrollFrac=ws[i]?(target-acc)/ws[i]:0;break}acc+=ws[i]}}
+  /* A button that says Continue Reading always continues at the exact saved
+     page of this same book: the remembered "start" choice and the ask dialog
+     only apply to a plain Open/Read. */
+  const choice=opts&&opts.resume==="continue"?"continue":await chooseResumePlace(b,content);
+  if(seq!==openReaderSeq||choice==="cancel")return;
+  if(choice==="start"){state.chapter=0;state.page=1;state.scrollFrac=0;state.pageIdx=0}
+  if(content.kind==="pdf"&&content.pages)
+    state.page=Math.max(1,Math.min(content.pages,state.page||1));
+  if(content.kind==="chapters"&&content.chapters.length)
+    state.chapter=Math.max(0,Math.min(content.chapters.length-1,state.chapter||0));
+  readerState=state;
   renderReader();
   clearInterval(timerInt);
-  timerInt=setInterval(()=>{const el=$("#readTimer");if(el&&readerState){const s=Math.floor((Date.now()-readerState.started)/1000);
+  timerInt=setInterval(()=>{const el=$("#readTimer");if(el&&readerState===state){const s=Math.floor((Date.now()-state.started)/1000);
     el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}},1000);
 }
 function saveReaderPrefs(){const r=readerState;localStorage.setItem("lumen_reader",JSON.stringify(
@@ -2074,7 +2246,8 @@ function setupChapterReader(){
       const m=pw.scrollHeight-pw.clientHeight;
       r.scrollFrac=m>0?Math.min(1,Math.max(0,pw.scrollTop/m)):1;
       updateReaderProgressLabel();updateBookmarkIndicator();
-      clearTimeout(saveT);saveT=setTimeout(saveProgress,900);
+      clearTimeout(saveT);const _bid=r.book.id;
+      saveT=setTimeout(()=>{if(readerState&&readerState.book.id===_bid)saveProgress()},900);
     };
   }
   applyChapterHighlights();
@@ -2199,42 +2372,27 @@ async function highlightSelection(textOverride){
   const text=(textOverride||currentReaderSelection()||"").trim();
   if(!text)return toast("First select some text in the book, then press Highlight.");
   const r=readerState;if(!r)return;
+  /* Capture the exact range (and its char offsets in the page/chapter)
+     BEFORE saving, while the selection is still live. */
+  let range=null;
+  try{const sel=window.getSelection();
+    if(sel&&sel.rangeCount&&!sel.isCollapsed)range=sel.getRangeAt(0).cloneRange()}catch(e){}
+  const anchor=captureHighlightAnchor(range);
   const _hlRes=await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:""}});
-  markSelectionVisual(_hlRes&&_hlRes.id);
+    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:"",
+    anchor:anchor?JSON.stringify(anchor):""}});
+  if(range)markRangeExact(range,_hlRes&&_hlRes.id);
   hideReaderSelectionUi();
   toast("Highlight saved");readerState.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
 }
-/* Paint the live selection yellow. A plain surroundContents() fails when the
-   selection crosses paragraphs or PDF text-layer spans, so wrap each text
-   node segment (chapters) or tag each intersected span (PDF) instead. */
+/* Paint the live selection yellow — only the selected characters, even
+   when a PDF line-span or a chapter paragraph is much longer. */
 function markSelectionVisual(noteId){
   try{
     const sel=window.getSelection();
-    if(!sel||!sel.rangeCount)return;
-    const range=sel.getRangeAt(0);
-    if(range.collapsed)return;
-    const root=readerTextRoot(sel.anchorNode);
-    if(root&&root.classList.contains("textLayer")){
-      document.querySelectorAll(".textLayer span").forEach(sp=>{
-        if(range.intersectsNode(sp)){sp.classList.add("hl-yellow","saved-hl");if(noteId)sp.dataset.noteId=noteId}});
-      return;
-    }
-    try{const mark=document.createElement("mark");mark.className="hl-yellow saved-hl";if(noteId)mark.dataset.noteId=noteId;
-      range.surroundContents(mark);return}catch(e){}
-    const walker=document.createTreeWalker(range.commonAncestorContainer,NodeFilter.SHOW_TEXT,
-      {acceptNode:n=>range.intersectsNode(n)&&n.textContent.trim()
-        ?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
-    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-    for(const node of nodes){
-      const start=node===range.startContainer?range.startOffset:0;
-      const end=node===range.endContainer?range.endOffset:node.textContent.length;
-      if(end<=start)continue;
-      const part=document.createRange();part.setStart(node,start);part.setEnd(node,end);
-      const mark=document.createElement("mark");mark.className="hl-yellow saved-hl";if(noteId)mark.dataset.noteId=noteId;
-      try{part.surroundContents(mark)}catch(e){}
-    }
-  }catch(e){}
+    if(!sel||!sel.rangeCount||sel.isCollapsed)return false;
+    return markRangeExact(sel.getRangeAt(0),noteId);
+  }catch(e){return false}
 }
 
 /* ---------- copy / share text from the reader (PC) ----------

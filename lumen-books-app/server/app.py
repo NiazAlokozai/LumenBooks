@@ -26,7 +26,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.7.3"
+VERSION = "1.7.4"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"
@@ -65,7 +65,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS book_shelves(book_id INTEGER, shelf_id INTEGER, PRIMARY KEY(book_id,shelf_id));
         CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, book_id INTEGER, kind TEXT DEFAULT 'note',
           page INTEGER DEFAULT 0, chapter INTEGER DEFAULT 0, quote TEXT DEFAULT '', text TEXT DEFAULT '',
-          color TEXT DEFAULT 'yellow', created_at TEXT, scroll REAL DEFAULT 0);
+          color TEXT DEFAULT 'yellow', created_at TEXT, scroll REAL DEFAULT 0,
+          anchor TEXT DEFAULT '');
         CREATE TABLE IF NOT EXISTS reading_sessions(id INTEGER PRIMARY KEY, book_id INTEGER,
           minutes REAL DEFAULT 0, pages INTEGER DEFAULT 0, day TEXT, created_at TEXT);
         CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, text TEXT, created_at TEXT);
@@ -101,6 +102,9 @@ def init_db():
         ncols = {r[1] for r in c.execute("PRAGMA table_info(notes)")}
         if "scroll" not in ncols:
             c.execute("ALTER TABLE notes ADD COLUMN scroll REAL DEFAULT 0")
+        if "anchor" not in ncols:
+            # exact-highlight char offsets (JSON); older notes repaint by quote
+            c.execute("ALTER TABLE notes ADD COLUMN anchor TEXT DEFAULT ''")
         cols = {r[1] for r in c.execute("PRAGMA table_info(books)")}
         if "cover_source" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN cover_source TEXT DEFAULT ''")
@@ -3311,7 +3315,8 @@ def transfer_export(c):
         notes.append({"book_title": titles.get(n["book_id"], ""), "kind": n["kind"],
             "page": n["page"], "chapter": n["chapter"], "quote": n["quote"],
             "text": n["text"], "color": n["color"], "created_at": n["created_at"],
-            "scroll": n["scroll"] if "scroll" in n.keys() else 0})
+            "scroll": n["scroll"] if "scroll" in n.keys() else 0,
+            "anchor": n["anchor"] if "anchor" in n.keys() else ""})
     return {"app": "afghan-reader-transfer", "version": 1, "created_at": now_iso(),
             "books": books, "notes": notes,
             "shelves": [dict(r) for r in c.execute("SELECT name,color FROM shelves")]}
@@ -3371,10 +3376,11 @@ def transfer_import(c, data):
         dup = c.execute("SELECT id FROM notes WHERE kind=? AND quote=? AND text=?",
                         (n.get("kind") or "note", n.get("quote") or "", n.get("text") or "")).fetchone()
         if dup: continue
-        c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at,scroll) VALUES(?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at,scroll,anchor) VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (bid, n.get("kind") or "note", int(n.get("page") or 0), int(n.get("chapter") or 0),
                    n.get("quote") or "", n.get("text") or "", n.get("color") or "yellow",
-                   n.get("created_at") or now_iso(), float(n.get("scroll") or 0)))
+                   n.get("created_at") or now_iso(), float(n.get("scroll") or 0),
+                   str(n.get("anchor") or "")[:200]))
         notes_added += 1
     log_activity(c, f"Imported transfer file: {added} book(s), {notes_added} note(s)")
     return {"added": added, "skipped": skipped, "notes_added": notes_added}
@@ -3699,10 +3705,10 @@ class Handler(BaseHTTPRequestHandler):
                     old = c.execute("SELECT id FROM notes WHERE kind='vocabulary' AND lower(quote)=lower(?)",
                                     (data["quote"].strip(),)).fetchone()
                     if old: return self.send_json({"id": old["id"], "already": True})
-                cur = c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at,scroll) VALUES(?,?,?,?,?,?,?,?,?)",
+                cur = c.execute("INSERT INTO notes(book_id,kind,page,chapter,quote,text,color,created_at,scroll,anchor) VALUES(?,?,?,?,?,?,?,?,?,?)",
                     (bid, data.get("kind","note"), int(data.get("page") or 0), int(data.get("chapter") or 0),
                      data.get("quote",""), data.get("text",""), data.get("color","yellow"), now_iso(),
-                     float(data.get("scroll") or 0)))
+                     float(data.get("scroll") or 0), str(data.get("anchor") or "")[:200]))
                 return self.send_json({"id": cur.lastrowid})
             if action == "export_notes":
                 notes = c.execute("SELECT * FROM notes WHERE book_id=? ORDER BY id", (bid,)).fetchall()

@@ -36,7 +36,9 @@ check("no user-select:none on book text",
       not re.search(r"(#pageText|\.textLayer)[^{]*\{[^}]*user-select:none", CSS))
 has("reader bar / toolbar not selectable", CSS,
     ".reader-bar,.toc,.pdf-thumbs,.sel-toolbar,.reader-ctx{")
-has("PDF highlight paint for text-layer spans", CSS, ".textLayer span.hl-yellow{")
+has("PDF highlight paint is a mark inside the line-span", CSS,
+    ".textLayer mark.hl-yellow{")
+check("no whole-line span highlight paint", ".textLayer span.hl-yellow" not in CSS)
 
 # --- selection plumbing ----------------------------------------------------
 has("selection scoped to textLayer / chapter", APP,
@@ -116,7 +118,10 @@ check("toolbar/menu clicks do not close/open dictionary",
 has("highlight accepts captured selection text", APP,
     "async function highlightSelection(textOverride)")
 has("highlight paints multi-node selections", APP, "function markSelectionVisual(noteId)")
-has("highlight tags PDF spans", APP, 'sp.classList.add("hl-yellow","saved-hl")')
+check("highlight never tags a whole PDF line-span",
+      'sp.classList.add("hl-yellow"' not in APP)
+has("highlight paints exact range segments", APP, "function markRangeExact(range,noteId)")
+has("highlight stores char-offset anchor", APP, "captureHighlightAnchor(range)")
 has("highlight still saved as note", APP, 'kind:"highlight"')
 
 # --- syntax ----------------------------------------------------------------

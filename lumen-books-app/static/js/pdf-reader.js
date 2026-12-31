@@ -4,7 +4,7 @@
    Works fully offline inside the installed app. */
 const PdfReader = (() => {
   let doc = null, lib = null, pages = [], observer = null, thumbObserver = null;
-  let rendering = new Set(), searchHits = [], searchIdx = -1, saveTimer = null, restoring = false;
+  let rendering = new Set(), searchHits = [], searchIdx = -1, saveTimer = null, restoring = false, mountSeq = 0;
 
   const root = () => document.getElementById("pdfRoot");
   const scroller = () => document.getElementById("pdfScroll");
@@ -12,23 +12,34 @@ const PdfReader = (() => {
 
   async function mount() {
     const r = readerState; if (!r || r.content.kind !== "pdf") return;
+    const bookId = r.book.id, seq = ++mountSeq;
+    /* A slower earlier book must never paint over the book clicked last. */
+    const current = () => seq === mountSeq && readerState && readerState.book.id === bookId;
     const el = root(); if (!el) return;
     el.innerHTML = `<div class="pdf-loading">Opening book in Afghan Reader…</div>`;
     try {
       lib = await loadPdfJs();
-      if (!doc || doc._bookId !== r.book.id) {
-        if (doc) { try { doc.destroy(); } catch (e) {} }
-        const blob = await apiBlob(`/api/books/${r.book.id}/file`);
+      if (!current()) return;
+      if (!doc || doc._bookId !== bookId) {
+        if (doc) { try { doc.destroy(); } catch (e) {} doc = null; }
+        const blob = await apiBlob(`/api/books/${bookId}/file`);
+        if (!current()) return;
         const data = new Uint8Array(await blob.arrayBuffer());
-        doc = await lib.getDocument({ data, useSystemFonts: true }).promise;
-        doc._bookId = r.book.id;
+        const loaded = await lib.getDocument({ data, useSystemFonts: true }).promise;
+        if (!current()) { try { loaded.destroy(); } catch (e) {} return; }
+        doc = loaded;
+        doc._bookId = bookId;
         r.content.pages = doc.numPages;
-        state().outline = await loadOutline();
+        const outline = await loadOutline(doc);
+        if (!current()) return;
+        r.pdf.outline = outline;
       }
       restoring = true;
       await buildPages();
+      if (!current()) { restoring = false; return; }
       goto(r.page || 1, false);
       await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+      if (!current()) { restoring = false; return; }
       goto(r.page || 1, false);
       restoring = false;
       renderThumbs();
@@ -44,9 +55,10 @@ const PdfReader = (() => {
     }
   }
 
-  async function loadOutline() {
+  async function loadOutline(d) {
+    d = d || doc;
     try {
-      const outline = await doc.getOutline();
+      const outline = await d.getOutline();
       if (!outline || !outline.length) return [];
       const flat = [];
       const walk = async (items, depth) => {
@@ -54,8 +66,8 @@ const PdfReader = (() => {
           let page = 1;
           try {
             let dest = it.dest;
-            if (typeof dest === "string") dest = await doc.getDestination(dest);
-            if (dest && dest[0]) page = (await doc.getPageIndex(dest[0])) + 1;
+            if (typeof dest === "string") dest = await d.getDestination(dest);
+            if (dest && dest[0]) page = (await d.getPageIndex(dest[0])) + 1;
           } catch (e) {}
           flat.push({ title: it.title || "Section", page, depth });
           if (it.items && it.items.length) await walk(it.items, depth + 1);
@@ -71,8 +83,8 @@ const PdfReader = (() => {
     if (t) t.outerHTML = tocPanelHtml();
   }
 
-  async function pageSize(n) {
-    const page = await doc.getPage(n);
+  async function pageSize(n, d) {
+    const page = await (d || doc).getPage(n);
     const vp = page.getViewport({ scale: 1, rotation: state().rotation });
     return { w: vp.width, h: vp.height };
   }
@@ -88,11 +100,12 @@ const PdfReader = (() => {
   }
 
   async function buildPages() {
-    const r = readerState, s = state(), el = root();
+    const r = readerState, s = state(), el = root(), myDoc = doc;
     if (!el || !doc) return;
     if (observer) observer.disconnect();
     rendering = new Set();
-    const first = await pageSize(1);
+    const first = await pageSize(1, myDoc);
+    if (doc !== myDoc || readerState !== r) return; /* book changed mid-build */
     const scale = scaleFor(first);
     s._scale = scale;
     const w = Math.round(first.w * scale), h = Math.round(first.h * scale);
@@ -107,6 +120,7 @@ const PdfReader = (() => {
          <div class="pdf-pageno">${n}</div></div>`).join("");
     pages = [...el.querySelectorAll(".pdf-page")];
     observer = new IntersectionObserver(entries => {
+      if (doc !== myDoc || readerState !== r) return;
       for (const en of entries) {
         const n = +en.target.dataset.page;
         if (en.isIntersecting) {
@@ -124,10 +138,12 @@ const PdfReader = (() => {
   }
 
   async function renderPage(div, n) {
-    if (!doc || rendering.has(n) || div.dataset.done) return;
+    const myDoc = doc;
+    if (!myDoc || rendering.has(n) || div.dataset.done) return;
     rendering.add(n);
     try {
-      const page = await doc.getPage(n);
+      const page = await myDoc.getPage(n);
+      if (doc !== myDoc) { rendering.delete(n); return; }
       const s = state();
       const base = page.getViewport({ scale: 1, rotation: s.rotation });
       const scale = scaleFor({ w: base.width, h: base.height });
@@ -150,6 +166,7 @@ const PdfReader = (() => {
         tl.innerHTML = "";
         tl.style.setProperty("--scale-factor", scale);
         const textContent = await page.getTextContent();
+        if (doc !== myDoc) { rendering.delete(n); return; }
         const layer = new lib.TextLayer({ textContentSource: textContent,
           container: tl, viewport: vp });
         await layer.render();
@@ -171,11 +188,16 @@ const PdfReader = (() => {
       t.classList.toggle("active", +t.dataset.page === n));
     if (window.updateBookmarkIndicator) updateBookmarkIndicator();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveProgress, 700);
+    const bid = r.book.id;
+    saveTimer = setTimeout(() => {
+      if (readerState && readerState.book.id === bid) saveProgress();
+    }, 700);
   }
 
   async function goto(n, save = true) {
-    const r = readerState; if (!doc) { r.page = Math.max(1, n); return; }
+    const r = readerState; if (!r) return;
+    if (!doc) { r.page = Math.max(1, n); return; }
+    if (doc._bookId !== r.book.id) return; /* never page through another book */
     n = Math.max(1, Math.min(doc.numPages, n));
     r.page = n;
     const inp = document.getElementById("pdfPageInput");
@@ -323,6 +345,8 @@ const PdfReader = (() => {
   }
 
   function destroy() {
+    mountSeq++; /* cancel any in-flight mount */
+    clearTimeout(saveTimer);
     if (observer) observer.disconnect();
     if (thumbObserver) thumbObserver.disconnect();
     if (doc) { try { doc.destroy(); } catch (e) {} doc = null; }

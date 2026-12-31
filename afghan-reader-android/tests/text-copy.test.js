@@ -168,9 +168,13 @@ function loadHelpers(sandbox) {
     assert(app.includes("function lookupWord"), "dictionary still present");
   });
 
-  await check("highlight works across nodes (paragraphs / PDF spans)", () => {
-    assert(app.includes("function highlightRange(range)"));
-    assert(app.includes("createTreeWalker") && app.includes("nodes.reverse()"));
+  await check("highlight paints exact characters, never a whole PDF line", () => {
+    assert(app.includes("function highlightRange(range,noteId)"));
+    assert(app.includes("function markRangeExact(range,noteId)"));
+    assert(app.includes("captureHighlightAnchor(range)"),
+      "char-offset anchor stored for exact repaint");
+    assert(!app.includes('sp.classList.add("hl-yellow"'),
+      "no whole line-span tagging");
     assert(app.includes('kind:"highlight"'), "highlight note still saved");
     assert(css.includes(".textLayer mark.hl-yellow"), "PDF highlight tint, no double text");
   });
@@ -183,7 +187,7 @@ function loadHelpers(sandbox) {
   });
 
   await check("no version bump / release side effects", () => {
-    assert.strictEqual(pkg.version, "1.3.1");
+    assert.strictEqual(pkg.version, "1.3.4");
   });
 
   console.log("\n" + passed + " checks passed");

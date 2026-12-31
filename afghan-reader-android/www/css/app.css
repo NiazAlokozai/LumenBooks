@@ -227,6 +227,10 @@ html[data-theme="light"] .main{background:radial-gradient(900px 420px at 85% -12
 .overlay{position:fixed;inset:0;background:rgba(6,4,2,.66);backdrop-filter:blur(5px);z-index:60;
   display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:34px 16px;animation:fade .2s both}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+/* Resume dialog: a real fixed overlay above the library and reader.
+   (It previously had no .modal-back rule at all, so it rendered at the
+   very bottom of the page, invisible, and the library stayed clickable.) */
+.overlay.modal-back{z-index:150;align-items:center}
 .modal{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:16px;
   max-width:680px;width:100%;padding:28px;box-shadow:var(--shadow);animation:rise .3s both}
 .modal.wide{max-width:920px}
@@ -366,6 +370,7 @@ table.tbl th{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;
   cursor:text;transform-origin:0% 0%}
 .textLayer ::selection{background:rgba(224,138,46,.45)}
+.textLayer mark.hl-yellow{background:rgba(243,210,122,.55);color:transparent;border-radius:2px}
 .textLayer .search-hit{background:rgba(250,204,21,.55);border-radius:2px}
 /* dictionary popup */
 .dict-pop{position:fixed;z-index:120;width:348px;max-width:92vw;background:#241a0f;color:#f3e7cf;
