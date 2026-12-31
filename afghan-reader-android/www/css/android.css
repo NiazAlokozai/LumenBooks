@@ -275,3 +275,38 @@ button,.nav-item,.book-card,.bnav-item,.qchip{-webkit-tap-highlight-color:transp
   .theme-chip.dark{background:#161210;color:#f0e2c8}
 }
 @media(max-width:380px){.grid{grid-template-columns:repeat(3,1fr);gap:16px 9px}}
+
+/* ---------- text copy: long-press selection + floating toolbar ----------
+   Book text stays selectable (press-and-hold shows Android handles);
+   the native callout menu is off so our Copy/Highlight/Share toolbar
+   is the one menu. Reader chrome is not selectable, so a long press
+   there never starts a stray selection. Tap still = dictionary. */
+#pageText,#pageText *,.textLayer,.textLayer span{
+  -webkit-user-select:text;user-select:text;
+  -webkit-touch-callout:none}
+#pageText ::selection{background:rgba(224,138,46,.45)}
+.pdf-page canvas,.reader-bar,.reader-foot,.reader-hint,.toc,.pdf-thumbs,.sel-toolbar{
+  -webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none}
+/* Highlight inside the invisible PDF text layer: tint only, the real
+   letters are already on the canvas underneath (no double text). */
+.textLayer mark.hl-yellow{background:rgba(243,210,122,.55);color:transparent}
+.sel-toolbar{position:fixed;z-index:115;left:50%;top:0;
+  display:flex;align-items:stretch;gap:2px;padding:5px;
+  max-width:calc(100vw - 16px);
+  background:rgba(32,23,14,.97);border:1px solid rgba(242,176,78,.55);
+  border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.6);
+  opacity:0;pointer-events:none;transform:translate(-50%,8px);
+  transition:opacity .16s ease,transform .16s ease}
+.sel-toolbar.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.sel-toolbar.docked{top:auto;bottom:calc(18px + var(--safe-bottom))}
+.sel-toolbar button{flex:1 1 auto;min-height:52px;min-width:72px;padding:12px 16px;
+  border:0;border-radius:12px;background:transparent;color:#f3e7cf;
+  font:inherit;font-size:15.5px;font-weight:700;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sel-toolbar button:active{background:rgba(224,138,46,.35);color:#ffd9a3}
+.sel-toolbar button[data-act="close"]{flex:0 0 52px;min-width:52px;color:#c9b48c;font-size:17px}
+@media(max-width:380px){
+  .sel-toolbar button{min-width:62px;padding:12px 10px;font-size:15px}
+  .sel-toolbar button[data-act="close"]{flex-basis:48px;min-width:48px}
+}

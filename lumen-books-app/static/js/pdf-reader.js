@@ -275,6 +275,46 @@ const PdfReader = (() => {
     setTimeout(() => pages.forEach(highlightSearchIn), 350);
   }
 
+  /* Plain text of one page, for Copy page. Lines are rebuilt from the
+     text items: a new line on hasEOL or a y jump, a space only where the
+     horizontal gap says there is one (so split word fragments stay whole). */
+  async function getPageText(n) {
+    n = Math.max(1, n || (readerState ? readerState.page : 1));
+    if (doc) {
+      try {
+        const page = await doc.getPage(Math.min(n, doc.numPages));
+        const tc = await page.getTextContent();
+        let out = "", lastY = null, lastEndX = null;
+        for (const item of tc.items) {
+          if (!item || typeof item.str !== "string") continue;
+          const x = item.transform ? item.transform[4] : 0;
+          const y = item.transform ? item.transform[5] : 0;
+          if (lastY !== null && Math.abs(y - lastY) > 2) {
+            if (!out.endsWith("\n")) out += "\n";
+          } else if (lastEndX !== null && out && !/[\s-]$/.test(out)
+              && !/^[\s.,;:!?%)\]]/.test(item.str)
+              && x - lastEndX > Math.max(1, (item.height || 10) * 0.25)) {
+            out += " ";
+          }
+          out += item.str;
+          if (item.hasEOL && !out.endsWith("\n")) out += "\n";
+          lastY = y;
+          lastEndX = x + (item.width || 0);
+        }
+        const text = out.replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n")
+          .replace(/\n{3,}/g, "\n\n").trim();
+        if (text) return text;
+      } catch (e) { /* fall through to the rendered text layer */ }
+    }
+    const div = pages.find(pg => +pg.dataset.page === n);
+    if (div) return [...div.querySelectorAll(".textLayer span")]
+      .map(sp => sp.textContent).join(" ").replace(/\s+/g, " ").trim();
+    return "";
+  }
+  function currentPageText() {
+    return getPageText(readerState ? readerState.page : 1);
+  }
+
   function destroy() {
     if (observer) observer.disconnect();
     if (thumbObserver) thumbObserver.disconnect();
@@ -283,5 +323,6 @@ const PdfReader = (() => {
   }
 
   return { mount, goto, setMode, setZoom, rotate, search, nextHit, destroy,
+           getPageText, currentPageText,
            get numPages() { return doc ? doc.numPages : 0; } };
 })();

@@ -26,7 +26,7 @@ FORMATS = ("pdf", "epub", "txt", "docx", "mobi", "azw3", "mp3", "m4a", "m4b", "o
 # lumen-books-desktop/package.json, then publish a GitHub Release tagged
 # v<VERSION> (e.g. v1.0.1) with AfghanReader-Setup-<VERSION>.exe attached.
 # Installed apps check that release and remind the user to update.
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 AUDIO_EXTS = ("mp3", "m4a", "m4b", "ogg", "wav", "aac", "flac", "amr", "webm", "wma")
 APP_NAME = "Afghan Reader"
 DEVELOPER = "Niaz Ur Rehman Alokozai"

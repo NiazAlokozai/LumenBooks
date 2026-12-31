@@ -275,6 +275,28 @@ const PdfReader = (() => {
     setTimeout(() => pages.forEach(highlightSearchIn), 350);
   }
 
+  /* Plain text of one page, for Copy page. Lines are rebuilt from item
+     positions / end-of-line flags; scanned pages return "". */
+  async function getPageText(n) {
+    if (!doc) return "";
+    try {
+      const page = await doc.getPage(n);
+      const tc = await page.getTextContent();
+      let out = "", lastY = null;
+      for (const item of tc.items) {
+        if (!("str" in item)) continue;
+        const y = item.transform ? Math.round(item.transform[5]) : null;
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !out.endsWith("\n"))
+          out += "\n";
+        out += item.str;
+        if (item.hasEOL) out += "\n";
+        else if (item.str && !item.str.endsWith(" ")) out += " ";
+        if (y !== null) lastY = y;
+      }
+      return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    } catch (e) { return ""; }
+  }
+
   function destroy() {
     if (observer) observer.disconnect();
     if (thumbObserver) thumbObserver.disconnect();
@@ -282,6 +304,6 @@ const PdfReader = (() => {
     pages = []; searchHits = [];
   }
 
-  return { mount, goto, setMode, setZoom, rotate, search, nextHit, destroy,
+  return { mount, goto, setMode, setZoom, rotate, search, nextHit, destroy, getPageText,
            get numPages() { return doc ? doc.numPages : 0; } };
 })();

@@ -366,6 +366,23 @@ table.tbl th{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;
   cursor:text;transform-origin:0% 0%}
 .textLayer ::selection{background:rgba(224,138,46,.45)}
+/* selectable book text: drag-select in chapters and PDF pages alike */
+.reader .page,.reader #pageText,.reader #pageText p,.reader #pageText li,
+.reader #pageText h2,.reader #pageText div,.textLayer,.textLayer span{
+  -webkit-user-select:text;user-select:text;cursor:text}
+.reader-bar,.toc,.pdf-thumbs,.sel-toolbar,.reader-ctx{
+  -webkit-user-select:none;user-select:none}
+.textLayer span.hl-yellow{background:rgba(243,210,122,.55);border-radius:2px}
+/* floating Copy / Highlight / Share toolbar over a selection */
+.sel-toolbar,.reader-ctx{position:fixed;z-index:170;display:none;align-items:center;gap:2px;
+  background:#241a0f;color:#f3e7cf;border:1px solid #7a5a28;border-radius:12px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6);padding:5px;animation:fade .18s both}
+.sel-toolbar.show,.reader-ctx.show{display:flex}
+.sel-toolbar button,.reader-ctx button{background:none;border:0;color:#f3e7cf;font:inherit;
+  font-size:13.5px;font-weight:650;padding:7px 13px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.sel-toolbar button:hover,.reader-ctx button:hover{background:rgba(224,138,46,.28);color:#ffd9a3}
+.sel-toolbar button:disabled,.reader-ctx button:disabled{opacity:.38;cursor:default;background:none;color:#f3e7cf}
+.sel-sep{width:1px;align-self:stretch;background:rgba(242,176,78,.35);margin:3px 4px}
 .textLayer .search-hit{background:rgba(250,204,21,.55);border-radius:2px}
 /* dictionary popup */
 .dict-pop{position:fixed;z-index:120;width:348px;max-width:92vw;background:#241a0f;color:#f3e7cf;

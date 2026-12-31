@@ -1768,6 +1768,7 @@ async function saveProgress(){
   if(prog>=100&&!wasDone){b.status="completed";maybeCelebrate(b.id,false)}
 }
 async function closeReader(){
+  hideSelToolbar(true,true);
   stopReadAloud();
   const r=readerState;clearInterval(timerInt);PdfReader.destroy();
   if(r){const mins=(Date.now()-r.started)/60000;
@@ -1778,10 +1779,11 @@ async function closeReader(){
 }
 function readerHintHtml(){
   if(localStorage.getItem("afghan_tap_hint")==="done")return "";
-  return `<div class="reader-hint"><span>Tap any word for its meaning in English, پښتو and اردو.</span>
+  return `<div class="reader-hint"><span>Tap any word for its meaning in English, پښتو and اردو. Press and hold text to Copy, Highlight or Share.</span>
     <button onclick="localStorage.setItem('afghan_tap_hint','done');this.parentElement.remove()" aria-label="Close hint">✕</button></div>`;
 }
 function renderReader(){
+  hideSelToolbar(false,true);
   const r=readerState,b=r.book,c=r.content;
   const _t=$("#toast");if(_t)_t.classList.remove("show");
   $("#reader")?.remove();
@@ -1864,6 +1866,7 @@ function renderReader(){
       ${[["sepia","Sepia"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<option value="${v}" ${r.rtheme===v?"selected":""}>${l}</option>`).join("")}</select>
     ${c.kind==="chapters"?`<button class="btn small ${r.showTts?"on":""}" onclick="readerState.showTts=!readerState.showTts;renderReader()">🎧 Listen</button>`:""}
     <button class="btn small" onclick="addBookmark()">Bookmark</button>
+    ${c.kind==="pdf"||c.kind==="chapters"?`<button class="btn small" onclick="copyPageOrChapter()">${c.kind==="pdf"?"⧉ Copy page":"⧉ Copy chapter"}</button>`:""}
     <button class="btn small" onclick="highlightSelection()">Highlight</button>
     <button class="btn small desk-only" onclick="document.getElementById('reader').requestFullscreen?.()">Full screen</button>
     </div>
@@ -2051,7 +2054,7 @@ function notesPanelHtml(){
   const r=readerState;
   return `<aside class="notes-panel"><button class="panel-x m-only" aria-label="Close Notes"
     onclick="readerState.showNotes=false;renderReader()">✕</button><h3>Notes & Highlights</h3>
-  <p class="small muted">Tap any word for its meaning in English, پښتو and اردو. Press and hold to select text, then press Highlight. Or write a note here.</p>
+  <p class="small muted">Tap any word for its meaning in English, پښتو and اردو. Press and hold to select text, then Copy, Highlight or Share. Or write a note here.</p>
   <textarea class="input" id="noteText" rows="3" placeholder="Write a note about this page/chapter…"></textarea>
   <button class="btn small" style="margin:10px 0 18px" onclick="addNote()">Save note</button>
   ${r.notes.map(n=>`<div class="note-item"><b>${esc(n.kind)}</b> <span class="muted small">
@@ -2073,16 +2076,233 @@ async function addNote(){
     page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,text}});
   toast("Note saved");refreshReaderNotes();
 }
-async function highlightSelection(){
-  const sel=window.getSelection(),text=sel?sel.toString().trim():"";
-  if(!text)return toast("First select some text in the book, then press Highlight.");
+/* ---------- text copy: long-press select -> Copy / Highlight / Share ----------
+   Tap = dictionary (below). Press-and-hold = native Android selection
+   handles in PDF (text layer), ePUB, TXT and DOCX (chapter text); this
+   floating toolbar then offers Copy, Highlight and Share. The chosen
+   text/range are cached on selectionchange, so tapping a toolbar button
+   still works even if Android collapses the selection on that tap. */
+let selCache=null, selToolbarEl=null, selShowTimer=null, selScrollRaf=0, lastPointerType="";
+function readerSelection(){
   const r=readerState;
-  await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
-    page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:""}});
-  try{const range=sel.getRangeAt(0),mark=document.createElement("mark");mark.className="hl-yellow";
-    range.surroundContents(mark)}catch(e){}
-  toast("Highlight saved");readerState.notes=(await api(`/api/books/${r.book.id}/notes`)).notes;
+  if(!r||(r.content.kind!=="pdf"&&r.content.kind!=="chapters"))return null;
+  const sel=window.getSelection();
+  if(!sel||!sel.rangeCount||sel.isCollapsed)return null;
+  const text=sel.toString().trim();
+  if(!text)return null;
+  const nodeEl=n=>n?(n.nodeType===1?n:n.parentElement):null;
+  const inReader=n=>{const el=nodeEl(n);return !!(el&&el.closest&&el.closest("#pageText,.textLayer"))};
+  if(!inReader(sel.anchorNode)&&!inReader(sel.focusNode))return null;
+  const range=sel.getRangeAt(0).cloneRange();
+  let rect=null;
+  try{rect=range.getBoundingClientRect()}catch(e){}
+  return {text,range,rect,at:Date.now()};
 }
+function freshSelCache(){
+  /* Cache only bridges the tap on a toolbar/menu button (selection may
+     collapse first); a stale selection must never be copied/highlighted. */
+  return selCache&&Date.now()-selCache.at<5000?selCache:null;
+}
+function selToolbarVisible(){
+  return !!(selToolbarEl&&selToolbarEl.classList.contains("show"));
+}
+function ensureSelToolbar(){
+  if(selToolbarEl)return selToolbarEl;
+  const el=document.createElement("div");
+  el.id="selToolbar";el.className="sel-toolbar";
+  el.setAttribute("role","toolbar");el.setAttribute("aria-label","Selected text");
+  [["copy","Copy"],["highlight","Highlight"],["share","Share"],["close","✕"]].forEach(([act,label])=>{
+    const b=document.createElement("button");
+    b.type="button";b.dataset.act=act;b.textContent=label;
+    if(act==="close")b.setAttribute("aria-label","Close selection tools");
+    el.appendChild(b);
+  });
+  /* Keep the text selected while a button is pressed (mouse/pen); touch
+     taps are covered by the selection cache above. */
+  el.addEventListener("mousedown",e=>e.preventDefault());
+  el.addEventListener("click",e=>{
+    const act=e.target.closest("button")?.dataset.act;
+    if(act==="copy")copySelectionText();
+    else if(act==="highlight")highlightSelection();
+    else if(act==="share")shareSelectionText();
+    else if(act==="close")hideSelToolbar(true,true);
+  });
+  document.body.appendChild(el);
+  selToolbarEl=el;
+  if(typeof applyLanguage==="function")applyLanguage();
+  return el;
+}
+function positionSelToolbar(){
+  const el=selToolbarEl;
+  if(!el||!el.classList.contains("show"))return;
+  const live=readerSelection(),rect=(live&&live.rect)||(selCache&&selCache.rect);
+  const vw=window.innerWidth,vh=window.innerHeight;
+  el.classList.remove("docked");el.style.left="";el.style.top="";
+  const w=el.offsetWidth||320,h=el.offsetHeight||56;
+  const dock=()=>{el.style.left="";el.style.top="";el.classList.add("docked")};
+  /* Very tall / off-screen selections: dock at the bottom, thumb-friendly. */
+  if(!rect||(!rect.width&&!rect.height)||rect.bottom<0||rect.top>vh||rect.height>vh*0.55)return dock();
+  const above=rect.top-h-14,below=rect.bottom+14;
+  let top;
+  if(above>=8)top=above;
+  else if(below+h<=vh-8)top=below;
+  else return dock();
+  const cx=Math.min(Math.max(rect.left+rect.width/2,w/2+8),Math.max(w/2+8,vw-w/2-8));
+  el.style.left=cx+"px";el.style.top=top+"px";
+}
+function showSelToolbar(){
+  if(document.getElementById("dictPop"))return; /* dictionary sheet is on top */
+  const s=readerSelection();
+  if(!s){hideSelToolbar(false,false);return}
+  selCache=s;
+  ensureSelToolbar().classList.add("show");
+  positionSelToolbar();
+}
+function hideSelToolbar(clearSelection,clearCache){
+  clearTimeout(selShowTimer);
+  if(selToolbarEl)selToolbarEl.classList.remove("show");
+  if(clearCache)selCache=null;
+  if(clearSelection){try{window.getSelection()?.removeAllRanges()}catch(e){}}
+}
+async function copyTextToClipboard(text){
+  text=String(text??"");
+  if(!text)return false;
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext!==false){
+      await navigator.clipboard.writeText(text);return true;
+    }
+  }catch(e){/* fall through to the textarea method */}
+  try{
+    const sel=window.getSelection();
+    const saved=sel&&sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    const ta=document.createElement("textarea");
+    ta.value=text;ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    document.body.appendChild(ta);
+    ta.focus({preventScroll:true});ta.select();ta.setSelectionRange(0,text.length);
+    const ok=!!(document.execCommand&&document.execCommand("copy"));
+    ta.remove();
+    if(saved&&sel){sel.removeAllRanges();sel.addRange(saved)}
+    return ok;
+  }catch(e){return false}
+}
+async function shareText(text,title){
+  const share=window.Capacitor?.Plugins?.Share;
+  if(share?.share){
+    await share.share({title:title||"Afghan Reader",text,dialogTitle:"Share text"});
+    return "shared";
+  }
+  if(navigator.share){
+    await navigator.share({title:title||"Afghan Reader",text});
+    return "shared";
+  }
+  return (await copyTextToClipboard(text))?"copied":"failed";
+}
+async function copySelectionText(){
+  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
+  if(!text)return toast("First press and hold to select some text, then press Copy.");
+  const ok=await copyTextToClipboard(text);
+  if(ok){hideSelToolbar(true,true);toast("Copied ✓")}
+  else toast("Copy failed on this phone — try Share instead.");
+}
+async function shareSelectionText(){
+  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
+  if(!text)return toast("First press and hold to select some text, then press Share.");
+  try{
+    const how=await shareText(text,readerState?.book?.title||"Afghan Reader");
+    if(how==="shared")hideSelToolbar(true,true);
+    else if(how==="copied"){hideSelToolbar(true,true);
+      toast("Share is not available here — text copied instead ✓")}
+    else toast("Could not share or copy this text.");
+  }catch(e){if(e&&e.name!=="AbortError")toast("Could not share: "+(e.message||e))}
+}
+async function copyPageOrChapter(){
+  const r=readerState;if(!r)return;
+  let text="",label="";
+  try{
+    if(r.content.kind==="pdf"){
+      label="Page "+r.page;
+      text=await PdfReader.getPageText(r.page);
+      if(!text.trim()){
+        const layer=document.querySelector(`.pdf-page[data-page="${r.page}"] .textLayer`);
+        text=layer?[...layer.querySelectorAll("span")].map(s=>s.textContent).join(" "):"";
+      }
+      if(!text.trim())
+        return toast("This page has no readable text to copy — it may be a scanned page.");
+    }else if(r.content.kind==="chapters"){
+      label="Chapter";
+      const ch=r.content.chapters[Math.min(r.chapter,r.content.chapters.length-1)]||{};
+      const page=$("#pageText");
+      text=((page&&page.innerText?page.innerText:"").trim())
+        ||(((ch.title?ch.title+"\n\n":"")+chapterText(ch.html)).trim());
+      if(!text)return toast("This chapter has no readable text to copy.");
+    }else return toast("Nothing to copy here.");
+  }catch(e){return toast("Could not copy: "+(e.message||e))}
+  text=text.replace(/\n{3,}/g,"\n\n").trim();
+  const ok=await copyTextToClipboard(text);
+  toast(ok?label+" copied ✓":"Copy failed on this phone — press and hold to select, then Copy.");
+}
+function highlightRange(range){
+  if(!range)return false;
+  try{
+    const root=range.commonAncestorContainer.nodeType===1
+      ?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;
+    if(!root)return false;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];let n;
+    while(n=walker.nextNode())if(range.intersectsNode(n)&&n.textContent.trim())nodes.push(n);
+    let done=false;
+    /* Backwards, so wrapping one text node never shifts earlier offsets.
+       Works across paragraphs and across PDF text-layer spans, where a
+       single surroundContents() would throw. */
+    for(const node of nodes.reverse()){
+      if(node.parentElement&&node.parentElement.closest("mark.hl-yellow")){done=true;continue}
+      const start=node===range.startContainer?range.startOffset:0;
+      const end=node===range.endContainer?range.endOffset:node.textContent.length;
+      if(end<=start)continue;
+      const part=document.createRange();
+      part.setStart(node,start);part.setEnd(node,end);
+      const mark=document.createElement("mark");mark.className="hl-yellow";
+      try{part.surroundContents(mark);done=true}catch(e){}
+    }
+    return done;
+  }catch(e){return false}
+}
+async function highlightSelection(){
+  const live=readerSelection(),cached=freshSelCache();
+  const text=(live?.text||cached?.text||"").trim();
+  if(!text||!readerState)
+    return toast("First press and hold to select some text, then press Highlight.");
+  const range=live?.range||cached?.range||null,r=readerState;
+  try{
+    await api(`/api/books/${r.book.id}/notes`,{method:"POST",body:{kind:"highlight",
+      page:r.content.kind==="pdf"?r.page:0,chapter:r.chapter,quote:text.slice(0,1000),text:""}});
+  }catch(e){return toast("Could not save highlight: "+e.message)}
+  highlightRange(range);
+  hideSelToolbar(true,true);
+  toast("Highlight saved");
+  try{readerState.notes=(await api(`/api/books/${r.book.id}/notes`)).notes}catch(e){}
+}
+document.addEventListener("selectionchange",()=>{
+  if(!readerState){hideSelToolbar(false,true);return}
+  const s=readerSelection();
+  if(s)selCache=s;
+  clearTimeout(selShowTimer);
+  if(!s){hideSelToolbar(false,false);return}
+  /* Let the selection handles settle before the toolbar appears. */
+  selShowTimer=setTimeout(showSelToolbar,160);
+});
+document.addEventListener("contextmenu",e=>{
+  /* Our toolbar replaces the native long-press menu inside book text;
+     mouse right-click (desktop testing) keeps its normal menu. */
+  if(readerState&&(lastPointerType==="touch"||lastPointerType==="pen")
+    &&e.target.closest&&e.target.closest("#pageText,.textLayer"))e.preventDefault();
+});
+document.addEventListener("scroll",()=>{
+  if(!selToolbarVisible()||selScrollRaf)return;
+  selScrollRaf=requestAnimationFrame(()=>{selScrollRaf=0;positionSelToolbar()});
+},{capture:true,passive:true});
+window.addEventListener("resize",()=>positionSelToolbar());
 async function deleteReaderNote(id){await api(`/api/notes/${id}/delete`,{method:"POST",body:{}});refreshReaderNotes()}
 /* ---------- Notebook, PDF tools, statistics, backup, settings ---------- */
 async function vNotes(){
@@ -2893,6 +3113,7 @@ let dictEntry=null, dictSeq=0;
 async function lookupWord(word){
   word=(word||"").replace(/[’]/g,"'").trim();
   if(!/^[A-Za-z\u0600-\u06FF](?:[A-Za-z0-9\u0600-\u06FF' ,.!?/\u200c-]{0,58})?$/.test(word)||word.split(/\s+/).length>6)return;
+  hideSelToolbar(false,false);
   closeDict();
   const seq=++dictSeq;
   const backdrop=document.createElement("div");
@@ -2928,7 +3149,12 @@ async function lookupWord(word){
     pop.querySelector(".dict-body").innerHTML=`<div>${esc(err.message)}</div>`;
   }
 }
-function closeDict(){$("#dictPop")?.remove();$("#dictBackdrop")?.remove();dictEntry=null;dictSeq++}
+function closeDict(){
+  const had=!!$("#dictPop");
+  $("#dictPop")?.remove();$("#dictBackdrop")?.remove();dictEntry=null;dictSeq++;
+  /* A selection left behind by a double-tap lookup gets its toolbar back. */
+  if(had&&readerState&&readerSelection())selShowTimer=setTimeout(showSelToolbar,160);
+}
 async function saveVocab(btn){
   if(!dictEntry){toast("Open a word meaning first, then save it.");return}
   const e=dictEntry;
@@ -2953,24 +3179,26 @@ async function saveVocab(btn){
 let tapStart=null;
 document.addEventListener("pointerdown",e=>{
   tapStart={x:e.clientX,y:e.clientY,t:Date.now()};
+  lastPointerType=e.pointerType||"";
 },{passive:true});
 document.addEventListener("click",e=>{
   if(!readerState)return;
-  if(e.target.closest(".dict-pop,.dict-backdrop"))return;
+  if(e.target.closest(".dict-pop,.dict-backdrop,.sel-toolbar"))return;
   if(e.target.closest(".reader-bar,.reader-hint,.toc,.notes-panel,.pdf-thumbs,button,a,input,textarea,select"))return;
   const inText=e.target.closest(".textLayer,#pageText");
   if(!inText){closeDict();return}
   if(tapStart&&(Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>14||Date.now()-tapStart.t>700))return;
-  /* If the user just selected text (press-and-hold) for Highlight, do not steal it. */
+  /* Press-and-hold selection (even one word) belongs to the Copy /
+     Highlight / Share toolbar — never steal it for the dictionary. */
   const sel=window.getSelection()?.toString().trim()||"";
-  if(sel&&sel.split(/\s+/).length>1)return;
+  if(sel||selToolbarVisible())return;
   const word=wordAtPoint(e.clientX,e.clientY);
   if(word)lookupWord(word);
   else closeDict();
 });
 document.addEventListener("dblclick",e=>{
   if(!readerState)return;
-  if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop"))return;
+  if(e.target.closest(".reader-bar,.toc,.notes-panel,.pdf-thumbs,.dict-pop,.sel-toolbar"))return;
   const sel=window.getSelection()?.toString().trim()||"";
   const word=sel&&sel.split(/\s+/).length<=6?sel:wordAtPoint(e.clientX,e.clientY);
   if(word)lookupWord(word);
@@ -2990,6 +3218,7 @@ document.addEventListener("keydown",e=>{
    same behaviour in the WebView/browser. */
 let lastRootBack=0;
 function handleBack(){
+  if(selToolbarVisible()){hideSelToolbar(true,true);return true}
   if($("#dictPop")){closeDict();return true}
   if($("#overlay")){closeModal();return true}
   if($("#detailPanel")){closeDetail();return true}
