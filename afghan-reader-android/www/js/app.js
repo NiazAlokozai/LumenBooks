@@ -2280,6 +2280,198 @@ async function addNote(){
     page:p.page,chapter:p.chapter,scroll:p.scroll,text}});
   toast("Note saved");refreshReaderNotes();
 }
+/* ---------- text copy: long-press select -> Copy / Highlight / Share ----------
+   Tap = dictionary (below). Press-and-hold = native Android selection
+   handles in PDF (text layer), ePUB, TXT and DOCX (chapter text); this
+   floating toolbar then offers Copy, Highlight and Share. The chosen
+   text/range are cached on selectionchange, so tapping a toolbar button
+   still works even if Android collapses the selection on that tap. */
+let selCache=null, selToolbarEl=null, selShowTimer=null, selScrollRaf=0, lastPointerType="";
+function readerSelection(){
+  const r=readerState;
+  if(!r||(r.content.kind!=="pdf"&&r.content.kind!=="chapters"))return null;
+  const sel=window.getSelection();
+  if(!sel||!sel.rangeCount||sel.isCollapsed)return null;
+  const text=sel.toString().trim();
+  if(!text)return null;
+  const nodeEl=n=>n?(n.nodeType===1?n:n.parentElement):null;
+  const inReader=n=>{const el=nodeEl(n);return !!(el&&el.closest&&el.closest("#pageText,.textLayer"))};
+  if(!inReader(sel.anchorNode)&&!inReader(sel.focusNode))return null;
+  const range=sel.getRangeAt(0).cloneRange();
+  let rect=null;
+  try{rect=range.getBoundingClientRect()}catch(e){}
+  return {text,range,rect,at:Date.now()};
+}
+function freshSelCache(){
+  /* Cache only bridges the tap on a toolbar/menu button (selection may
+     collapse first); a stale selection must never be copied/highlighted. */
+  return selCache&&Date.now()-selCache.at<5000?selCache:null;
+}
+function selToolbarVisible(){
+  return !!(selToolbarEl&&selToolbarEl.classList.contains("show"));
+}
+function ensureSelToolbar(){
+  if(selToolbarEl)return selToolbarEl;
+  const el=document.createElement("div");
+  el.id="selToolbar";el.className="sel-toolbar";
+  el.setAttribute("role","toolbar");el.setAttribute("aria-label","Selected text");
+  [["copy","Copy"],["highlight","Highlight"],["share","Share"],["close","✕"]].forEach(([act,label])=>{
+    const b=document.createElement("button");
+    b.type="button";b.dataset.act=act;b.textContent=label;
+    if(act==="close")b.setAttribute("aria-label","Close selection tools");
+    el.appendChild(b);
+  });
+  /* Keep the text selected while a button is pressed (mouse/pen); touch
+     taps are covered by the selection cache above. */
+  el.addEventListener("mousedown",e=>e.preventDefault());
+  el.addEventListener("click",e=>{
+    const act=e.target.closest("button")?.dataset.act;
+    if(act==="copy")copySelectionText();
+    else if(act==="highlight")highlightSelection();
+    else if(act==="share")shareSelectionText();
+    else if(act==="close")hideSelToolbar(true,true);
+  });
+  document.body.appendChild(el);
+  selToolbarEl=el;
+  if(typeof applyLanguage==="function")applyLanguage();
+  return el;
+}
+function positionSelToolbar(){
+  const el=selToolbarEl;
+  if(!el||!el.classList.contains("show"))return;
+  const live=readerSelection(),rect=(live&&live.rect)||(selCache&&selCache.rect);
+  const vw=window.innerWidth,vh=window.innerHeight;
+  el.classList.remove("docked");el.style.left="";el.style.top="";
+  const w=el.offsetWidth||320,h=el.offsetHeight||56;
+  const dock=()=>{el.style.left="";el.style.top="";el.classList.add("docked")};
+  /* Very tall / off-screen selections: dock at the bottom, thumb-friendly. */
+  if(!rect||(!rect.width&&!rect.height)||rect.bottom<0||rect.top>vh||rect.height>vh*0.55)return dock();
+  const above=rect.top-h-14,below=rect.bottom+14;
+  let top;
+  if(above>=8)top=above;
+  else if(below+h<=vh-8)top=below;
+  else return dock();
+  const cx=Math.min(Math.max(rect.left+rect.width/2,w/2+8),Math.max(w/2+8,vw-w/2-8));
+  el.style.left=cx+"px";el.style.top=top+"px";
+}
+function showSelToolbar(){
+  if(document.getElementById("dictPop"))return; /* dictionary sheet is on top */
+  const s=readerSelection();
+  if(!s){hideSelToolbar(false,false);return}
+  selCache=s;
+  ensureSelToolbar().classList.add("show");
+  positionSelToolbar();
+}
+function hideSelToolbar(clearSelection,clearCache){
+  clearTimeout(selShowTimer);
+  if(selToolbarEl)selToolbarEl.classList.remove("show");
+  if(clearCache)selCache=null;
+  if(clearSelection){try{window.getSelection()?.removeAllRanges()}catch(e){}}
+}
+async function copyTextToClipboard(text){
+  text=String(text??"");
+  if(!text)return false;
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext!==false){
+      await navigator.clipboard.writeText(text);return true;
+    }
+  }catch(e){/* fall through to the textarea method */}
+  try{
+    const sel=window.getSelection();
+    const saved=sel&&sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    const ta=document.createElement("textarea");
+    ta.value=text;ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    document.body.appendChild(ta);
+    ta.focus({preventScroll:true});ta.select();ta.setSelectionRange(0,text.length);
+    const ok=!!(document.execCommand&&document.execCommand("copy"));
+    ta.remove();
+    if(saved&&sel){sel.removeAllRanges();sel.addRange(saved)}
+    return ok;
+  }catch(e){return false}
+}
+async function shareText(text,title){
+  const share=window.Capacitor?.Plugins?.Share;
+  if(share?.share){
+    await share.share({title:title||"Afghan Reader",text,dialogTitle:"Share text"});
+    return "shared";
+  }
+  if(navigator.share){
+    await navigator.share({title:title||"Afghan Reader",text});
+    return "shared";
+  }
+  return (await copyTextToClipboard(text))?"copied":"failed";
+}
+async function copySelectionText(){
+  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
+  if(!text)return toast("First press and hold to select some text, then press Copy.");
+  const ok=await copyTextToClipboard(text);
+  if(ok){hideSelToolbar(true,true);toast("Copied ✓")}
+  else toast("Copy failed on this phone — try Share instead.");
+}
+async function shareSelectionText(){
+  const text=(readerSelection()?.text||freshSelCache()?.text||"").trim();
+  if(!text)return toast("First press and hold to select some text, then press Share.");
+  try{
+    const how=await shareText(text,readerState?.book?.title||"Afghan Reader");
+    if(how==="shared")hideSelToolbar(true,true);
+    else if(how==="copied"){hideSelToolbar(true,true);
+      toast("Share is not available here — text copied instead ✓")}
+    else toast("Could not share or copy this text.");
+  }catch(e){if(e&&e.name!=="AbortError")toast("Could not share: "+(e.message||e))}
+}
+async function copyPageOrChapter(){
+  const r=readerState;if(!r)return;
+  let text="",label="";
+  try{
+    if(r.content.kind==="pdf"){
+      label="Page "+r.page;
+      text=await PdfReader.getPageText(r.page);
+      if(!text.trim()){
+        const layer=document.querySelector(`.pdf-page[data-page="${r.page}"] .textLayer`);
+        text=layer?[...layer.querySelectorAll("span")].map(s=>s.textContent).join(" "):"";
+      }
+      if(!text.trim())
+        return toast("This page has no readable text to copy — it may be a scanned page.");
+    }else if(r.content.kind==="chapters"){
+      label="Chapter";
+      const ch=r.content.chapters[Math.min(r.chapter,r.content.chapters.length-1)]||{};
+      const page=$("#pageText");
+      text=((page&&page.innerText?page.innerText:"").trim())
+        ||(((ch.title?ch.title+"\n\n":"")+chapterText(ch.html)).trim());
+      if(!text)return toast("This chapter has no readable text to copy.");
+    }else return toast("Nothing to copy here.");
+  }catch(e){return toast("Could not copy: "+(e.message||e))}
+  text=text.replace(/\n{3,}/g,"\n\n").trim();
+  const ok=await copyTextToClipboard(text);
+  toast(ok?label+" copied ✓":"Copy failed on this phone — press and hold to select, then Copy.");
+}
+function highlightRange(range){
+  if(!range)return false;
+  try{
+    const root=range.commonAncestorContainer.nodeType===1
+      ?range.commonAncestorContainer:range.commonAncestorContainer.parentElement;
+    if(!root)return false;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];let n;
+    while(n=walker.nextNode())if(range.intersectsNode(n)&&n.textContent.trim())nodes.push(n);
+    let done=false;
+    /* Backwards, so wrapping one text node never shifts earlier offsets.
+       Works across paragraphs and across PDF text-layer spans, where a
+       single surroundContents() would throw. */
+    for(const node of nodes.reverse()){
+      if(node.parentElement&&node.parentElement.closest("mark.hl-yellow")){done=true;continue}
+      const start=node===range.startContainer?range.startOffset:0;
+      const end=node===range.endContainer?range.endOffset:node.textContent.length;
+      if(end<=start)continue;
+      const part=document.createRange();
+      part.setStart(node,start);part.setEnd(node,end);
+      const mark=document.createElement("mark");mark.className="hl-yellow";
+      try{part.surroundContents(mark);done=true}catch(e){}
+    }
+    return done;
+  }catch(e){return false}
+}
 async function highlightSelection(){
   const live=readerSelection(),cached=freshSelCache();
   const text=(live?.text||cached?.text||"").trim();
